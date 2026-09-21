@@ -1,0 +1,7 @@
+stages:
+  - test
+
+pipeline_test:
+  stage: test
+  script:
+    - echo "GitLab CI runner is working"
