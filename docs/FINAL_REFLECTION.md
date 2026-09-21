@@ -1,7 +1,7 @@
 # Final Reflection
 
-**Team:** [Team Name]  
-**Date:** [Date]  
+**Team:** GoodCode  
+**Date:** 2026-09-21  
 
 ---
 
@@ -9,7 +9,7 @@
 
 > A short summary of the final product — what it does, what was delivered, and what was left out.
 
-[Write 2–3 sentences. Be honest about the scope of what was actually completed.]
+At the Week 1 foundation stage the app only lets the user set a monthly budget: the frontend collects the amount and the backend validates it and keeps it in memory. Showing the budget status, adding housing options and calculating the monthly cost are still open. The reflective sections below will be completed at the end of the project.
 
 ---
 

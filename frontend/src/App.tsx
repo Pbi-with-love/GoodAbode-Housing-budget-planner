@@ -1,121 +1,95 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useState, type FormEvent } from 'react'
 import './App.css'
 
+type BudgetSuccess = { amount: number; message: string }
+
+type Status = 'idle' | 'submitting' | 'error' | 'success'
+
+function isBudgetSuccess(value: unknown): value is BudgetSuccess {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'amount' in value &&
+    typeof value.amount === 'number' &&
+    'message' in value &&
+    typeof value.message === 'string'
+  )
+}
+
+function readErrorMessage(value: unknown): string {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'error' in value &&
+    typeof value.error === 'string'
+  ) {
+    return value.error
+  }
+  return 'Could not set the monthly budget. Please try again.'
+}
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [amount, setAmount] = useState('')
+  const [status, setStatus] = useState<Status>('idle')
+  const [feedback, setFeedback] = useState('')
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setStatus('submitting')
+    setFeedback('')
+
+    try {
+      const response = await fetch('/api/budget', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount }),
+      })
+      const payload: unknown = await response.json().catch(() => null)
+
+      if (response.ok && isBudgetSuccess(payload)) {
+        setStatus('success')
+        setFeedback(payload.message)
+      } else {
+        setStatus('error')
+        setFeedback(readErrorMessage(payload))
+      }
+    } catch {
+      setStatus('error')
+      setFeedback('Could not reach the backend. Is it running?')
+    }
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <main className="card">
+      <h1 className="app-title">What does it actually cost?</h1>
+      <p className="hint">Set your monthly budget to get started.</p>
+
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="amount">Monthly budget</label>
+        <input
+          id="amount"
+          name="amount"
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          placeholder="e.g. 1500.00"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          aria-invalid={status === 'error'}
+        />
+        <button type="submit" disabled={status === 'submitting'}>
+          {status === 'submitting' ? 'Setting…' : 'Set budget'}
         </button>
-      </section>
+      </form>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <p
+        className={`feedback ${status}`}
+        role="status"
+        aria-live="polite"
+      >
+        {feedback}
+      </p>
+    </main>
   )
 }
 

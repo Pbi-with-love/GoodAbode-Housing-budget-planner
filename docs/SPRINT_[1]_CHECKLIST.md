@@ -1,8 +1,8 @@
-# Sprint [#] Checklist
+# Sprint 1 Checklist
 
-**Team:** [Team Name]  
-**Scrum Master:** [Name]  
-**Sprint Duration:** [Start Date] to [End Date]  
+**Team:** GoodCode  
+**Scrum Master:** TBD  
+**Sprint Duration:** 2026-09-21 to TBD  
 
 ---
 
