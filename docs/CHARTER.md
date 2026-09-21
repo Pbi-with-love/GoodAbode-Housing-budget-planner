@@ -1,7 +1,7 @@
 # Project Charter
 
-**Team:** [Team Name]
-**Date:** [Date]  
+**Team:** GoodCode
+**Date:** 2026-09-22  
 
 ---
 
@@ -9,7 +9,7 @@
 
 > A short, clear statement of what the team is building and why.
 
-[Write 2–3 sentences describing the project purpose and the problem it solves.]
+The team is building a small web app that helps a user plan a monthly budget: the user sets how much they want to spend in a month, and the app will later show whether planned costs fit inside that budget. The purpose is to provide a simple tool while practising a Scrum process and a Rust + React stack.
 
 ---
 
@@ -17,11 +17,11 @@
 
 | Name | Role | Responsibilities |
 |------|------|-----------------|
-| [Name] | Product Owner | [e.g. Maintains backlog, defines priorities] |
-| [Name] | Scrum Master (Sprint 1) | [e.g. Facilitates ceremonies, removes blockers] |
-| [Name] | Developer | |
-| [Name] | Developer | |
-| [Name] | Developer | |
+| TBD | Product Owner | Maintains backlog, defines priorities |
+| TBD | Scrum Master (Sprint 1) | Facilitates ceremonies, removes blockers |
+| TBD | Developer | |
+| TBD | Developer | |
+| TBD | Developer | |
 
 > 📝 The Scrum Master role rotates every sprint. Update the Sprint Checklist accordingly.
 
@@ -30,11 +30,11 @@
 ## Ways of Working
 
 - **Ceremonies:** Sprint Planning, Daily Scrum (min. 2 per week), Sprint Review, Retrospective
-- **Communication:** [e.g. Discord, Slack, WhatsApp — where does the team communicate?]
-- **Meetings:** [e.g. When and where does the team meet in person or online?]
-- **Code Reviews:** [e.g. All PRs require at least one peer review before merging]
-- **Branching Strategy:** [e.g. Feature branches, main is always deployable]
-- **Decision Making:** [e.g. Majority vote, consensus, Scrum Master has final call on process]
+- **Communication:** TBD — to be agreed by the team
+- **Meetings:** TBD — to be agreed by the team
+- **Code Reviews:** Changes are proposed as GitLab merge requests and reviewed before merging
+- **Branching Strategy:** Feature branches per issue (for example `feature/set-monthly-budget`); `main` is always deployable
+- **Decision Making:** TBD — to be agreed by the team
 
 ---
 
@@ -66,28 +66,28 @@ A backlog item is considered **Done** when:
 
 | Purpose | Tool |
 |---------|------|
-| Version Control | GitHub |
-| Project Board | GitHub Projects |
-| Issue Tracking | GitHub Issues |
-| Communication | [e.g. Discord] |
-| Frontend | [e.g. React] |
-| Backend | [e.g. Node.js] |
-| Database | [e.g. PostgreSQL] |
-| Deployment | [e.g. Render, Vercel, AWS] |
+| Version Control | GitLab |
+| Project Board | GitLab Issues |
+| Issue Tracking | GitLab Issues |
+| Communication | TBD |
+| Frontend | React + Vite (TypeScript) |
+| Backend | Rust (axum) |
+| Database | None yet (in-memory only) |
+| Deployment | Not set up yet |
 
 ---
 
 ## Initial Backlog
 
-> Link to your GitHub Project board:  
-> 🔗 [Insert GitHub Project URL here]
+> Link to the GitLab issue board:  
+> 🔗 https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/issues
 
 High-level features planned for the project:
 
-- [ ] [Epic or feature 1]
-- [ ] [Epic or feature 2]
-- [ ] [Epic or feature 3]
-- [ ] [Epic or feature 4]
+- [x] Set monthly budget
+- [ ] Show budget status
+- [ ] Add housing option
+- [ ] Calculate monthly cost
 
 ---
 
