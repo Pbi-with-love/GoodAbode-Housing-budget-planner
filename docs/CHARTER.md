@@ -85,9 +85,9 @@ A backlog item is considered **Done** when:
 High-level features planned for the project:
 
 - [x] Set monthly budget
-- [ ] Show budget status
-- [ ] Add housing option
-- [ ] Calculate monthly cost
+- [x] Show budget status
+- [x] Add housing option
+- [x] Calculate monthly cost
 
 ---
 
