@@ -24,6 +24,14 @@ impl BudgetState {
         *guard = Some(amount);
         guard.unwrap_or(amount)
     }
+
+    /// The budget set for this session, if any. Used to show the budget status.
+    pub fn get(&self) -> Option<f64> {
+        *self
+            .monthly_budget
+            .lock()
+            .expect("budget mutex should never be poisoned")
+    }
 }
 
 /// Parses a JSON number or string and returns the amount rounded to cents.

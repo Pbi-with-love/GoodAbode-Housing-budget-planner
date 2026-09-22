@@ -93,3 +93,77 @@ button:disabled {
   margin-top: 20px;
   font-size: 14px;
 }
+
+.section {
+  margin-top: 28px;
+}
+
+.section h2 {
+  font-size: 18px;
+}
+
+.summary {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.summary.within {
+  border-color: var(--ok);
+}
+
+.summary.over {
+  border-color: var(--danger);
+}
+
+.summary h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.summary dt {
+  color: var(--text);
+}
+
+.summary dd {
+  margin: 0;
+  text-align: right;
+  color: var(--text-h);
+}
+
+.summary .total {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.status {
+  margin-top: 6px;
+}
+
+.status.within {
+  color: var(--ok);
+}
+
+.status.over {
+  color: var(--danger);
+}
+
+button.secondary {
+  margin-top: 16px;
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}

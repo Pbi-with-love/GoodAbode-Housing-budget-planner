@@ -9,7 +9,7 @@
 
 > A short summary of the final product — what it does, what was delivered, and what was left out.
 
-At the Week 1 foundation stage the app only lets the user set a monthly budget: the frontend collects the amount and the backend validates it and keeps it in memory. Showing the budget status, adding housing options and calculating the monthly cost are still open. The reflective sections below will be completed at the end of the project.
+At the Week 1 foundation stage the app covers the four backlog items from the first sprint: the user sets a monthly budget, adds one housing option with its rent, utilities and internet costs, and the backend calculates the option's recurring monthly cost and reports whether it is within or over the budget. The frontend has two forms and a summary panel; the backend has five routes and keeps the budget and the option in memory, so nothing survives a restart. Anything the issues did not ask for — persistence, accounts, several saved options, one-off costs, deployment — was deliberately left out. The reflective sections below will be completed at the end of the project.
 
 ---
 
