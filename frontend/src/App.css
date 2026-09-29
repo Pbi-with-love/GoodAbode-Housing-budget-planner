@@ -1,14 +1,51 @@
-.card {
+.explore-page {
+  min-height: 100svh;
+  background: var(--bg);
+}
+.explore-layout {
+  width: min(1440px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 32px 0 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  gap: 32px;
+  align-items: start;
+}
+.map-panel {
+  min-width: 0;
+}
+.map-heading {
+  margin-bottom: 20px;
+}
+.map-heading h1 {
+  font-size: 32px;
+  line-height: 1.2;
+}
+.eyebrow {
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.map-placeholder {
+  min-height: 620px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+}
+.planner-panel {
   width: 100%;
-  max-width: 440px;
   padding: 32px;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
+  border-radius: 8px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
   text-align: left;
 }
-
 .app-title {
   font-size: 24px;
   line-height: 1.2;
@@ -45,7 +82,7 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-input[aria-invalid='true'] {
+input[aria-invalid="true"] {
   border-color: var(--danger);
 }
 
@@ -98,7 +135,9 @@ button:disabled {
   margin-top: 28px;
 }
 
-.section h2 {
+.section h3 {
+  margin: 0;
+  color: var(--text-h);
   font-size: 18px;
 }
 
@@ -118,7 +157,7 @@ button:disabled {
   border-color: var(--danger);
 }
 
-.summary h3 {
+.summary h4 {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
@@ -166,4 +205,25 @@ button.secondary {
   background: transparent;
   border-color: var(--border);
   color: var(--text);
+}
+
+@media (max-width: 900px) {
+  .explore-layout {
+    grid-template-columns: 1fr;
+  }
+  .map-placeholder {
+    min-height: 420px;
+  }
+}
+@media (max-width: 600px) {
+  .explore-layout {
+    width: min(100% - 32px, 1440px);
+    padding-top: 24px;
+  }
+  .map-placeholder {
+    min-height: 320px;
+  }
+  .planner-panel {
+    padding: 24px;
+  }
 }
