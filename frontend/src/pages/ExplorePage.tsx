@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import Navigation from "../components/Navigation";
 import "../App.css";
 
 type BudgetSuccess = { amount: number; message: string };
@@ -247,137 +248,159 @@ function ExplorePage() {
   }
 
   return (
-    <main className="card">
-      <h1 className="app-title">What does it actually cost?</h1>
-      <p className="hint">
-        Set your monthly budget, add a housing option, and check whether it
-        fits.
-      </p>
-
-      <section className="section">
-        <h2>Monthly budget</h2>
-        <form onSubmit={handleBudgetSubmit}>
-          <label htmlFor="amount">Monthly budget (€)</label>
-          <input
-            id="amount"
-            name="amount"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            placeholder="e.g. 1500.00"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            aria-invalid={budgetStatus === "error"}
-          />
-          <button type="submit" disabled={budgetStatus === "submitting"}>
-            {budgetStatus === "submitting" ? "Setting…" : "Set budget"}
-          </button>
-        </form>
-
-        <p
-          className={`feedback ${budgetStatus}`}
-          role="status"
-          aria-live="polite"
-        >
-          {budgetFeedback}
-        </p>
-      </section>
-
-      <section className="section">
-        <h2>Housing option</h2>
-        <form onSubmit={handleOptionSubmit}>
-          <label htmlFor="name">Name</label>
-          <input
-            id="name"
-            name="name"
-            type="text"
-            placeholder="e.g. Kaleva studio"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            aria-invalid={invalidField === "name"}
-          />
-
-          <label htmlFor="rent">Rent (€ / month)</label>
-          <input
-            id="rent"
-            name="rent"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            placeholder="e.g. 650.00"
-            value={rent}
-            onChange={(event) => setRent(event.target.value)}
-            aria-invalid={invalidField === "rent"}
-          />
-
-          <label htmlFor="utilities">Utilities (€ / month, optional)</label>
-          <input
-            id="utilities"
-            name="utilities"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            placeholder="e.g. 60.00"
-            value={utilities}
-            onChange={(event) => setUtilities(event.target.value)}
-            aria-invalid={invalidField === "utilities"}
-          />
-
-          <label htmlFor="internet">Internet (€ / month, optional)</label>
-          <input
-            id="internet"
-            name="internet"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            placeholder="e.g. 20.00"
-            value={internet}
-            onChange={(event) => setInternet(event.target.value)}
-            aria-invalid={invalidField === "internet"}
-          />
-
-          <button type="submit" disabled={optionStatus === "submitting"}>
-            {optionStatus === "submitting"
-              ? "Saving…"
-              : option
-                ? "Replace option"
-                : "Add option"}
-          </button>
-        </form>
-
-        <p
-          className={`feedback ${optionStatus}`}
-          role="status"
-          aria-live="polite"
-        >
-          {optionFeedback}
-        </p>
-
-        {option && (
-          <div className={`summary ${option.status}`}>
-            <h3>{option.name}</h3>
-            <dl>
-              <dt>Rent</dt>
-              <dd>{money(option.rent)}</dd>
-              <dt>Utilities</dt>
-              <dd>{money(option.utilities)}</dd>
-              <dt>Internet</dt>
-              <dd>{money(option.internet)}</dd>
-            </dl>
-            <p className="total">Total monthly cost: {money(option.total)}</p>
-            <p className={`status ${option.status}`}>{statusMessage(option)}</p>
-            <button
-              type="button"
-              className="secondary"
-              onClick={handleOptionRemove}
-              disabled={optionStatus === "submitting"}
-            >
-              Remove option
-            </button>
+    <div className="explore-page">
+      <Navigation />
+      <main className="explore-layout">
+        <section className="map-panel" aria-labelledby="map-title">
+          <div className="map-heading">
+            <p className="eyebrow">Housing explorer</p>
+            <h1 id="map-title">Explore your options</h1>
           </div>
-        )}
-      </section>
-    </main>
+          <div
+            className="map-placeholder"
+            role="img"
+            aria-label="Map placeholder"
+          >
+            <span>Map</span>
+          </div>
+        </section>
+        <aside className="planner-panel">
+          <h2 className="app-title">What does it actually cost?</h2>
+          <p className="hint">
+            Set your monthly budget, add a housing option, and check whether it
+            fits.
+          </p>
+
+          <section className="section">
+            <h3>Monthly budget</h3>
+            <form onSubmit={handleBudgetSubmit}>
+              <label htmlFor="amount">Monthly budget (€)</label>
+              <input
+                id="amount"
+                name="amount"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                placeholder="e.g. 1500.00"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                aria-invalid={budgetStatus === "error"}
+              />
+              <button type="submit" disabled={budgetStatus === "submitting"}>
+                {budgetStatus === "submitting" ? "Setting…" : "Set budget"}
+              </button>
+            </form>
+
+            <p
+              className={`feedback ${budgetStatus}`}
+              role="status"
+              aria-live="polite"
+            >
+              {budgetFeedback}
+            </p>
+          </section>
+
+          <section className="section">
+            <h3>Housing option</h3>
+            <form onSubmit={handleOptionSubmit}>
+              <label htmlFor="name">Name</label>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                placeholder="e.g. Kaleva studio"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                aria-invalid={invalidField === "name"}
+              />
+
+              <label htmlFor="rent">Rent (€ / month)</label>
+              <input
+                id="rent"
+                name="rent"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                placeholder="e.g. 650.00"
+                value={rent}
+                onChange={(event) => setRent(event.target.value)}
+                aria-invalid={invalidField === "rent"}
+              />
+
+              <label htmlFor="utilities">Utilities (€ / month, optional)</label>
+              <input
+                id="utilities"
+                name="utilities"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                placeholder="e.g. 60.00"
+                value={utilities}
+                onChange={(event) => setUtilities(event.target.value)}
+                aria-invalid={invalidField === "utilities"}
+              />
+
+              <label htmlFor="internet">Internet (€ / month, optional)</label>
+              <input
+                id="internet"
+                name="internet"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                placeholder="e.g. 20.00"
+                value={internet}
+                onChange={(event) => setInternet(event.target.value)}
+                aria-invalid={invalidField === "internet"}
+              />
+
+              <button type="submit" disabled={optionStatus === "submitting"}>
+                {optionStatus === "submitting"
+                  ? "Saving…"
+                  : option
+                    ? "Replace option"
+                    : "Add option"}
+              </button>
+            </form>
+
+            <p
+              className={`feedback ${optionStatus}`}
+              role="status"
+              aria-live="polite"
+            >
+              {optionFeedback}
+            </p>
+
+            {option && (
+              <div className={`summary ${option.status}`}>
+                <h4>{option.name}</h4>
+                <dl>
+                  <dt>Rent</dt>
+                  <dd>{money(option.rent)}</dd>
+                  <dt>Utilities</dt>
+                  <dd>{money(option.utilities)}</dd>
+                  <dt>Internet</dt>
+                  <dd>{money(option.internet)}</dd>
+                </dl>
+                <p className="total">
+                  Total monthly cost: {money(option.total)}
+                </p>
+                <p className={`status ${option.status}`}>
+                  {statusMessage(option)}
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={handleOptionRemove}
+                  disabled={optionStatus === "submitting"}
+                >
+                  Remove option
+                </button>
+              </div>
+            )}
+          </section>
+        </aside>
+      </main>
+    </div>
   );
 }
 

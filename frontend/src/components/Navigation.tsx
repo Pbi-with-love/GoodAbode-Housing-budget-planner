@@ -6,7 +6,9 @@ function Navigation() {
         GoodCode
       </Link>
       <nav aria-label="Main navigation">
-        <NavLink to="/">Home</NavLink>
+        <NavLink to="/" end>
+          Home
+        </NavLink>
         <NavLink to="/explore">Explore</NavLink>
       </nav>
     </header>

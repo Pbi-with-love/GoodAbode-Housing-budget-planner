@@ -38,7 +38,7 @@ function LandingPage() {
             </li>
             <li>
               <span>02</span>
-              <h3>Add houseing costs</h3>
+              <h3>Add housing costs</h3>
             </li>
             <li>
               <span>03</span>
