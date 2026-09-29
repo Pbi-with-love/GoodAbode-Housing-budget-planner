@@ -1,0 +1,146 @@
+.landing-page {
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Navigation */
+
+.site-header {
+  width: mix(1120px, calc(100% - 48px));
+  height: 72px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.group-name {
+  color: var(--text-h);
+  text-decoration: none;
+}
+.site-header nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.site-header nav a {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.site-header nav a:hover {
+  color: var(--text-h);
+}
+
+/* Hero */
+
+.hero {
+  min-height: 62svh;
+  padding: 88px 24px 72px;
+  display: flex;
+  align-items: center;
+  background: var(--panel);
+  border-block: 1px solid var(--border);
+}
+.hero-content {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+}
+.hero h1 {
+  max-width: 760px;
+  font-size: 56px;
+  line-height: 1.08;
+}
+.hero-description {
+  margin-top: 24px;
+  max-width: 620px;
+  font-size: 20px;
+  line-height: 1.6;
+}
+.hero-actions {
+  margin-top: 36px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.primary-action,
+.secondary-action {
+  min-height: 48px;
+  padding: 12px 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  text-decoration: none;
+}
+.primary-action {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: white;
+}
+.secondary-action {
+  color: var(--text-h);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.primary-action,
+.secondary-action:hover {
+  opacity: 0.9;
+}
+.primary-actio,
+.secondary-action:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+/* Steps */
+.steps {
+  width: min(1120px, calc(100% -- 48px));
+  margin: 0 auto;
+  padding: 88px 0 104px;
+}
+.section-heading {
+  max-width: 620px;
+}
+
+.step-list {
+  margin: 40px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0.1fr));
+  border-top: 1px solid var(--accent);
+  list-style: none;
+}
+
+@media (max-width: 720px) {
+  .site-header {
+    width: min(100% - 32px, 1120px);
+    height: 64px;
+  }
+  .site-header nav {
+    gap: 18px;
+  }
+  .hero {
+    min-height: auto;
+    padding: 72px 20px 64px;
+  }
+  .hero h1 {
+    font-size: 40px;
+  }
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .primary-action,
+  .secondary-action {
+    width: 100%;
+  }
+  .steps {
+    width: min(100% - 40px, 1120px);
+    padding: 64px 0 72px;
+  }
+  .step-list {
+    grid-template-columns: 1fr;
+  }
+}
