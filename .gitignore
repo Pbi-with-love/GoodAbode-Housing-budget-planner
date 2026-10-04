@@ -1,5 +1,16 @@
 # Rust build output
 /backend/target/
 
+# Local environment secrets
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# Never commit database URL or local secret variants
+**/.env
+**/.env.*
+!**/.env.example
+
 #macOS Finder metadata
 .DS_Store

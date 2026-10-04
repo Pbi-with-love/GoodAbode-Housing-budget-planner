@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "2705e0c4-4c2a-4f3a-8734-c49d27224678",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/camlynh/Documents/Anh_Tai/Software_Project/sp-hephaestus/backend/.archify/architecture-backend-20261004/backend-architecture.json",
+  "output": "/Users/camlynh/Documents/Anh_Tai/Software_Project/sp-hephaestus/backend/.archify/architecture-backend-20261004/backend-architecture.html",
+  "specification": {
+    "sha256": "b96ed3ce98dc30fc54792b638167eede2362201e3c13d5dd154cb0885a619ced",
+    "bytes": 5762
+  },
+  "artifact": {
+    "sha256": "dfd193c9d63f5416294fb8e28c499a68ed5adcb9581beadcf5453bf2f333aa23",
+    "bytes": 763623
+  }
+}

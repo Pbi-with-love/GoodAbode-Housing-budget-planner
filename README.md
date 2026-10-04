@@ -41,11 +41,9 @@ alongside the option:
 
 Reaching the budget exactly counts as `over` with `over_by` of 0: spending the
 whole budget leaves nothing. Because the status is decided in the backend, the UI
-never adds up costs itself and a page reload shows the same result.
-
-> **Limitation:** the budget and the housing option are kept in memory only.
-> There is no database yet, so they are not persisted and reset when the backend
-> restarts.
+never adds up costs itself. The backend persists the budget and housing option in
+PostgreSQL through the SQLx repositories, so a page reload or backend restart
+shows the same result.
 
 ## Running locally
 
@@ -53,9 +51,14 @@ Start the backend:
 
 ```bash
 cd backend
+cp .env.example .env
+# Set DATABASE_URL in .env to your Supabase PostgreSQL connection string.
 cargo run
 # Backend listening on http://127.0.0.1:3000
 ```
+
+The backend runs the SQL migrations in `backend/migrations/` at startup. Never
+commit `.env`; use `.env.example` as the configuration template.
 
 In a second terminal, start the frontend:
 
@@ -91,6 +94,6 @@ removes it. Every response that carries an option also carries its calculated
 ## Checks
 
 ```bash
-cd backend && cargo test
+cd backend && cargo fmt -- --check && cargo check && cargo test
 cd frontend && npm install && npm run build
 ```
