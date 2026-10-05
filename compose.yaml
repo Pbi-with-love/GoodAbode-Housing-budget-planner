@@ -1,0 +1,31 @@
+# Deployment for the course VM, which has Docker but no Rust, Cargo, Node.js or
+# npm. Both images build from source inside Docker.
+#
+#   docker compose up -d --build
+#   open http://<host>:8080
+#
+# DATABASE_URL is read from the environment only (the CI deploy job sources
+# /home/gitlab-runner/app.env on the VM); it is never stored in the repository.
+
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      # Must not be loopback inside a container, or the published port would be
+      # unreachable from outside the container network.
+      BIND_ADDRESS: 0.0.0.0:3000
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
+    expose:
+      - "3000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      # Published port for the browser: http://<host>:8080
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

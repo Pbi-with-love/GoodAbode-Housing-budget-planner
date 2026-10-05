@@ -1,7 +1,55 @@
 stages:
   - test
+  - deploy
 
-pipeline_test:
+# Test jobs run in containers on the VM's docker-executor runner.
+# The deploy job runs directly on the VM (shell executor) so it can drive the
+# Docker daemon that serves the application.
+
+backend_test:
   stage: test
+  tags: [docker]
+  image: rust:1-slim-bookworm
+  variables:
+    CARGO_HOME: $CI_PROJECT_DIR/.cargo
+  cache:
+    key: cargo-$CI_COMMIT_REF_SLUG
+    paths:
+      - .cargo/registry/
+      - backend/target/
   script:
-    - echo "GitLab CI runner is working"
+    - cd backend
+    - cargo test --locked
+
+frontend_test:
+  stage: test
+  tags: [docker]
+  image: node:22-alpine
+  cache:
+    key: npm-$CI_COMMIT_REF_SLUG
+    paths:
+      - frontend/node_modules/
+  script:
+    - cd frontend
+    - npm ci
+    - npm run test:run
+    - npm run build
+
+deploy_vm:
+  stage: deploy
+  tags: [deploy-vm]
+  rules:
+    # Direct pushes to main and merges of merge requests into main both land
+    # here: a merge is a push to main.
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    # DATABASE_URL lives on the VM, never in the repository.
+    - set -a; . /home/gitlab-runner/app.env; set +a
+    - docker compose -p app --project-directory "$CI_PROJECT_DIR" up -d --build --remove-orphans
+    - docker compose -p app --project-directory "$CI_PROJECT_DIR" ps
+    # Health check through the full chain: nginx (8080) -> backend -> Supabase.
+    - sleep 5
+    - >
+      curl -fsS --retry 6 --retry-delay 5 --retry-connrefused
+      http://localhost:8080/api/budget >/dev/null
+      && echo "health check OK: backend reachable through the frontend"
