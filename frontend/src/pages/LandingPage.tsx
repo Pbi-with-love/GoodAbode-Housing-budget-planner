@@ -28,7 +28,7 @@ function LandingPage() {
         <section className="steps" id="how-it-works">
           <div className="section-heading">
             <p className="section-label">how it works</p>
-            <h2> A clearer view of your housing costs</h2>
+            <h2>A clearer view of your housing costs</h2>
             <p>Include rent, utilities, and internet expenses</p>
           </div>
           <ol className="step-list">
@@ -45,6 +45,11 @@ function LandingPage() {
               <h3>Check affordability</h3>
             </li>
           </ol>
+          <div className="steps-cta">
+            <Link className="primary-action" to="/explore">
+              Start exploring
+            </Link>
+          </div>
         </section>
       </main>
     </div>
