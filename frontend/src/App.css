@@ -2,6 +2,7 @@
   min-height: 100svh;
   background: var(--bg);
 }
+
 .explore-layout {
   width: min(1440px, calc(100% - 48px));
   margin: 0 auto;
@@ -11,16 +12,20 @@
   gap: 32px;
   align-items: start;
 }
+
 .map-panel {
   min-width: 0;
 }
+
 .map-heading {
   margin-bottom: 20px;
 }
+
 .map-heading h1 {
   font-size: 32px;
   line-height: 1.2;
 }
+
 .eyebrow {
   margin-bottom: 8px;
   color: var(--accent);
@@ -28,16 +33,106 @@
   font-weight: 700;
   text-transform: uppercase;
 }
-.map-placeholder {
-  min-height: 620px;
+
+/* Map */
+
+.map-container {
+  height: 620px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.map-fallback {
+  height: 620px;
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
   color: var(--text);
-  font-weight: 600;
 }
+
+/* Custom markers (sized via Leaflet's iconSize; colours come from here) */
+
+.leaflet-marker {
+  border-radius: 50%;
+  background: transparent;
+}
+
+.housing-marker {
+  background: var(--accent);
+  border: 2px solid #fff;
+}
+
+.destination-marker {
+  background: #8a8794;
+  border: 2px solid #fff;
+}
+
+.destination-marker--selected {
+  background: var(--accent);
+  border: 2px solid #fff;
+}
+
+/* Leaflet chrome, restyled to sit inside the dark theme */
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--panel);
+  color: var(--text-h);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.leaflet-popup-content {
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-h);
+}
+
+.marker-popup__institution {
+  display: block;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.marker-popup__campus {
+  display: block;
+  color: var(--text);
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--text);
+}
+
+.leaflet-bar {
+  border: 1px solid var(--border);
+}
+
+.leaflet-control-zoom a {
+  background: var(--panel);
+  color: var(--text-h);
+  border-color: var(--border);
+}
+
+.leaflet-control-attribution {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.leaflet-control-attribution a {
+  color: var(--accent);
+}
+
+/* Planner panel */
+
 .planner-panel {
   width: 100%;
   padding: 32px;
@@ -46,6 +141,7 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
   text-align: left;
 }
+
 .app-title {
   font-size: 24px;
   line-height: 1.2;
@@ -113,6 +209,13 @@ button:disabled {
   cursor: progress;
 }
 
+button.secondary {
+  margin-top: 16px;
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+
 .feedback {
   min-height: 1.5em;
   margin-top: 16px;
@@ -141,8 +244,10 @@ button:disabled {
   font-size: 18px;
 }
 
+/* Housing summary */
+
 .summary {
-  margin-top: 20px;
+  margin-top: 16px;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -183,45 +288,227 @@ button:disabled {
 }
 
 .summary .total {
-  margin-top: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary .total__period {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Budget status */
+
+.budget-status {
+  margin-top: 14px;
+}
+
+.budget-status__ratio {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-status__total {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.budget-status__budget {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.budget-status__bar {
+  margin-top: 10px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.budget-status__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ok);
+}
+
+.budget-status__fill--over {
+  background: var(--danger);
+}
+
+.budget-status__message {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.budget-status__message.within {
+  color: var(--ok);
+}
+
+.budget-status__message.over {
+  color: var(--danger);
+}
+
+.budget-status--neutral {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+/* Commute */
+
+.commute-note {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.destination-list {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.destination-card {
+  width: 100%;
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+}
+
+.destination-card:hover:not(:disabled) {
+  border-color: var(--accent-border);
+}
+
+.destination-card--selected {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.destination-card__names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.destination-card__institution {
   font-weight: 600;
   color: var(--text-h);
 }
 
-.status {
-  margin-top: 6px;
-}
-
-.status.within {
-  color: var(--ok);
-}
-
-.status.over {
-  color: var(--danger);
-}
-
-button.secondary {
-  margin-top: 16px;
-  background: transparent;
-  border-color: var(--border);
+.destination-card__campus {
+  font-size: 13px;
   color: var(--text);
 }
+
+.destination-card__duration {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Route summary */
+
+.route-summary {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.route-summary__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.route-summary__institution {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.route-summary__campus {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.route-summary__duration {
+  margin-top: 12px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.route-summary__legs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+}
+
+.route-summary__leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.route-summary__arrow {
+  color: var(--text);
+  opacity: 0.7;
+}
+
+.route-summary__meta {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* Responsive */
 
 @media (max-width: 900px) {
   .explore-layout {
     grid-template-columns: 1fr;
   }
-  .map-placeholder {
-    min-height: 420px;
+  .map-container,
+  .map-fallback {
+    height: 420px;
   }
 }
+
 @media (max-width: 600px) {
   .explore-layout {
     width: min(100% - 32px, 1440px);
     padding-top: 24px;
   }
-  .map-placeholder {
-    min-height: 320px;
+  .map-container,
+  .map-fallback {
+    height: 320px;
   }
   .planner-panel {
     padding: 24px;
