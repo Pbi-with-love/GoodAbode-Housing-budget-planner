@@ -1,15 +1,13 @@
 stages:
   - test
 
-# Test jobs run in containers on a docker-executor runner (tag: docker).
-# Deployment is deliberately NOT a CI job: no runner will ever carry the
-# deploy-vm tag, and an unpickable job would keep every pipeline stuck in
-# "running" forever. The VM deploys itself via the app-deploy systemd timer
-# (see /home/student/deploy.sh on the VM).
+# Test jobs are deliberately untagged so any active runner available to the
+# project can pick them up (a tag no runner has keeps jobs pending forever).
+# Deployment is NOT a CI job: the VM deploys itself via the app-deploy systemd
+# timer (see /home/student/deploy.sh on the VM).
 
 backend_test:
   stage: test
-  tags: [docker]
   image: rust:1-slim-bookworm
   variables:
     CARGO_HOME: $CI_PROJECT_DIR/.cargo
@@ -24,7 +22,6 @@ backend_test:
 
 frontend_test:
   stage: test
-  tags: [docker]
   image: node:22-alpine
   cache:
     key: npm-$CI_COMMIT_REF_SLUG
