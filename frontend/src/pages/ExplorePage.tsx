@@ -1,295 +1,224 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import Navigation from "../components/Navigation";
+import { useEffect, useMemo, useState, type SubmitEventHandler } from "react";
+import { useSearchParams } from "react-router-dom";
+import HousingList, { type HousingListStatus } from "../components/HousingList";
+import HousingSearchBar from "../components/HousingSearchBar";
 import MapPanel from "../components/MapPanel";
-import BudgetForm from "../components/BudgetForm";
-import HousingForm from "../components/HousingForm";
-import HousingSummary from "../components/HousingSummary";
-import CommutePanel from "../components/CommutePanel";
+import Navigation from "../components/Navigation";
 import { destinations } from "../data/destinations";
-import {
-  ApiError,
-  createHousingOption,
-  deleteHousingOption,
-  errorMessage,
-  fetchBudget,
-  fetchHousingOptions,
-  getSessionUserId,
-  removeBudget,
-  saveBudget,
-  updateHousingOption,
-} from "../lib/api";
-import {
-  emptyHousingForm,
-  formFromOption,
-  money,
-  toHousingPayload,
-  type Budget,
-  type FormStatus,
-  type HousingField,
-  type HousingFormValues,
-  type HousingOption,
-} from "../lib/housing";
-import type { GeoPoint } from "../types/transport";
+import type { HousingOption } from "../lib/housing";
+import { listHousingOptions } from "../services/housingService";
 import "../App.css";
 
+type AppliedFilters = {
+  location: string;
+  destinationId: string;
+  budget: string;
+  maximumUtilities: string;
+  minimumBedrooms: string;
+};
+
 function ExplorePage() {
-  const [amount, setAmount] = useState("");
-  const [budget, setBudget] = useState<Budget | null>(null);
-  const [budgetStatus, setBudgetStatus] = useState<FormStatus>("idle");
-  const [budgetFeedback, setBudgetFeedback] = useState("");
-  const [removingBudget, setRemovingBudget] = useState(false);
+  const [searchParams] = useSearchParams();
 
-  const [values, setValues] = useState<HousingFormValues>(emptyHousingForm);
-  const [optionStatus, setOptionStatus] = useState<FormStatus>("idle");
-  const [optionFeedback, setOptionFeedback] = useState("");
-  const [option, setOption] = useState<HousingOption | null>(null);
-  const [removingOption, setRemovingOption] = useState(false);
+  const initialLocation = searchParams.get("location") ?? "";
+  const requestedDestinationId = searchParams.get("destination") ?? "";
 
-  const [selectedDestinationId, setSelectedDestinationId] = useState<
-    string | null
-  >(null);
+  const initialDestinationId = destinations.some(
+    (destination) => destination.id === requestedDestinationId,
+  )
+    ? requestedDestinationId
+    : "";
 
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [options, setOptions] = useState<HousingOption[]>([]);
+  const [status, setStatus] = useState<HousingListStatus>("loading");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [selectedHousingId, setSelectedHousingId] = useState<string | null>(
+    null,
+  );
 
-  // The backend is the source of truth, so read the stored budget and option
-  // on load instead of assuming the page starts empty.
+  const [location, setLocation] = useState(initialLocation);
+  const [destinationId, setDestinationId] = useState(initialDestinationId);
+  const [budget, setBudget] = useState("");
+  const [maximumUtilities, setMaximumUtilities] = useState("");
+  const [minimumBedrooms, setMinimumBedrooms] = useState("");
+
+  const [appliedFilters, setAppliedFilters] = useState<AppliedFilters>({
+    location: initialLocation,
+    destinationId: initialDestinationId,
+    budget: "",
+    maximumUtilities: "",
+    minimumBedrooms: "",
+  });
+
   useEffect(() => {
     let cancelled = false;
 
-    async function load() {
-      setLoading(true);
-      setLoadError(null);
-
-      try {
-        const userId = await getSessionUserId();
-        const [storedBudget, options] = await Promise.all([
-          fetchBudget(userId),
-          fetchHousingOptions(userId),
-        ]);
+    listHousingOptions()
+      .then((loadedOptions) => {
         if (cancelled) {
           return;
         }
 
-        setBudget(storedBudget);
-        setAmount(storedBudget ? String(storedBudget.amount) : "");
-
-        const storedOption = options[0] ?? null;
-        setOption(storedOption);
-        setValues(storedOption ? formFromOption(storedOption) : emptyHousingForm());
-      } catch (error) {
-        if (!cancelled) {
-          setLoadError(errorMessage(error));
+        setOptions(loadedOptions);
+        setSelectedHousingId(loadedOptions[0]?.id ?? null);
+        setStatus("success");
+      })
+      .catch((error: unknown) => {
+        if (cancelled) {
+          return;
         }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
 
-    load();
+        setOptions([]);
+        setSelectedHousingId(null);
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Unable to load housing options.",
+        );
+        setStatus("error");
+      });
+
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, []);
 
-  /** Status depends on the budget, so read the option back after changing it. */
-  async function refreshOption(userId: string) {
-    const options = await fetchHousingOptions(userId);
-    setOption(options[0] ?? null);
+  async function retryHousingLoad() {
+    setStatus("loading");
+    setErrorMessage("");
+
+    try {
+      const loadedOptions = await listHousingOptions();
+
+      setOptions(loadedOptions);
+      setSelectedHousingId(loadedOptions[0]?.id ?? null);
+      setStatus("success");
+    } catch (error) {
+      setOptions([]);
+      setSelectedHousingId(null);
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to load housing options.",
+      );
+      setStatus("error");
+    }
   }
 
-  async function handleBudgetSubmit(event: FormEvent<HTMLFormElement>) {
+  const filteredOptions = useMemo(() => {
+    const query = appliedFilters.location.trim().toLowerCase();
+    const budgetLimit = Number(appliedFilters.budget);
+    const utilitiesLimit = Number(appliedFilters.maximumUtilities);
+    const bedroomMinimum = Number(appliedFilters.minimumBedrooms);
+
+    return options.filter((option) => {
+      const locationText = [
+        option.name,
+        option.location.address,
+        option.location.city,
+        option.location.postal_code,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      const matchesLocation =
+        query.length === 0 || locationText.includes(query);
+
+      const matchesBudget =
+        appliedFilters.budget === "" ||
+        (Number.isFinite(budgetLimit) && option.total <= budgetLimit);
+
+      const matchesBedrooms =
+        appliedFilters.minimumBedrooms === "" ||
+        (Number.isFinite(bedroomMinimum) && option.bedrooms >= bedroomMinimum);
+
+      const matchesUtilities =
+        appliedFilters.maximumUtilities === "" ||
+        (Number.isFinite(utilitiesLimit) &&
+          option.utilities <= utilitiesLimit);
+
+      return (
+        matchesLocation &&
+        matchesBudget &&
+        matchesUtilities &&
+        matchesBedrooms
+      );
+    });
+  }, [options, appliedFilters]);
+
+  const visibleSelectedHousingId = filteredOptions.some(
+    (option) => option.id === selectedHousingId,
+  )
+    ? selectedHousingId
+    : (filteredOptions[0]?.id ?? null);
+
+  const selectedDestinationId = appliedFilters.destinationId || null;
+
+  const handleSearch: SubmitEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();
-    setBudgetStatus("submitting");
-    setBudgetFeedback("");
 
-    try {
-      const userId = await getSessionUserId();
-      const saved = await saveBudget(userId, amount);
-      setBudget(saved);
-      setBudgetStatus("success");
-      setBudgetFeedback(`Budget set to ${money(saved.amount)}.`);
-      await refreshOption(userId);
-    } catch (error) {
-      setBudgetStatus("error");
-      setBudgetFeedback(errorMessage(error));
-    }
-  }
-
-  async function handleBudgetRemove() {
-    setRemovingBudget(true);
-    setBudgetFeedback("");
-
-    try {
-      const userId = await getSessionUserId();
-      await removeBudget(userId);
-      setBudget(null);
-      setAmount("");
-      setBudgetStatus("success");
-      setBudgetFeedback("Monthly budget removed.");
-      await refreshOption(userId);
-    } catch (error) {
-      setBudgetStatus("error");
-      setBudgetFeedback(errorMessage(error));
-    } finally {
-      setRemovingBudget(false);
-    }
-  }
-
-  async function handleOptionSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setOptionStatus("submitting");
-    setOptionFeedback("");
-
-    try {
-      const userId = await getSessionUserId();
-      const payload = toHousingPayload(values);
-
-      let saved: HousingOption;
-      if (option) {
-        try {
-          saved = await updateHousingOption(userId, option.id, payload);
-        } catch (error) {
-          // The stored option may have been removed elsewhere; start a new one
-          // rather than leaving the form permanently unable to save.
-          if (error instanceof ApiError && error.status === 404) {
-            saved = await createHousingOption(userId, payload);
-          } else {
-            throw error;
-          }
-        }
-      } else {
-        saved = await createHousingOption(userId, payload);
-      }
-
-      setOption(saved);
-      setValues(formFromOption(saved));
-      setOptionStatus("success");
-      setOptionFeedback("Housing option saved.");
-    } catch (error) {
-      setOptionStatus("error");
-      setOptionFeedback(errorMessage(error));
-    }
-  }
-
-  async function handleOptionRemove() {
-    if (!option) {
-      return;
-    }
-    setRemovingOption(true);
-    setOptionFeedback("");
-
-    try {
-      await deleteHousingOption(option.id);
-      setOption(null);
-      setValues(emptyHousingForm());
-      setOptionStatus("success");
-      setOptionFeedback("Housing option removed.");
-    } catch (error) {
-      setOptionStatus("error");
-      setOptionFeedback(errorMessage(error));
-    } finally {
-      setRemovingOption(false);
-    }
-  }
-
-  function handleFieldChange(field: HousingField, value: string) {
-    setValues((current) => ({ ...current, [field]: value }));
-  }
-
-  // Stable identity keeps the commute request from firing on every render.
-  const housingLocation = useMemo<GeoPoint | null>(
-    () =>
-      option
-        ? {
-            lat: option.location.latitude,
-            lng: option.location.longitude,
-          }
-        : null,
-    [option],
-  );
+    setAppliedFilters({
+      location,
+      destinationId,
+      budget,
+      maximumUtilities,
+      minimumBedrooms,
+    });
+  };
 
   return (
     <div className="explore-page">
       <Navigation />
-      <main className="explore-layout">
-        <section className="map-panel" aria-labelledby="map-title">
-          <div className="map-heading">
+
+      <main className="explore-page__main">
+        <header className="explore-toolbar">
+          <div className="explore-toolbar__heading">
             <p className="eyebrow">Housing explorer</p>
-            <h1 id="map-title">Explore your options</h1>
+            <h1>Compare monthly housing costs</h1>
           </div>
-          <MapPanel
-            housingLocation={housingLocation}
-            housingName={option?.name}
+
+          <HousingSearchBar
+            location={location}
+            destinationId={destinationId}
+            budget={budget}
+            maximumUtilities={maximumUtilities}
+            minimumBedrooms={minimumBedrooms}
             destinations={destinations}
-            selectedDestinationId={selectedDestinationId}
+            showBudget
+            showBedrooms
+            showUtilities
+            submitLabel="Search"
+            onLocationChange={setLocation}
+            onDestinationChange={setDestinationId}
+            onBudgetChange={setBudget}
+            onMaximumUtilitiesChange={setMaximumUtilities}
+            onMinimumBedroomsChange={setMinimumBedrooms}
+            onSubmit={handleSearch}
           />
-        </section>
-        <aside className="planner-panel">
-          <h2 className="app-title">What does it actually cost?</h2>
-          <p className="hint">
-            Set your monthly budget, add a housing option, and check whether it
-            fits.
-          </p>
+        </header>
 
-          {loading ? (
-            <p className="loading-note" role="status">
-              Loading your plan…
-            </p>
-          ) : loadError ? (
-            <div className="load-error" role="alert">
-              <p>{loadError}</p>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setReloadKey((key) => key + 1)}
-              >
-                Try again
-              </button>
-            </div>
-          ) : (
-            <>
-              <BudgetForm
-                amount={amount}
-                status={budgetStatus}
-                feedback={budgetFeedback}
-                hasBudget={budget !== null}
-                removing={removingBudget}
-                onAmountChange={setAmount}
-                onSubmit={handleBudgetSubmit}
-                onRemove={handleBudgetRemove}
-              />
+        <div className="explore-workspace">
+          <section className="explore-map" aria-label="Housing map">
+            <MapPanel
+              options={filteredOptions}
+              destinations={destinations}
+              selectedHousingId={visibleSelectedHousingId}
+              selectedDestinationId={selectedDestinationId}
+              onSelectHousing={setSelectedHousingId}
+            />
+          </section>
 
-              <HousingForm
-                values={values}
-                status={optionStatus}
-                feedback={optionFeedback}
-                hasOption={option !== null}
-                onFieldChange={handleFieldChange}
-                onSubmit={handleOptionSubmit}
-              />
-
-              {option && (
-                <HousingSummary
-                  option={option}
-                  budget={budget?.amount ?? null}
-                  removing={removingOption}
-                  onRemove={handleOptionRemove}
-                />
-              )}
-
-              <CommutePanel
-                destinations={destinations}
-                housingLocation={housingLocation}
-                selectedDestinationId={selectedDestinationId}
-                onSelectDestination={setSelectedDestinationId}
-              />
-            </>
-          )}
-        </aside>
+          <HousingList
+            options={filteredOptions}
+            selectedHousingId={visibleSelectedHousingId}
+            status={status}
+            errorMessage={errorMessage}
+            onSelect={setSelectedHousingId}
+            onRetry={() => {
+              void retryHousingLoad();
+            }}
+          />
+        </div>
       </main>
     </div>
   );
