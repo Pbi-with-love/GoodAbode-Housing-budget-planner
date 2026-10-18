@@ -9,7 +9,7 @@
 
 > A brief description of the system — what it does, who uses it, and how it is structured at a high level.
 
-A small web app that helps a user plan a monthly budget: the user sets how much they want to spend in a month, adds a housing option with its recurring costs, and the app shows whether that option fits the budget. The React frontend collects the input; the Rust backend validates it, calculates the monthly cost and decides the budget status. The four Week 1 backlog items — *Set monthly budget*, *Add housing option*, *Calculate monthly cost* and *Show budget status* — are implemented. Both the budget and the option are held in memory because there is no database yet.
+A small web app that helps a user plan a monthly budget: the user sets how much they want to spend in a month, adds a housing option with its location and recurring costs, and the app shows whether that option fits the budget. The React frontend collects the input; the Rust backend validates it, persists it in PostgreSQL, calculates the monthly cost and decides the budget status. The map pin uses the option's stored coordinates, and a commute panel (currently sample data, labelled in the UI) lists campus travel times. There is no login yet: `GET /api/session` provisions one demo user so the budget can be user-scoped.
 
 ---
 
@@ -17,12 +17,12 @@ A small web app that helps a user plan a monthly budget: the user sets how much 
 
 | Layer | Technology | Justification |
 |-------|-----------|---------------|
-| Frontend | React 19 + Vite + TypeScript | Fast to build a small SPA; the Vite skeleton was already in place |
+| Frontend | React 19 + Vite + TypeScript, React Router, Leaflet | Fast to build a small SPA; routing separates the landing page from the planner; Leaflet renders the map |
 | Backend | Rust + axum (on tokio) | Rust is the team's backend language; axum is a small, typed HTTP framework |
-| Database | None yet (in-memory only) | None of issues #3–#6 requires persistence |
-| Authentication | None yet | Not needed for the current feature |
-| Deployment | Not deployed yet | Still in the Week 1 foundation stage |
-| CI/CD | GitLab CI | The project is hosted on GitLab |
+| Database | PostgreSQL through SQLx | Budgets, housing options, locations, images and amenities are persisted; migrations run at startup |
+| Authentication | Not implemented; demo session user | The schema has a `users` table, but registration and login are still out of scope |
+| Deployment | Docker Compose (nginx + backend) | The course VM has Docker but no Rust/Node toolchain, so both images build from source |
+| CI/CD | GitLab CI | The project is hosted on GitLab; the pipeline lints, tests and builds both sides |
 
 ---
 
@@ -31,20 +31,18 @@ A small web app that helps a user plan a monthly budget: the user sets how much 
 > Describe the main building blocks of the system and what each one is responsible for.
 
 ### Frontend
-React 19 + Vite single-page app. The only page is (`src/App.tsx`) and it holds two forms: the *Set monthly budget* form (one controlled number input and a submit button) and the *Housing option* form (name, rent, utilities, internet). Form state — the entered values, the request status and the feedback message — is held with React `useState`; there is no routing, store or persistence. Submitting the budget calls `PUT /api/budget`; submitting the option calls `POST /api/housing-option`; the *Remove option* button calls `DELETE /api/housing-option`. On load the app reads `GET /api/budget` and `GET /api/housing-option` so a page reload shows the session's state. The app renders the calculated total and the budget status exactly as the backend returns them — the only arithmetic in the frontend is formatting.
+React 19 + Vite single-page app with two routes: the landing page and `/explore`, which is lazy-loaded so the landing page does not download Leaflet. `src/lib/api.ts` is the only module that knows the HTTP contract; it fetches the session user id, sends it with budget requests, parses `{ budget }` and `{ options }` envelopes and throws `ApiError` with the backend's message. Components consume domain types from `src/lib/housing.ts`, which also serialises the form and formats euros with `Intl.NumberFormat`. `ExplorePage` holds the form state, loads the stored budget and option, and calls create/update/delete; the housing form is prefilled from the stored option so submitting edits it rather than adding a duplicate. Totals and status are rendered exactly as the backend returns them.
 
 ### Backend
-Rust binary using `axum` on top of `tokio`. It exposes five routes: `GET`/`PUT /api/budget` and `GET`/`POST`/`DELETE /api/housing-option`.
+Rust binary using `axum` on top of `tokio`. It exposes `GET /api/session`, `GET`/`PUT`/`DELETE /api/budget`, and `GET`/`POST`/`PUT`/`DELETE /api/housing-option`.
 
-Validation and business rules live in two modules so they can be unit tested without a server: `src/budget.rs` (`parse_and_validate`, and the 1,000,000 cap shared by every money field) and `src/housing.rs` (`parse_option`, `HousingOption::total`, `status_for`, `summarize`). Accepted values are kept in memory for the lifetime of the process: `BudgetState` holds the budget and `HousingState` holds the single housing option, both owned by an `AppState` that is shared with the handlers.
-
-Issue #5's calculation (`total = rent + utilities + internet`) and issue #6's comparison happen here, not in the frontend, and the calculated values are returned with the option. Validation failures return `400 { "error": "..." }` and, for a delete with nothing stored, `404 { "error": "..." }`; a rejected write never changes the stored option. No database or external service is used.
+Validation lives in `src/validation/budget.rs` and `src/validation/housing.rs`, so the rules can be unit tested without a server: money is rounded to cents, capped at 1,000,000, coordinates are range-checked and optional costs default to 0. Handlers delegate to services, which own the business rules (`HousingService` asks `BudgetService` for the user's budget) and to SQLx repositories, which own the SQL. `AppState` carries the three services. The calculation (`total = rent + utilities + internet`) and the status comparison happen here, not in the frontend, and the calculated values are returned with the option. Validation failures return `400 { "error": "..." }`; missing rows return `404`; both are produced by `AppError`.
 
 ### Database
-No database yet. The only state is the monthly budget and the single housing option held in memory by the backend, and both are lost when the process restarts.
+PostgreSQL, accessed with SQLx. `backend/migrations/0001_initial.sql` defines `users`, `monthly_budgets` (one per user), `locations`, `housing_options`, `housing_images`, `saved_housings`, `amenities` and `housing_amenities`. Migrations run automatically at startup. The `saved_housings` table exists but no route uses it yet.
 
 ### External Services
-None.
+OpenStreetMap raster tiles (no key, attribution shown on the map). The commute panel uses local sample data, not a live transit API.
 
 ---
 
@@ -52,35 +50,38 @@ None.
 
 > Describe how data moves through the system for a typical user interaction.
 
-A typical *Set monthly budget* interaction:
+On load:
 
-1. The user types an amount into the form on the frontend.
-2. The frontend sends the raw value as JSON to `PUT /api/budget` (proxied by the Vite dev server).
-3. The backend parses and validates the amount, then stores it in memory.
-4. On success it returns `{ amount, message }`; on failure it returns `400 { error }`.
-5. The frontend renders the confirmation or the error message in the feedback area.
+1. The frontend calls `GET /api/session` once and caches the returned `user_id`.
+2. It requests `GET /api/budget?user_id=…` and `GET /api/housing-option?user_id=…` in parallel.
+3. `api.ts` validates both envelopes and hands the typed records to the page, which prefills the budget input and the housing form.
 
-A typical *Add housing option* → *Calculate monthly cost* → *Show budget status* interaction:
+A *Set monthly budget* interaction:
 
-1. The user types the option's name and its recurring costs, then submits the form.
-2. The frontend sends the raw input to `POST /api/housing-option` (proxied by the Vite dev server).
-3. The backend parses and validates every field and replaces the stored option.
-4. It calculates `total = rent + utilities + internet` and compares the total with the stored budget.
-5. It returns `201 { option: { …, total, status, remaining | over_by } }`; on failure it returns `400 { error }` and the stored option is left untouched.
-6. The frontend renders the total and the status, or the error message.
+1. The user types an amount and submits the form.
+2. The frontend sends `{ user_id, amount }` to `PUT /api/budget` (proxied by Vite in development, nginx in the container).
+3. The backend validates and rounds the amount, then upserts the row in `monthly_budgets`.
+4. It returns the stored budget; on failure it returns `400 { error }` with a field-prefixed message.
+5. The frontend shows the confirmation, then re-reads the options so their status reflects the new budget.
 
-On load the frontend also calls `GET /api/budget` and `GET /api/housing-option`, so
-a page reload shows whatever the backend is holding for the session.
+An *Add or edit housing option* interaction:
+
+1. The user fills the form and submits.
+2. With no stored option the frontend sends the draft to `POST /api/housing-option?user_id=…`; with one, it sends the draft plus `id` to `PUT /api/housing-option?user_id=…`.
+3. The backend validates every field, writes the location, housing option, images and amenities in one transaction, and calculates `total` and `status` against the user's budget.
+4. It returns `{ options: [ … ] }`; `DELETE /api/housing-option?id=…` removes the option.
+5. The frontend re-renders the summary and moves the map pin to the stored coordinates.
 
 ---
 
 ## Security Considerations
 
-- [ ] Authentication and authorisation implemented
+- [ ] Authentication and authorisation implemented — not yet; `GET /api/session` hands out a shared demo user
 - [x] Sensitive data (passwords, keys) not stored in the repository
-- [ ] Environment variables used for configuration
-- [x] Input validation in place
-- [ ] [Any other security measures taken]
+- [x] Environment variables used for configuration (`DATABASE_URL`, `BIND_ADDRESS`)
+- [x] Input validation in place — every field is parsed and range-checked in `src/validation/`
+- [x] SQL uses bound parameters through SQLx
+- [ ] Rate limiting and CSRF protection — not implemented
 
 ---
 
@@ -88,9 +89,9 @@ a page reload shows whatever the backend is holding for the session.
 
 > Where is the system deployed and how?
 
-- **Live URL:** Not deployed yet
-- **Environment:** Local development only
-- **Deployment process:** Not set up yet; the GitLab CI pipeline currently only verifies that the runner works
+- **Live URL:** Deployed on the course VM through Docker Compose
+- **Environment:** `docker compose up -d --build` builds the Rust backend and the Vite bundle, runs nginx on port 8080 and proxies `/api` to the backend container
+- **Deployment process:** The VM pulls and restarts the stack with its own systemd timer; `DATABASE_URL` is provided by the VM environment, never committed. CI runs lint, tests and builds, and a pipeline must be green before deployment
 
 ---
 
@@ -159,24 +160,54 @@ Issues #4, #5 and #6 add a housing option, calculate its monthly cost and show w
 
 ---
 
-### ADR-003 — [Decision Title]
+### ADR-003 — Persist budgets and housing options in PostgreSQL and move the contract into one frontend client
 
-**Date:** [Date]  
-**Authors:** [Names]  
+**Date:** 2026-10-06  
+**Authors:** GoodCode team  
 **Status:** Accepted
 
 **Context**  
-[What was the situation or problem that required a decision?]
+The in-memory implementation lost every value when the backend restarted, and the frontend had its request and response shapes inline in a single page. When the backend moved to PostgreSQL and user-scoped resources, the frontend was not updated and silently failed against every endpoint.
 
 **Decision**  
-[What did the team decide to do?]
+- Budgets, locations, housing options, images and amenities are stored in PostgreSQL through SQLx repositories; migrations run at startup.
+- Budget reads take `user_id` as a query parameter, writes take it in the body, and housing routes accept it to compute the status. Responses are enveloped: `{ budget }` and `{ options }`.
+- The frontend keeps the wire format in `src/lib/api.ts` only. It validates envelopes, throws `ApiError` carrying the backend message, and returns typed domain objects.
+- The housing form covers the full validated model, and the stored option is editable through `PUT` instead of being replaced by another `POST`.
 
 **Alternatives Considered**  
-- [Option A]
-- [Option B]
+- Leaving the JSON handling in `ExplorePage` — rejected: it hid five contract mismatches behind a `catch {}`.
+- A generated client or OpenAPI schema — deferred: the API is small and hand-written types plus tests are enough for this stage.
+- Keeping a local cache in `localStorage` — rejected: PostgreSQL is the source of truth and stale caches would hide backend errors.
 
 **Consequences**  
-[What are the trade-offs or implications of this decision?]
+- The contract is exercised by `api.test.ts` and `ExplorePage.test.tsx`, so a shape change fails a test instead of silently blanking the UI.
+- Editing no longer accumulates duplicate housing and location rows.
+- The frontend now sends the full housing payload, so adding a backend field means updating one client module and its tests.
+
+---
+
+### ADR-004 — Use a single demo session user until authentication exists
+
+**Date:** 2026-10-06  
+**Authors:** GoodCode team  
+**Status:** Accepted (temporary)
+
+**Context**  
+Budgets are scoped by `user_id` with a foreign key to `users`, but there is no registration, login or session handling. The frontend still needs a valid id to read and write a budget.
+
+**Decision**  
+`GET /api/session` ensures one stable user row exists (`demo@goodcode.local`, fixed UUID) and returns its id. The frontend fetches it once and caches it for the page session. No table or column is added and no per-visitor rows are created.
+
+**Alternatives Considered**  
+- Generating a user per browser — rejected: it grows the table for no benefit while all users still share the same UI.
+- Hard-coding the UUID in the frontend — rejected: the foreign key would fail on a fresh database.
+- Building full authentication now — rejected: out of scope for the current backlog.
+
+**Consequences**  
+- Every visitor shares one budget; this is a known limitation, not a bug.
+- Replacing the endpoint with real authentication only changes `api.ts` and the handler, not the storage schema.
+- The demo user's password hash is an empty string, which is safe only because no login path exists.
 
 ---
 

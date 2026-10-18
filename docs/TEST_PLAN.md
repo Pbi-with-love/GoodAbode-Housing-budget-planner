@@ -1,11 +1,10 @@
 # Test Plan
 
-**Features under test:** Set monthly budget, add housing option, calculate monthly cost, show budget status  
+**Features under test:** Set monthly budget, add/edit a housing option, calculate monthly cost, show budget status
 **Related issues:** GitLab issues #3, #4, #5, #6
 
-This document covers the tests for the four Week 1 backlog items. Anything the
-issues do not ask for is listed as out of scope so the plan can grow as the
-backlog does.
+This document covers the tests for the four Week 1 backlog items and the API
+integration added on top of them.
 
 ---
 
@@ -13,90 +12,90 @@ backlog does.
 
 In scope:
 
-- Backend validation of a submitted monthly budget amount (#3) and of a submitted
-  housing option (#4).
+- Backend validation of a submitted monthly budget (#3) and of a submitted
+  housing option (#4), including the location and home details now stored.
 - Calculation of the recurring monthly cost of an option (#5).
-- Comparison of that cost with the monthly budget (#6).
-- Frontend form behaviour for both forms: success state, error state, and the
-  total and status shown for the stored option.
+- Comparison of that cost with the monthly budget, per user (#6).
+- Frontend request construction, response parsing, form prefill and the
+  success/error states of both forms.
 
-Out of scope (not asked for by issues #3–#6): persistence of any kind, accounts
-and authentication, several saved options or comparing options side by side,
-one-off or deposit costs, deployment, and any UI beyond the two forms.
+Out of scope (not asked for by issues #3–#6): accounts and authentication,
+several saved options compared side by side, one-off or deposit costs, live
+transit data, and deployment checks.
 
 ---
 
 ## Automated tests
 
-Backend — run with `cd backend && cargo test`:
+Backend — `cd backend && cargo test`:
 
 | # | Case | Input | Expected |
 |---|------|-------|----------|
-| 1 | Valid string amount | `"1500"` | Accepted as `1500.00` |
-| 2 | Valid numeric amount | `99.5` | Accepted as `99.5` |
-| 3 | Rounded to cents | `"10.559"` | Accepted as `10.56` |
+| 1 | Valid string amount | `"1500.559"` with a user id | Accepted as `1500.56` |
+| 2 | Missing user id | body without `user_id` | `User ID is required.` |
+| 3 | Invalid user id | `"not-a-uuid"` | `User ID must be a valid UUID.` |
 | 4 | Missing amount | field absent | `Budget is required.` |
-| 5 | Empty / whitespace string | `""`, `"   "` | `Budget is required.` |
-| 6 | Non-numeric string | `"abc"` | `Budget must be a number.` |
-| 7 | Non-finite value | `"inf"`, `"-inf"`, `"nan"` | `Budget must be a number.` |
-| 8 | Zero or negative | `0`, `"0"`, `-5` | `Budget must be greater than 0.` |
-| 9 | Above the maximum | `2000000` | `Budget must be at most 1000000.` |
-| 10 | Wrong JSON type | `true`, `null`, `[1]`, object | `Budget must be a number.` |
+| 5 | Non-numeric amount | `"abc"` | `Budget must be a number.` |
+| 6 | Negative amount | `-1` | `Budget must not be negative.` |
+| 7 | Above the maximum | `2000000` | `Budget must be at most 1000000.` |
+| 8 | Zero amount | `0` | Accepted as `0` |
+| 9 | Valid option, fields trimmed | name with spaces, costs, location, bedrooms, size | Stored without surrounding whitespace |
+| 10 | Optional costs omitted | no `utilities` / `internet` | Both default to 0 |
+| 11 | Missing location | no `location` | `Location is required.` |
+| 12 | Invalid coordinate | latitude `100` | `Latitude is outside the valid range.` |
+| 13 | Invalid home detail | bedrooms `-1` | `Bedrooms must be a non-negative integer.` |
+| 14 | Invalid cost | rent `0`, utilities `-1` | `Rent must be greater than 0.`, `Utilities must be greater than 0.` |
+| 15 | Monthly total (#5) | rent `10.559`; rent `0.1` + utilities `0.2` + internet `0.3` | `10.56`; `0.60` rather than `0.6000000000000001` |
+| 16 | Budget status (#6) | no budget; total below budget; total equal to budget | `no_budget`; `within`; `over` with `over_by: 0` |
+| 17 | Update requires an id | draft without `id` sent to `parse_update` | Rejected |
 
-Housing option — issues #4, #5 and #6:
+Frontend — `cd frontend && npm run test:run` (Vitest + Testing Library,
+`fetch` mocked):
 
-| # | Case | Input | Expected |
-|---|------|-------|----------|
-| 11 | Valid option, name trimmed | `{ "name": "  Kaleva studio  ", "rent": "650", "utilities": 60.5, "internet": "19.99" }` | Stored as `Kaleva studio`, `650`, `60.5`, `19.99` |
-| 12 | Optional costs omitted or zero | `{ "name": "Studio", "rent": 650 }`, and the same with `"utilities": 0` | Accepted, with `utilities` and `internet` at `0` |
-| 13 | Invalid option | name absent / blank / non-text; rent absent; rent `"abc"`, `"nan"`, `0`, `-5`; `utilities: -1`; rent `2000000` | `Name is required.`, `Name must be text.`, `Rent is required.`, `Rent must be a number.`, `Rent must be greater than 0.`, `Utilities must not be negative.`, `Rent must be at most 1000000.` |
-| 14 | Monthly total (#5) | rent `650`, utilities `60.5`, internet `19.99`; rent `10.559`; rent `0.1` with utilities `0.2` and internet `0.3` | `730.49`; `10.56`; `0.60` rather than `0.6000000000000001` |
-| 15 | Budget status (#6) | no budget set; budget `700`; budget `650`; budget `500` | `no_budget`; `within`; `over`; `over` |
-| 16 | Amounts sent with the option (#6) | budget `700`; budget `500`; no budget | `remaining` is `50.00`; `over_by` is `150.00`; neither field is sent |
-| 17 | Stored option (#4) | set, set again, clear | One option is held, a new one replaces it, clear reports whether it removed anything |
+| File | Covers |
+|------|--------|
+| `src/lib/housing.test.ts` | euro formatting, list splitting, full draft serialisation, form prefill, error-prefix to field mapping, response guards |
+| `src/lib/api.test.ts` | session caching, `user_id` on budget reads/writes, options envelope, create/update/delete URLs and bodies, backend error propagation, malformed envelope rejection |
+| `src/pages/ExplorePage.test.tsx` | load + prefill, budget save and remove, create vs update, delete by id, validation error marking the field |
+| `src/pages/LandingPage.test.tsx` | landing page content and links |
 
-Rows 11–17 are the seven unit tests in `backend/src/housing.rs`. Borderline inputs
-for the same rule are grouped into one table-driven test, which keeps the suite
-small without dropping coverage of a rule.
-
-Frontend — there is no unit test framework in the project yet, and none was added
-for these issues. Only the static checks run automatically: `npm run build` (which
-runs `tsc -b && vite build`) and `npm run lint` (`eslint .`). The frontend
-behaviour is covered by the manual tests below.
+Static checks: `npm run lint` and `npm run build` (`tsc -b && vite build`). CI
+runs lint, tests and build for the frontend and `cargo test --locked` for the
+backend.
 
 ---
 
 ## Manual tests
 
-With the backend (`cargo run`) and frontend (`npm run dev`) running:
+With PostgreSQL available, the backend (`cargo run`) and frontend
+(`npm run dev`) running:
 
-1. Open <http://localhost:5173>.
-2. Enter `1500` as the monthly budget and submit — a success message is shown.
-3. Enter `0`, `-5` or `abc` as the budget and submit — the matching error message
-   is shown in the feedback area and the input is marked invalid.
-4. Submit the budget with the field empty — `Budget is required.` is shown.
-5. Fill in the housing option: name, rent `650`, utilities `60`, internet `20` —
-   the total is shown as `730.00 €`. (issue #5)
-6. The status reads `Within budget — 770.00 € left each month`, because 730 is
-   below 1500. (issue #6)
-7. Submit the option again with rent `1500` and no optional costs — the total is
-   `1500.00 €` and the status reads `At your limit — this option uses the whole
-   budget`, because reaching the budget exactly counts as over. (issue #6)
-8. Submit rent `2000` — the status reads `Over budget by 500.00 € each month`.
-   (issue #6)
-9. Reload the page — the budget and the option are still shown with the same
-   total and status, because both are read back from the backend.
-10. Leave the name empty and submit — `Name is required.` is shown and the name
-    field is marked invalid.
-11. Leave rent empty and submit — `Rent is required.` is shown.
-12. Enter rent `0` or `-5` — `Rent must be greater than 0.` is shown.
-13. Enter `-1` in utilities — `Utilities must not be negative.` is shown.
-14. Confirm that a rejected option does **not** replace the option already shown.
-15. Press *Remove option* — the option disappears.
-16. Restart the backend (which clears both values) and submit an option before
-    setting a budget — the status reads `Set your monthly budget to see whether
-    this option fits`.
-17. Stop the backend and submit — `Could not reach the backend. Is it running?`
+1. Open <http://localhost:5173> and choose *Start exploring*.
+2. The planner loads without errors; the map shows the three campuses and no
+   housing pin yet.
+3. Enter `1500` as the monthly budget and submit — the feedback reads
+   `Budget set to 1 500,00 €.`
+4. Enter `-5` as the budget and submit — `Budget must not be negative.` is shown
+   and the input is marked invalid.
+5. Enter budget `0` — it is accepted, because zero is a valid ceiling.
+6. Fill in the housing form: name, address, postal code, rent `650`, utilities
+   `60`, internet `20`, size `35` — the total shows `730,00 €` and the status
+   counts against 1500.
+7. Set rent to `1500` and submit — the status reports that the option uses the
+   whole budget (reaching the budget counts as over).
+8. Set rent to `2000` — the status reports `500,00 €` over budget.
+9. Reload the page — the budget and the option come back from PostgreSQL, the
+   form is prefilled and the map pin sits on the stored coordinates.
+10. Change the name and submit — the option is updated (`PUT`), not duplicated;
+    the summary shows the new name.
+11. Clear the name and submit — `Name is required.` is shown and the field is
+    marked invalid; the stored option is unchanged.
+12. Press *Remove option* — the summary disappears and the map pin is gone.
+13. Press *Remove budget* — the budget clears and the remaining option reports
+    `no_budget`.
+14. Stop the backend and submit — `Could not reach the backend. Is it running?`
     is shown.
-18. Restart the backend — the budget and the option are gone, because neither is
-    persisted (documented limitation).
+15. The commute panel shows a `Sample data` badge; travel times are illustrative.
+
+The budget is shared by every visitor until real authentication replaces the
+demo session user.

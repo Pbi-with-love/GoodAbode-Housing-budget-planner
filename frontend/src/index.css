@@ -62,3 +62,75 @@ h2 {
 p {
   margin: 0;
 }
+
+/* Screen-reader only, used for the map's text alternative. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Route-level fallbacks load before either page stylesheet. */
+.route-loading {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+}
+
+.fatal-error,
+.not-found {
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.fatal-error {
+  padding: 80px 24px;
+  text-align: center;
+}
+
+.fatal-error h1 {
+  margin-bottom: 12px;
+  font-size: 32px;
+}
+
+.fatal-error button {
+  font: inherit;
+  font-weight: 600;
+  margin-top: 24px;
+  padding: 10px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+}
+
+.not-found main {
+  width: min(1120px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 96px 0;
+}
+
+.not-found h1 {
+  margin-bottom: 16px;
+  font-size: 40px;
+  line-height: 1.15;
+}
+
+.not-found p {
+  max-width: 560px;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.not-found .primary-action {
+  margin-top: 28px;
+}

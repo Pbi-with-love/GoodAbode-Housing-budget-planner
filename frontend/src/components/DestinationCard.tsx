@@ -3,6 +3,7 @@ import type { CommuteRoute, Destination } from "../types/transport";
 type DestinationCardProps = {
   destination: Destination;
   route?: CommuteRoute;
+  loading?: boolean;
   selected: boolean;
   onSelect: (id: string) => void;
 };
@@ -10,9 +11,12 @@ type DestinationCardProps = {
 function DestinationCard({
   destination,
   route,
+  loading = false,
   selected,
   onSelect,
 }: DestinationCardProps) {
+  const duration = loading ? "…" : route ? `${route.durationMinutes} min` : "No route";
+
   return (
     <button
       type="button"
@@ -28,9 +32,7 @@ function DestinationCard({
         </span>
         <span className="destination-card__campus">{destination.campus}</span>
       </span>
-      <span className="destination-card__duration">
-        {route ? `${route.durationMinutes} min` : "No route"}
-      </span>
+      <span className="destination-card__duration">{duration}</span>
     </button>
   );
 }
