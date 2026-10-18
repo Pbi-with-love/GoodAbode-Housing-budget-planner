@@ -6,7 +6,7 @@ import RouteSummary from "./RouteSummary";
 
 type CommutePanelProps = {
   destinations: Destination[];
-  housingLocation: GeoPoint;
+  housingLocation: GeoPoint | null;
   selectedDestinationId: string | null;
   onSelectDestination: (id: string) => void;
 };
@@ -61,44 +61,54 @@ function CommutePanel({
   return (
     <section className="section commute" aria-label="Commute">
       <h3>Commute</h3>
+      <p className="demo-note">
+        <span className="demo-badge">Sample data</span> Travel times are
+        illustrative until the live transit feed is connected.
+      </p>
 
-      {state.status === "loading" && (
-        <p className="commute-note" role="status">
-          Loading routes…
-        </p>
-      )}
-
-      {state.status === "error" && (
+      {state.status === "error" ? (
         <div className="commute-note" role="status">
           <p>Unable to load routes.</p>
           <button type="button" className="secondary" onClick={retry}>
             Retry
           </button>
         </div>
-      )}
-
-      {state.status === "success" && (
+      ) : (
         <>
           <div className="destination-list">
             {destinations.map((destination) => (
               <DestinationCard
                 key={destination.id}
                 destination={destination}
-                route={state.routes.find(
-                  (r) => r.destinationId === destination.id,
-                )}
+                route={
+                  state.status === "success"
+                    ? state.routes.find(
+                        (r) => r.destinationId === destination.id,
+                      )
+                    : undefined
+                }
+                loading={state.status === "loading"}
                 selected={destination.id === selectedDestinationId}
                 onSelect={onSelectDestination}
               />
             ))}
           </div>
 
-          {selectedDestination && selectedRoute ? (
-            <RouteSummary route={selectedRoute} destination={selectedDestination} />
+          {state.status === "loading" ? (
+            <p className="commute-note" role="status">
+              Loading routes…
+            </p>
+          ) : selectedDestination && selectedRoute ? (
+            <RouteSummary
+              route={selectedRoute}
+              destination={selectedDestination}
+            />
           ) : selectedDestination ? (
             <p className="commute-note">No route available.</p>
           ) : (
-            <p className="commute-note">Select a destination to see the route.</p>
+            <p className="commute-note">
+              Select a destination to see the route.
+            </p>
           )}
         </>
       )}

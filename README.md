@@ -3,17 +3,19 @@
 ### Set monthly budget
 
 The user can enter a monthly budget amount. The frontend sends the raw value to
-the backend, which validates it and stores it for the lifetime of the process.
-Invalid input (missing, non-numeric, zero, negative or unrealistically large) is
-rejected and the reason is shown in the form.
+the backend, which validates it, rounds it to cents and stores it in PostgreSQL.
+Invalid input (missing, non-numeric, negative or above the cap) is rejected and
+the reason is shown in the form. A stored budget can also be removed again.
 
 ### Add a housing option
 
-The user names a housing option and enters its recurring monthly costs: `rent`,
-`utilities` and `internet`. Rent is required; the other two are optional and
-count as 0 when left out. There is always at most one option: submitting replaces
-the option already stored, and it can be removed again. Missing, non-numeric or
-negative values are rejected and the reason is shown in the form.
+A housing option has a name, a location, its recurring monthly costs (`rent`,
+`utilities`, `internet`) and optional details: bedrooms, bathrooms, size,
+description, amenities and image URLs. Rent and size are required; utilities and
+internet are optional and count as 0 when left out. The form is filled from the
+stored option, so editing updates that option instead of creating another one.
+Missing, non-numeric or out-of-range values are rejected and the offending field
+is marked.
 
 ### Calculate the monthly cost
 
@@ -41,9 +43,21 @@ alongside the option:
 
 Reaching the budget exactly counts as `over` with `over_by` of 0: spending the
 whole budget leaves nothing. Because the status is decided in the backend, the UI
-never adds up costs itself. The backend persists the budget and housing option in
-PostgreSQL through the SQLx repositories, so a page reload or backend restart
-shows the same result.
+never adds up costs itself. The map pin uses the option's stored coordinates, and
+the summary shows the address, size, cost per square metre and amenities.
+
+### Session
+
+There is no login yet. `GET /api/session` returns a stable demo user id
+(created on first use in the existing `users` table), and the frontend sends that
+id with every budget request. This scopes the budget without adding tables or
+columns; it is a placeholder for authentication.
+
+### Sample commute data
+
+The commute panel still uses illustrative travel times from
+`frontend/src/mocks/`. The UI labels them as sample data; real transit
+integration is not connected yet.
 
 ## Running locally
 
@@ -52,7 +66,7 @@ Start the backend:
 ```bash
 cd backend
 cp .env.example .env
-# Set DATABASE_URL in .env to your Supabase PostgreSQL connection string.
+# Set DATABASE_URL in .env to your PostgreSQL connection string.
 cargo run
 # Backend listening on http://127.0.0.1:3000
 ```
@@ -70,30 +84,58 @@ npm run dev
 ```
 
 The Vite dev server proxies `/api` requests to the backend, so no CORS setup is
-needed in development.
+needed in development. The production container does the same through nginx
+(`frontend/nginx.conf`).
 
 ## API
 
 | Method | Path | Body | Success | Failure |
 | ------ | ---- | ---- | ------- | ------- |
-| `PUT` | `/api/budget` | `{ "amount": 1500.00 }` | `200 { "amount": 1500.0, "message" }` | `400 { "error" }` |
-| `GET` | `/api/budget` | — | `200 { "amount": 1500.0 }`, or `{ "amount": null }` | — |
-| `POST` | `/api/housing-option` | `{ "name": "Kaleva studio", "rent": 650, "utilities": 60, "internet": 20 }` | `201 { "option": { …, "total": 730.0, "status": "within", "remaining": 770.0 } }` | `400 { "error" }` |
-| `GET` | `/api/housing-option` | — | `200 { "option": { … } }`, or `{ "option": null }` | — |
-| `DELETE` | `/api/housing-option` | — | `204` | `404 { "error" }` |
+| `GET` | `/api/session` | — | `200 { "user_id": "…" }` | — |
+| `GET` | `/api/budget?user_id=…` | — | `200 { "budget": { "id", "user_id", "amount" } }`, or `{ "budget": null }` | `400 { "error" }` |
+| `PUT` | `/api/budget` | `{ "user_id": "…", "amount": 1500 }` | `200 { "id", "user_id", "amount" }` | `400 { "error" }` |
+| `DELETE` | `/api/budget` | `{ "user_id": "…" }` | `204` | `400` / `404 { "error" }` |
+| `GET` | `/api/housing-option?user_id=…` | — | `200 { "options": [ … ] }` | `400 { "error" }` |
+| `POST` | `/api/housing-option?user_id=…` | housing draft | `201 { "options": [ … ] }` | `400 { "error" }` |
+| `PUT` | `/api/housing-option?user_id=…` | housing draft + `id` | `200 { "options": [ … ] }` | `400` / `404 { "error" }` |
+| `DELETE` | `/api/housing-option?id=…` | — | `204` | `400` / `404 { "error" }` |
 
-The `amount`, `rent`, `utilities` and `internet` fields accept a number or a
-string. The frontend sends the raw input so invalid values such as `"abc"` are
-rejected by the server rather than silently ignored by the browser. `utilities`
-and `internet` may be omitted or empty, in which case they count as 0.
+A housing draft is:
 
-`POST /api/housing-option` replaces any option already stored and `DELETE`
-removes it. Every response that carries an option also carries its calculated
-`total` and `status`, so the frontend never repeats the calculation.
+```json
+{
+  "name": "Kaleva studio",
+  "rent": 650,
+  "utilities": 60,
+  "internet": 20,
+  "location": {
+    "address": "Kalevantie 1",
+    "city": "Tampere",
+    "postal_code": "33100",
+    "country": "Finland",
+    "latitude": 61.4968,
+    "longitude": 23.7886
+  },
+  "bedrooms": 1,
+  "bathrooms": 1,
+  "size_m2": 35,
+  "description": "Bright studio near the tram.",
+  "amenities": ["sauna", "balcony"],
+  "images": ["https://example.com/home.jpg"]
+}
+```
+
+`amount`, `rent`, `utilities`, `internet`, `bedrooms`, `bathrooms` and `size_m2`
+accept a number or a numeric string. `utilities` and `internet` may be omitted or
+empty and count as 0; `amenities` and `images` may be omitted. Every response that
+carries an option also carries its calculated `total` and `status`, so the
+frontend never repeats the calculation. The optional `user_id` query parameter
+on the housing routes only affects the calculated status; the options themselves
+are shared.
 
 ## Checks
 
 ```bash
 cd backend && cargo fmt -- --check && cargo check && cargo test
-cd frontend && npm install && npm run build
+cd frontend && npm install && npm run lint && npm run test:run && npm run build
 ```

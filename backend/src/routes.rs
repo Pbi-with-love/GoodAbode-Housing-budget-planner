@@ -8,12 +8,14 @@ use crate::{
         housing::{
             create_housing_option, delete_housing_option, get_housing_option, update_housing_option,
         },
+        session::get_session,
     },
     state::AppState,
 };
 
 pub fn app(state: Arc<AppState>) -> Router {
     Router::new()
+        .route("/api/session", get(get_session))
         .route(
             "/api/budget",
             get(get_monthly_budget)

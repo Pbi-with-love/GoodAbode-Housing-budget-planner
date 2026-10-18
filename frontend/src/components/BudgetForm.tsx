@@ -5,16 +5,22 @@ type BudgetFormProps = {
   amount: string;
   status: FormStatus;
   feedback: string;
+  hasBudget: boolean;
+  removing: boolean;
   onAmountChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onRemove: () => void;
 };
 
 function BudgetForm({
   amount,
   status,
   feedback,
+  hasBudget,
+  removing,
   onAmountChange,
   onSubmit,
+  onRemove,
 }: BudgetFormProps) {
   const error = status === "error";
 
@@ -38,6 +44,16 @@ function BudgetForm({
         <button type="submit" disabled={status === "submitting"}>
           {status === "submitting" ? "Setting…" : "Set budget"}
         </button>
+        {hasBudget && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={onRemove}
+            disabled={removing || status === "submitting"}
+          >
+            {removing ? "Removing…" : "Remove budget"}
+          </button>
+        )}
       </form>
       <p
         id="budget-feedback"
