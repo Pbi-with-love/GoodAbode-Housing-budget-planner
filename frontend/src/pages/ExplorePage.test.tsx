@@ -140,4 +140,39 @@ describe("ExplorePage", () => {
       screen.queryByRole("heading", { name: "Kaleva apartment" }),
     ).not.toBeInTheDocument();
   });
+
+  it("marks the housing type filter as unavailable", async () => {
+    renderExplorePage();
+
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+
+    expect(
+      screen.getByRole("combobox", { name: "Housing type" }),
+    ).toBeDisabled();
+  });
+
+  it("clears applied filters with the Clear filters action", async () => {
+    const user = userEvent.setup();
+
+    renderExplorePage("/explore?location=Hervanta&destination=tuni-hervanta");
+
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+
+    expect(
+      screen.queryByRole("heading", { name: "Kaleva apartment" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    expect(
+      screen.getByRole("searchbox", { name: "Housing location" }),
+    ).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Destination" })).toHaveValue(
+      "",
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Kaleva apartment" }),
+    ).toBeInTheDocument();
+  });
 });

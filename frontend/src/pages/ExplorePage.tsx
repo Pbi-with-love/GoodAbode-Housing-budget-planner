@@ -166,6 +166,22 @@ function ExplorePage() {
     });
   };
 
+  function handleClear() {
+    setLocation("");
+    setDestinationId("");
+    setBudget("");
+    setMaximumUtilities("");
+    setMinimumBedrooms("");
+
+    setAppliedFilters({
+      location: "",
+      destinationId: "",
+      budget: "",
+      maximumUtilities: "",
+      minimumBedrooms: "",
+    });
+  }
+
   return (
     <div className="explore-page">
       <Navigation />
@@ -187,12 +203,15 @@ function ExplorePage() {
             showBudget
             showBedrooms
             showUtilities
+            showHousingType
+            showClear
             submitLabel="Search"
             onLocationChange={setLocation}
             onDestinationChange={setDestinationId}
             onBudgetChange={setBudget}
             onMaximumUtilitiesChange={setMaximumUtilities}
             onMinimumBedroomsChange={setMinimumBedrooms}
+            onClear={handleClear}
             onSubmit={handleSearch}
           />
         </header>
