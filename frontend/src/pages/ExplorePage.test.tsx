@@ -2,263 +2,177 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { HousingOption } from "../lib/housing";
+import { listHousingOptions } from "../services/housingService";
 import ExplorePage from "./ExplorePage";
-import { getSessionUserId } from "../lib/api";
-import {
-  jsonResponse,
-  makeBudget,
-  makeOption,
-  USER_ID,
-} from "../test/fixtures";
 
 vi.mock("../components/MapPanel", () => ({
-  default: () => <div data-testid="map-panel" />,
+  default: ({
+    selectedDestinationId,
+  }: {
+    selectedDestinationId: string | null;
+  }) => (
+    <div data-testid="map-panel">
+      {selectedDestinationId ?? "No destination"}
+    </div>
+  ),
 }));
 
-vi.mock("../services/transportService", () => ({
-  getRoutes: vi.fn().mockResolvedValue([]),
+vi.mock("../services/housingService", () => ({
+  listHousingOptions: vi.fn(),
 }));
 
-const fetchMock = vi.fn<typeof fetch>();
-
-beforeEach(async () => {
-  fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
-
-  // Populate the module-level session cache once; api.test.ts covers the
-  // request itself.
-  fetchMock.mockResolvedValue(jsonResponse({ user_id: USER_ID }));
-  await getSessionUserId();
-  fetchMock.mockReset();
-});
-
-type Handler = (init: RequestInit | undefined) => Response;
-
-type Routes = {
-  budgetGet?: Handler;
-  budgetPut?: Handler;
-  budgetDelete?: Handler;
-  optionsGet?: Handler;
-  optionPost?: Handler;
-  optionPut?: Handler;
-  optionDelete?: Handler;
+const hervantaHousing: HousingOption = {
+  id: "housing-1",
+  location: {
+    id: "location-1",
+    address: "Example street 1",
+    city: "Hervanta",
+    postal_code: "33720",
+    country: "Finland",
+    latitude: 61.45,
+    longitude: 23.86,
+  },
+  name: "Hervanta apartment",
+  rent: 620,
+  utilities: 40,
+  internet: 20,
+  bedrooms: 1,
+  bathrooms: 1,
+  size_m2: 35,
+  description: null,
+  images: [],
+  amenities: [],
+  total: 680,
+  status: "within",
 };
 
-/** Routes requests the way the backend does, with empty defaults for reads. */
-function mockApi(routes: Routes = {}) {
-  fetchMock.mockImplementation(async (input, init) => {
-    const url = String(input);
-    const method = init?.method ?? "GET";
-    const key = `${method} ${url.split("?")[0]}`;
+const kalevaHousing: HousingOption = {
+  ...hervantaHousing,
+  id: "housing-2",
+  location: {
+    ...hervantaHousing.location,
+    id: "location-2",
+    address: "Another street 2",
+    city: "Kaleva",
+    latitude: 61.5,
+    longitude: 23.8,
+  },
+  name: "Kaleva apartment",
+  rent: 720,
+  total: 780,
+};
 
-    const handlers: Record<string, Handler | undefined> = {
-      "GET /api/budget": routes.budgetGet ?? (() => jsonResponse({ budget: null })),
-      "PUT /api/budget": routes.budgetPut,
-      "DELETE /api/budget": routes.budgetDelete,
-      "GET /api/housing-option":
-        routes.optionsGet ?? (() => jsonResponse({ options: [] })),
-      "POST /api/housing-option": routes.optionPost,
-      "PUT /api/housing-option": routes.optionPut,
-      "DELETE /api/housing-option": routes.optionDelete,
-    };
-
-    const handler = handlers[key];
-    if (!handler) {
-      throw new Error(`Unexpected request: ${key}`);
-    }
-    return handler(init);
-  });
-}
-
-function renderPage() {
+function renderExplorePage(initialEntry = "/explore") {
   return render(
-    <MemoryRouter initialEntries={["/explore"]}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <ExplorePage />
     </MemoryRouter>,
   );
 }
 
-function jsonBody(call: [RequestInfo | URL, RequestInit?]) {
-  return JSON.parse(String(call[1]?.body));
-}
-
-async function fillRequiredFields(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText("Name"), "Kaleva studio");
-  await user.type(screen.getByLabelText("Address"), "Kalevantie 1");
-  await user.type(screen.getByLabelText("Postal code"), "33100");
-  await user.type(screen.getByLabelText(/^Rent/), "650");
-  await user.type(screen.getByLabelText(/^Size/), "35");
-}
-
 describe("ExplorePage", () => {
-  it("loads the stored budget and option and prefills the form", async () => {
-    mockApi({
-      budgetGet: () => jsonResponse({ budget: makeBudget() }),
-      optionsGet: () => jsonResponse({ options: [makeOption()] }),
-    });
-    renderPage();
+  beforeEach(() => {
+    vi.mocked(listHousingOptions).mockResolvedValue([
+      hervantaHousing,
+      kalevaHousing,
+    ]);
+  });
 
-    expect(await screen.findByDisplayValue("1500")).toBeInTheDocument();
-    expect(await screen.findByDisplayValue("Kaleva studio")).toBeInTheDocument();
+  it("loads and displays housing options", async () => {
+    renderExplorePage();
+
     expect(
-      screen.getByRole("heading", { name: "Kaleva studio" }),
+      await screen.findByRole("heading", {
+        name: "Hervanta apartment",
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/730,00/, { selector: ".total" })).toBeInTheDocument();
+
     expect(
-      screen.getByRole("button", { name: "Save changes" }),
+      screen.getByRole("heading", {
+        name: "Kaleva apartment",
+      }),
     ).toBeInTheDocument();
   });
 
-  it("saves the budget with the session user and updates the option", async () => {
-    const user = userEvent.setup();
-    mockApi({ budgetPut: () => jsonResponse(makeBudget({ amount: 1500 })) });
+  it("applies location and destination URL parameters", async () => {
+    renderExplorePage("/explore?location=Hervanta&destination=tuni-hervanta");
 
-    renderPage();
+    expect(
+      screen.getByRole("searchbox", { name: "Housing location" }),
+    ).toHaveValue("Hervanta");
 
-    const amount = await screen.findByLabelText("Monthly budget (€)");
-    await user.type(amount, "1500");
-    await user.click(screen.getByRole("button", { name: "Set budget" }));
-
-    expect(await screen.findByText(/Budget set to/)).toBeInTheDocument();
-
-    const put = fetchMock.mock.calls.find(
-      ([, init]) => init?.method === "PUT",
-    );
-    expect(put).toBeDefined();
-    expect(jsonBody(put!)).toEqual({ user_id: USER_ID, amount: "1500" });
-  });
-
-  it("removes the budget", async () => {
-    const user = userEvent.setup();
-    mockApi({
-      budgetGet: () => jsonResponse({ budget: makeBudget() }),
-      budgetDelete: () => jsonResponse(null, 204),
-    });
-
-    renderPage();
-
-    await user.click(
-      await screen.findByRole("button", { name: "Remove budget" }),
+    expect(screen.getByRole("combobox", { name: "Destination" })).toHaveValue(
+      "tuni-hervanta",
     );
 
     expect(
-      await screen.findByText("Monthly budget removed."),
+      await screen.findByRole("heading", {
+        name: "Hervanta apartment",
+      }),
     ).toBeInTheDocument();
 
-    const remove = fetchMock.mock.calls.find(
-      ([, init]) => init?.method === "DELETE",
-    );
-    expect(jsonBody(remove!)).toEqual({ user_id: USER_ID });
     expect(
-      screen.queryByRole("button", { name: "Remove budget" }),
+      screen.queryByRole("heading", {
+        name: "Kaleva apartment",
+      }),
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByTestId("map-panel")).toHaveTextContent("tuni-hervanta");
+  });
+
+  it("filters housing by maximum utilities", async () => {
+    const user = userEvent.setup();
+
+    renderExplorePage();
+
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+    await user.type(
+      screen.getByRole("spinbutton", { name: "Maximum utilities" }),
+      "30",
+    );
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(
+      screen.queryByRole("heading", { name: "Hervanta apartment" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Kaleva apartment" }),
     ).not.toBeInTheDocument();
   });
 
-  it("creates an option with the full backend payload", async () => {
-    const user = userEvent.setup();
-    mockApi({
-      optionPost: () => jsonResponse({ options: [makeOption()] }, 201),
-    });
+  it("marks the housing type filter as unavailable", async () => {
+    renderExplorePage();
 
-    renderPage();
-    await fillRequiredFields(user);
-    await user.click(screen.getByRole("button", { name: "Add option" }));
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
 
-    expect(await screen.findByText("Housing option saved.")).toBeInTheDocument();
-
-    const post = fetchMock.mock.calls.find(
-      ([, init]) => init?.method === "POST",
-    );
-    expect(jsonBody(post!)).toMatchObject({
-      name: "Kaleva studio",
-      rent: "650",
-      utilities: 0,
-      internet: 0,
-      bedrooms: 0,
-      bathrooms: 0,
-      size_m2: "35",
-      location: {
-        address: "Kalevantie 1",
-        postal_code: "33100",
-        city: "Tampere",
-        country: "Finland",
-      },
-      amenities: [],
-      images: [],
-    });
+    expect(
+      screen.getByRole("combobox", { name: "Housing type" }),
+    ).toBeDisabled();
   });
 
-  it("updates an existing option instead of creating another one", async () => {
+  it("clears applied filters with the Clear filters action", async () => {
     const user = userEvent.setup();
-    mockApi({
-      optionsGet: () => jsonResponse({ options: [makeOption()] }),
-      optionPut: () =>
-        jsonResponse({ options: [makeOption({ name: "Hervanta flat" })] }),
-    });
 
-    renderPage();
+    renderExplorePage("/explore?location=Hervanta&destination=tuni-hervanta");
 
-    const name = await screen.findByLabelText("Name");
-    await user.clear(name);
-    await user.type(name, "Hervanta flat");
-    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
 
-    expect(await screen.findByText("Housing option saved.")).toBeInTheDocument();
-
-    const put = fetchMock.mock.calls.find(
-      ([, init]) => init?.method === "PUT",
-    );
-    expect(jsonBody(put!)).toMatchObject({
-      id: makeOption().id,
-      name: "Hervanta flat",
-    });
     expect(
-      screen.queryByRole("button", { name: "Add option" }),
+      screen.queryByRole("heading", { name: "Kaleva apartment" }),
     ).not.toBeInTheDocument();
-  });
 
-  it("deletes the option by id", async () => {
-    const user = userEvent.setup();
-    mockApi({
-      optionsGet: () => jsonResponse({ options: [makeOption()] }),
-      optionDelete: () => jsonResponse(null, 204),
-    });
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
 
-    renderPage();
-
-    await user.click(
-      await screen.findByRole("button", { name: "Remove option" }),
+    expect(
+      screen.getByRole("searchbox", { name: "Housing location" }),
+    ).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Destination" })).toHaveValue(
+      "",
     );
 
     expect(
-      await screen.findByText("Housing option removed."),
+      await screen.findByRole("heading", { name: "Kaleva apartment" }),
     ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(
-      `/api/housing-option?id=${makeOption().id}`,
-      { method: "DELETE" },
-    );
-    expect(
-      screen.getByRole("button", { name: "Add option" }),
-    ).toBeInTheDocument();
-  });
-
-  it("shows a validation error and marks the offending field", async () => {
-    const user = userEvent.setup();
-    mockApi({
-      optionPost: () =>
-        jsonResponse({ error: "Rent must be greater than 0." }, 400),
-    });
-
-    renderPage();
-    await fillRequiredFields(user);
-    await user.click(screen.getByRole("button", { name: "Add option" }));
-
-    expect(
-      await screen.findByText("Rent must be greater than 0."),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Rent/)).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
   });
 });

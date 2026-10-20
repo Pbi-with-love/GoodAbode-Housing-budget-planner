@@ -1,58 +1,105 @@
-import { Link } from "react-router-dom";
+import { useState, type SubmitEventHandler } from "react";
+import { useNavigate } from "react-router-dom";
+import HousingSearchBar from "../components/HousingSearchBar";
 import Navigation from "../components/Navigation";
+import { destinations } from "../data/destinations";
 import "./LandingPage.css";
 
 function LandingPage() {
+  const navigate = useNavigate();
+
+  const [location, setLocation] = useState("");
+  const [destinationId, setDestinationId] = useState("");
+  const [budget, setBudget] = useState("");
+  const [minimumBedrooms, setMinimumBedrooms] = useState("");
+
+  const handleSearch: SubmitEventHandler<HTMLFormElement> = (event) => {
+    event.preventDefault();
+
+    const search = new URLSearchParams();
+
+    if (location.trim()) {
+      search.set("location", location.trim());
+    }
+
+    if (destinationId) {
+      search.set("destination", destinationId);
+    }
+
+    const query = search.toString();
+
+    navigate(query ? `/explore?${query}` : "/explore");
+  };
+
   return (
     <div className="landing-page">
       <Navigation />
+
       <main>
-        <section className="hero">
-          <div className="hero-content">
-            <p className="hero-label">Plan before you move</p>
-            <h1>Find housing that fits your budget</h1>
-            <p className="hero-description">
-              Compare your monthly housing costs with the budget you set.
+        <section className="landing-hero">
+          <div className="landing-hero__content">
+            <p className="eyebrow">Plan before you move</p>
+
+            <h1>Understand the real monthly cost of a home</h1>
+
+            <p className="landing-hero__description">
+              Compare rent, utilities, internet, and housing locations before
+              deciding where to live.
             </p>
-            <div className="hero-actions">
-              <Link className="primary-action" to="/explore">
-                Start exploring
-              </Link>
-              <a className="secondary-action" href="#how-it-works">
-                How it works
-              </a>
-            </div>
+
+            <HousingSearchBar
+              location={location}
+              destinationId={destinationId}
+              budget={budget}
+              minimumBedrooms={minimumBedrooms}
+              destinations={destinations}
+              showBudget={false}
+              showBedrooms={false}
+              submitLabel="Compare"
+              onLocationChange={setLocation}
+              onDestinationChange={setDestinationId}
+              onBudgetChange={setBudget}
+              onMinimumBedroomsChange={setMinimumBedrooms}
+              onSubmit={handleSearch}
+            />
           </div>
         </section>
 
-        <section className="steps" id="how-it-works">
+        <section
+          className="comparison-steps"
+          id="how-it-works"
+          aria-labelledby="comparison-steps-title"
+        >
           <div className="section-heading">
-            <p className="section-label">how it works</p>
-            <h2>A clearer view of your housing costs</h2>
-            <p>Include rent, utilities, and internet expenses</p>
+            <p className="eyebrow">How it works</p>
+            <h2 id="comparison-steps-title">
+              See the costs behind each housing option
+            </h2>
           </div>
+
           <ol className="step-list">
             <li>
-              <span>01</span>
-              <h3>Set your budget</h3>
+              <span aria-hidden="true">01</span>
+              <h3>Choose a location</h3>
+              <p>Search by neighbourhood or housing address.</p>
             </li>
+
             <li>
-              <span>02</span>
-              <h3>Add housing costs</h3>
+              <span aria-hidden="true">02</span>
+              <h3>Add your destination</h3>
+              <p>Select the campus or place you regularly travel to.</p>
             </li>
+
             <li>
-              <span>03</span>
-              <h3>Check affordability</h3>
+              <span aria-hidden="true">03</span>
+              <h3>Compare monthly costs</h3>
+              <p>Review rent, utilities, internet, and housing totals.</p>
             </li>
           </ol>
-          <div className="steps-cta">
-            <Link className="primary-action" to="/explore">
-              Start exploring
-            </Link>
-          </div>
         </section>
       </main>
     </div>
   );
 }
+
 export default LandingPage;

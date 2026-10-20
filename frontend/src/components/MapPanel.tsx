@@ -8,24 +8,29 @@ import {
   TileLayer,
   useMap,
 } from "react-leaflet";
-import type { Destination, GeoPoint, RoutePoint } from "../types/transport";
+import { money, type HousingOption } from "../lib/housing";
+import type { Destination, RoutePoint } from "../types/transport";
 import { TAMPERE_CENTER, TAMPERE_ZOOM, tileProvider } from "../data/mapConfig";
 
 type MapPanelProps = {
-  /** Null until a housing option exists; then the stored coordinates are used. */
-  housingLocation: GeoPoint | null;
+  options: HousingOption[];
   destinations: Destination[];
+  selectedHousingId: string | null;
   selectedDestinationId: string | null;
   /** Optional route geometry; rendered as a polyline once the backend provides it. */
   routeGeometry?: RoutePoint[];
-  housingName?: string;
+  onSelectHousing: (id: string) => void;
 };
 
-const HOUSING_ICON = L.divIcon({
-  className: "leaflet-marker housing-marker",
-  iconSize: [16, 16],
-  iconAnchor: [8, 8],
-});
+function housingIcon(selected: boolean) {
+  return L.divIcon({
+    className: `leaflet-marker housing-marker${
+      selected ? " housing-marker--selected" : ""
+    }`,
+    iconSize: selected ? [18, 18] : [14, 14],
+    iconAnchor: selected ? [9, 9] : [7, 7],
+  });
+}
 
 function destinationIcon(selected: boolean) {
   return L.divIcon({
@@ -38,41 +43,53 @@ function destinationIcon(selected: boolean) {
 }
 
 /** Keeps the map focused: re-measures once on mount and fits the selected pair. */
-function MapFocus({
-  housingLocation,
-  destinations,
-  selectedDestinationId,
-}: {
-  housingLocation: GeoPoint | null;
+
+type MapFocusProps = {
+  options: HousingOption[];
   destinations: Destination[];
+  selectedHousingId: string | null;
   selectedDestinationId: string | null;
-}) {
+};
+
+function MapFocus({
+  options,
+  destinations,
+  selectedHousingId,
+  selectedDestinationId,
+}: MapFocusProps) {
   const map = useMap();
 
-  // Leaflet sometimes measures the container before the layout has settled;
-  // nudge it once after mount so the map fills its box.
   useEffect(() => {
-    const id = window.setTimeout(() => map.invalidateSize(), 0);
-    return () => window.clearTimeout(id);
+    const timeoutId = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, [map]);
 
   useEffect(() => {
-    const selected = destinations.find((d) => d.id === selectedDestinationId);
-    if (!selected) {
-      return;
-    }
-    if (housingLocation) {
+    const housing = options.find((option) => option.id === selectedHousingId);
+
+    const destination = destinations.find(
+      (item) => item.id === selectedDestinationId,
+    );
+
+    if (housing && destination) {
       map.fitBounds(
         L.latLngBounds(
-          [housingLocation.lat, housingLocation.lng],
-          [selected.coordinates.lat, selected.coordinates.lng],
+          [housing.location.latitude, housing.location.longitude],
+          [destination.coordinates.lat, destination.coordinates.lng],
         ),
         { padding: [48, 48] },
       );
-    } else {
-      map.setView([selected.coordinates.lat, selected.coordinates.lng], 14);
+
+      return;
     }
-  }, [map, housingLocation, destinations, selectedDestinationId]);
+
+    if (housing) {
+      map.setView([housing.location.latitude, housing.location.longitude], 14);
+    }
+  }, [map, options, destinations, selectedHousingId, selectedDestinationId]);
 
   return null;
 }
@@ -94,89 +111,85 @@ class MapErrorBoundary extends Component<
 }
 
 function MapPanel({
-  housingLocation,
+  options,
   destinations,
+  selectedHousingId,
   selectedDestinationId,
   routeGeometry,
-  housingName,
+  onSelectHousing,
 }: MapPanelProps) {
   return (
     <MapErrorBoundary
-      fallback={<div className="map-fallback">The map could not be loaded.</div>}
+      fallback={
+        <div className="map-fallback">The map could not be loaded.</div>
+      }
     >
-      <div
-        className="map-region"
-        role="region"
-        aria-label="Map of the housing option and university campuses"
+      <MapContainer
+        className="map-container"
+        center={[TAMPERE_CENTER.lat, TAMPERE_CENTER.lng]}
+        zoom={TAMPERE_ZOOM}
+        scrollWheelZoom={false}
       >
-        <MapContainer
-          className="map-container"
-          center={[TAMPERE_CENTER.lat, TAMPERE_CENTER.lng]}
-          zoom={TAMPERE_ZOOM}
-          scrollWheelZoom={false}
-        >
-          <TileLayer
-            url={tileProvider.url}
-            attribution={tileProvider.attribution}
-            maxZoom={tileProvider.maxZoom}
-          />
+        <TileLayer
+          url={tileProvider.url}
+          attribution={tileProvider.attribution}
+          maxZoom={tileProvider.maxZoom}
+        />
 
-          {housingLocation && (
-            <Marker
-              position={[housingLocation.lat, housingLocation.lng]}
-              icon={HOUSING_ICON}
-            >
-              <Popup>{housingName ?? "Your housing"}</Popup>
-            </Marker>
-          )}
+        {options.map((option) => (
+          <Marker
+            key={option.id}
+            position={[option.location.latitude, option.location.longitude]}
+            icon={housingIcon(option.id === selectedHousingId)}
+            eventHandlers={{
+              click: () => onSelectHousing(option.id),
+            }}
+          >
+            <Popup>
+              <span className="marker-popup__institution">{option.name}</span>
 
-          {destinations.map((destination) => (
-            <Marker
-              key={destination.id}
-              position={[
-                destination.coordinates.lat,
-                destination.coordinates.lng,
-              ]}
-              icon={destinationIcon(
-                destination.id === selectedDestinationId,
-              )}
-            >
-              <Popup>
-                <span className="marker-popup__institution">
-                  {destination.institution}
-                </span>
-                <span className="marker-popup__campus">
-                  {destination.campus}
-                </span>
-              </Popup>
-            </Marker>
-          ))}
+              <span className="marker-popup__campus">
+                {option.location.address}
+              </span>
 
-          {routeGeometry && routeGeometry.length > 1 && (
-            <Polyline
-              positions={routeGeometry.map((point) => [point.lat, point.lng])}
-            />
-          )}
-
-          <MapFocus
-            housingLocation={housingLocation}
-            destinations={destinations}
-            selectedDestinationId={selectedDestinationId}
-          />
-        </MapContainer>
-      </div>
-
-      {/* The canvas is not readable by assistive technology, so the same
-          locations are listed as text. */}
-      <ul className="visually-hidden">
-        {housingLocation && <li>Housing option at the map pin</li>}
-        {destinations.map((destination) => (
-          <li key={destination.id}>
-            {destination.displayName}
-            {destination.id === selectedDestinationId ? " (selected)" : ""}
-          </li>
+              <span className="marker-popup__price">
+                {money(option.total)} / month
+              </span>
+            </Popup>
+          </Marker>
         ))}
-      </ul>
+
+        {destinations.map((destination) => (
+          <Marker
+            key={destination.id}
+            position={[
+              destination.coordinates.lat,
+              destination.coordinates.lng,
+            ]}
+            icon={destinationIcon(destination.id === selectedDestinationId)}
+          >
+            <Popup>
+              <span className="marker-popup__institution">
+                {destination.institution}
+              </span>
+              <span className="marker-popup__campus">{destination.campus}</span>
+            </Popup>
+          </Marker>
+        ))}
+
+        {routeGeometry && routeGeometry.length > 1 && (
+          <Polyline
+            positions={routeGeometry.map((point) => [point.lat, point.lng])}
+          />
+        )}
+
+        <MapFocus
+          options={options}
+          destinations={destinations}
+          selectedHousingId={selectedHousingId}
+          selectedDestinationId={selectedDestinationId}
+        />
+      </MapContainer>
     </MapErrorBoundary>
   );
 }

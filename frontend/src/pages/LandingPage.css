@@ -4,238 +4,220 @@
   color: var(--text);
 }
 
-/* Smooth scrolling for the in-page "How it works" anchor, unless the user
-   prefers reduced motion. */
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
-/* Navigation */
-
-.site-header {
-  width: min(1120px, calc(100% - 48px));
-  height: 72px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.group-name {
-  color: var(--text-h);
-  text-decoration: none;
-}
-.site-header nav {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-.site-header nav a {
-  color: var(--text);
-  font-weight: 500;
-  text-decoration: none;
-}
-.site-header nav a:hover {
-  color: var(--text-h);
-}
-.site-header nav a[aria-current="page"] {
-  color: var(--text-h);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
-}
-.group-name:focus-visible,
-.site-header nav a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-  border-radius: 4px;
-}
-
-/* Hero */
-
-.hero {
-  min-height: 62svh;
-  padding: 88px 24px 72px;
-  display: flex;
-  align-items: center;
-  background: var(--panel);
-  border-block: 1px solid var(--border);
-}
-.hero-content {
-  width: min(1120px, 100%);
-  margin: 0 auto;
-}
-.hero-label {
-  margin: 0 0 20px;
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.hero h1 {
-  max-width: 760px;
-  font-size: 56px;
-  line-height: 1.08;
-}
-.hero-description {
-  margin-top: 24px;
-  max-width: 620px;
-  font-size: 20px;
-  line-height: 1.6;
-}
-.hero-actions {
-  margin-top: 36px;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.primary-action,
-.secondary-action {
-  min-height: 48px;
-  padding: 12px 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 600;
-  text-decoration: none;
-}
-.primary-action {
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: var(--accent);
-  color: white;
-}
-.primary-action:hover {
-  opacity: 0.92;
-}
-.primary-action:active {
-  opacity: 0.85;
-}
-.secondary-action {
-  color: var(--text-h);
-  text-decoration: underline;
-  text-underline-offset: 5px;
-}
-.secondary-action:hover {
-  color: var(--accent);
-}
-.primary-action:focus-visible,
-.secondary-action:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 4px;
-}
-
-/* How it works */
-
-.steps {
-  width: min(1120px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 96px 0 112px;
-}
-.section-heading {
-  max-width: 640px;
-}
-.section-label {
-  margin: 0 0 14px;
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.section-heading h2 {
-  font-size: 36px;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.section-heading > p:last-child {
-  margin-top: 14px;
-  font-size: 18px;
-  line-height: 1.6;
-}
-
-.step-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 32px;
-  row-gap: 32px;
-  margin: 56px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.step-list li {
+.landing-hero {
   position: relative;
-  padding-top: 24px;
-  border-top: 1px solid var(--border);
+  overflow: hidden;
+  padding: 120px 24px 128px;
+  display: flex;
+  align-items: center;
+  border-block: 1px solid var(--border);
+  background: var(--panel);
 }
-.step-list li::before {
+
+/* Subtle accent glow behind the headline instead of an illustration. */
+.landing-hero::before {
   content: "";
   position: absolute;
-  top: -3px;
-  left: 0;
-  width: 7px;
-  height: 7px;
+  top: -140px;
+  left: 50%;
+  width: 760px;
+  height: 460px;
+  transform: translateX(-50%);
   border-radius: 50%;
-  background: var(--accent);
+  background: radial-gradient(closest-side, var(--accent-bg), transparent 70%);
+  pointer-events: none;
 }
-.step-list span {
-  display: block;
-  margin-bottom: 10px;
+
+.landing-hero__content {
+  position: relative;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  text-align: center;
+}
+
+.eyebrow {
+  margin-bottom: 12px;
   color: var(--accent);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
+
+.landing-hero h1 {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1.08;
+}
+
+.landing-hero__description {
+  max-width: 560px;
+  margin: 24px auto 0;
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1.6;
+}
+
+.landing-hero .housing-search {
+  width: 100%;
+  margin-top: 40px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  text-align: left;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.landing-hero .housing-search__group--primary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+
+.landing-hero .housing-search__field {
+  min-width: 0;
+}
+
+.landing-hero .housing-search__field label {
+  display: block;
+  margin: 0 0 6px 4px;
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.landing-hero .housing-search input,
+.landing-hero .housing-search select {
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+}
+
+.landing-hero .housing-search input:focus-visible,
+.landing-hero .housing-search select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.landing-hero .housing-search__actions {
+  display: flex;
+}
+
+.landing-hero .housing-search__submit {
+  width: 100%;
+  height: 52px;
+  margin: 0;
+  padding: 0 24px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.landing-hero .housing-search__submit:hover {
+  opacity: 0.9;
+}
+
+.landing-hero .housing-search__submit:focus-visible {
+  outline: 2px solid var(--text-h);
+  outline-offset: 2px;
+}
+
+.comparison-steps {
+  width: min(1040px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 88px 0 104px;
+}
+
+.section-heading {
+  max-width: 640px;
+}
+
+.section-heading h2 {
+  font-size: 36px;
+  line-height: 1.2;
+}
+
+.step-list {
+  margin: 48px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  list-style: none;
+}
+
+.step-list li {
+  padding-top: 22px;
+  border-top: 2px solid var(--border);
+}
+
+.step-list span {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .step-list h3 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
   color: var(--text-h);
+  font-size: 20px;
 }
 
-.steps-cta {
-  margin-top: 56px;
+.step-list p {
+  margin-top: 10px;
+  line-height: 1.6;
 }
 
-@media (max-width: 720px) {
-  .site-header {
-    width: min(100% - 32px, 1120px);
-    height: 64px;
+@media (max-width: 800px) {
+  .landing-hero {
+    padding: 72px 24px 80px;
   }
-  .site-header nav {
-    gap: 18px;
+
+  .landing-hero h1 {
+    font-size: 42px;
   }
-  .hero {
-    min-height: auto;
-    padding: 72px 20px 64px;
-  }
-  .hero h1 {
-    font-size: 40px;
-  }
-  .hero-description {
-    font-size: 18px;
-  }
-  .hero-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .primary-action,
-  .secondary-action {
-    width: 100%;
-  }
-  .steps {
-    width: min(100% - 40px, 1120px);
-    padding: 64px 0 72px;
-  }
-  .section-heading h2 {
-    font-size: 28px;
-  }
+
   .step-list {
     grid-template-columns: 1fr;
-    margin-top: 40px;
+  }
+}
+
+@media (max-width: 560px) {
+  .landing-hero {
+    padding: 56px 20px 64px;
+  }
+
+  .landing-hero h1 {
+    font-size: 36px;
+  }
+
+  .landing-hero__description {
+    font-size: 18px;
+  }
+
+  .landing-hero .housing-search__group--primary {
+    grid-template-columns: 1fr;
+  }
+
+  .comparison-steps {
+    width: min(100% - 40px, 1040px);
+    padding: 64px 0 72px;
+  }
+
+  .section-heading h2 {
+    font-size: 28px;
   }
 }

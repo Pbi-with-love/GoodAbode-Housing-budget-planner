@@ -1,141 +1,96 @@
-import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import LandingPage from "./LandingPage";
 
+function CurrentLocation() {
+  const location = useLocation();
+
+  return (
+    <p data-testid="current-location">
+      {location.pathname}
+      {location.search}
+    </p>
+  );
+}
+
 function renderLandingPage() {
   return render(
-    <MemoryRouter>
-      <LandingPage />
+    <MemoryRouter initialEntries={["/"]}>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/explore" element={<CurrentLocation />} />
+      </Routes>
     </MemoryRouter>,
   );
 }
 
 describe("LandingPage", () => {
-  it("renders successfully", () => {
+  it("renders the main landing-page structure", () => {
     renderLandingPage();
 
     expect(
       screen.getByRole("navigation", { name: "Main navigation" }),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole("link", { name: "GoodCode" })).toHaveAttribute(
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("form", { name: "Housing search" }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", {
+        name: "See the costs behind each housing option",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("links the navigation Explore action to the Explore page", () => {
+    renderLandingPage();
+
+    expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute(
       "href",
-      "/",
+      "/explore",
     );
   });
 
-  it("shows the hero heading", () => {
+  it("sends the selected location and destination to Explore", async () => {
+    const user = userEvent.setup();
+
+    renderLandingPage();
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Housing location" }),
+      "Hervanta",
+    );
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Destination" }),
+      "tuni-hervanta",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+
+    expect(screen.getByTestId("current-location")).toHaveTextContent(
+      "/explore?location=Hervanta&destination=tuni-hervanta",
+    );
+  });
+
+  it("shows all three comparison steps", () => {
     renderLandingPage();
 
     expect(
-      screen.getByRole("heading", {
-        name: "Find housing that fits your budget",
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it("links the main navigation Explore action to /explore", () => {
-    renderLandingPage();
-
-    const navigation = screen.getByRole("navigation", {
-      name: /main navigation/i,
-    });
-
-    expect(
-      within(navigation).getByRole("link", { name: /explore/i }),
-    ).toHaveAttribute("href", "/explore");
-  });
-
-  it("shows a hero Start exploring CTA linking to /explore", () => {
-    renderLandingPage();
-
-    const hero = screen
-      .getByRole("heading", { name: "Find housing that fits your budget" })
-      .closest("section");
-
-    expect(hero).not.toBeNull();
-
-    const cta = within(hero as HTMLElement).getByRole("link", {
-      name: "Start exploring",
-    });
-
-    expect(cta).toHaveAttribute("href", "/explore");
-  });
-
-  it("renders the How It Works section", () => {
-    renderLandingPage();
-
-    expect(
-      screen.getByRole("heading", {
-        name: "A clearer view of your housing costs",
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it("shows all three steps", () => {
-    renderLandingPage();
-
-    expect(
-      screen.getByRole("heading", { name: "Set your budget" }),
+      screen.getByRole("heading", { name: "Choose a location" }),
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("heading", { name: "Add housing costs" }),
+      screen.getByRole("heading", { name: "Add your destination" }),
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("heading", { name: "Check affordability" }),
+      screen.getByRole("heading", { name: "Compare monthly costs" }),
     ).toBeInTheDocument();
-  });
-
-  it("links the How it works action to the How It Works section", () => {
-    renderLandingPage();
-
-    const howItWorksLink = screen.getByRole("link", {
-      name: "How it works",
-    });
-
-    expect(howItWorksLink).toHaveAttribute("href", "#how-it-works");
-
-    const section = screen
-      .getByRole("heading", {
-        name: "A clearer view of your housing costs",
-      })
-      .closest("section");
-
-    expect(section).toHaveAttribute("id", "how-it-works");
-  });
-
-  it("shows a bottom Start exploring CTA that also links to /explore", () => {
-    renderLandingPage();
-
-    const section = screen
-      .getByRole("heading", {
-        name: "A clearer view of your housing costs",
-      })
-      .closest("section");
-
-    expect(section).not.toBeNull();
-
-    const cta = within(section as HTMLElement).getByRole("link", {
-      name: "Start exploring",
-    });
-
-    expect(cta).toHaveAttribute("href", "/explore");
-  });
-
-  it("exposes two Start exploring actions, both pointing to /explore", () => {
-    renderLandingPage();
-
-    const ctas = screen.getAllByRole("link", {
-      name: "Start exploring",
-    });
-
-    expect(ctas).toHaveLength(2);
-
-    ctas.forEach((cta) => {
-      expect(cta).toHaveAttribute("href", "/explore");
-    });
   });
 });
