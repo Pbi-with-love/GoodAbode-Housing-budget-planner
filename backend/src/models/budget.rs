@@ -1,8 +1,9 @@
 pub const MAX_MONTHLY_BUDGET: f64 = 1_000_000.0;
 
+use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BudgetStatus {
     NoBudget,
@@ -10,7 +11,7 @@ pub enum BudgetStatus {
     Over,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, ToSchema)]
 pub struct Budget {
     pub id: Uuid,
     pub user_id: Uuid,
