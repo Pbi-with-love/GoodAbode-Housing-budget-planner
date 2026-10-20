@@ -1,9 +1,10 @@
 use serde::Serialize;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{Amenity, HousingImage, Location};
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct HousingOption {
     pub id: Uuid,
     pub location: Location,

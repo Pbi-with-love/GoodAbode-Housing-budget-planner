@@ -16,9 +16,14 @@ backend_test:
     paths:
       - .cargo/registry/
       - backend/target/
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends curl
+    - rm -rf /var/lib/apt/lists/*
   script:
     - cd backend
     - cargo test --locked
+
 
 frontend_test:
   stage: test
