@@ -1,0 +1,249 @@
+.housing-page {
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.housing-page__main {
+  width: min(960px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 56px 0 96px;
+}
+
+.housing-heading {
+  margin-bottom: 40px;
+}
+
+.housing-heading h1 {
+  font-size: 40px;
+  line-height: 1.15;
+}
+
+.housing-heading__description {
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.housing-editor {
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.housing-editor h2 {
+  margin-bottom: 20px;
+  font-size: 22px;
+}
+
+.housing-form__group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.housing-form__field {
+  min-width: 0;
+}
+
+.housing-form__field--full {
+  grid-column: 1 / -1;
+}
+
+.housing-form__field label {
+  display: block;
+  margin: 0 0 6px 4px;
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.housing-form input,
+.housing-form textarea {
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+}
+
+.housing-form input {
+  height: 44px;
+}
+
+.housing-form textarea {
+  min-height: 88px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  resize: vertical;
+}
+
+.housing-form input:focus-visible,
+.housing-form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.housing-form__error {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: rgba(198, 40, 40, 0.08);
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.housing-form__actions {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.housing-form__submit {
+  height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.housing-form__submit:hover {
+  opacity: 0.9;
+}
+
+.housing-form__submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.housing-form__submit:focus-visible {
+  outline: 2px solid var(--text-h);
+  outline-offset: 2px;
+}
+
+.housing-list-section {
+  margin-top: 48px;
+}
+
+.housing-list-section__heading {
+  margin-bottom: 18px;
+}
+
+.housing-list-section__heading h2 {
+  font-size: 24px;
+}
+
+.housing-list-section__message {
+  padding: 32px 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: center;
+}
+
+.housing-list-section__message p + button {
+  margin-top: 16px;
+}
+
+.housing-option-list {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  list-style: none;
+}
+
+.housing-option-list__item {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.housing-option-list__summary {
+  min-width: 0;
+}
+
+.housing-option-list__summary h3 {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.housing-option-list__summary p {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.housing-option-list__total {
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.housing-option-list__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.housing-option-list__delete {
+  padding: 9px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--danger);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.housing-option-list__delete:hover {
+  background: rgba(198, 40, 40, 0.08);
+}
+
+.housing-option-list__delete:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.housing-option-list__delete:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .housing-page__main {
+    width: min(100% - 40px, 960px);
+    padding: 40px 0 64px;
+  }
+
+  .housing-form__group {
+    grid-template-columns: 1fr;
+  }
+
+  .housing-option-list__item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .housing-option-list__actions {
+    justify-content: flex-end;
+  }
+}

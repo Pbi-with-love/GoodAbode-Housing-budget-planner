@@ -1,0 +1,183 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { HousingOption } from "../lib/housing";
+import {
+  createHousingOption,
+  deleteHousingOption,
+  listHousingOptions,
+  updateHousingOption,
+} from "../services/housingService";
+import HousingPage from "./HousingPage";
+
+vi.mock("../services/housingService", () => ({
+  listHousingOptions: vi.fn(),
+  createHousingOption: vi.fn(),
+  updateHousingOption: vi.fn(),
+  deleteHousingOption: vi.fn(),
+}));
+
+const hervanta: HousingOption = {
+  id: "housing-1",
+  location: {
+    id: "location-1",
+    address: "Insinoorkatu 1",
+    city: "Tampere",
+    postal_code: "33720",
+    country: "Finland",
+    latitude: 61.45,
+    longitude: 23.86,
+  },
+  name: "Hervanta apartment",
+  rent: 620,
+  utilities: 40,
+  internet: 20,
+  bedrooms: 1,
+  bathrooms: 1,
+  size_m2: 35,
+  description: "Cozy studio",
+  images: [
+    {
+      id: "image-1",
+      housing_id: "housing-1",
+      image_url: "https://example.com/1.jpg",
+      display_order: 0,
+    },
+  ],
+  amenities: [{ id: "amenity-1", name: "Balcony" }],
+  total: 680,
+  status: "within",
+};
+
+function renderHousingPage() {
+  return render(
+    <MemoryRouter initialEntries={["/housing"]}>
+      <HousingPage />
+    </MemoryRouter>,
+  );
+}
+
+describe("HousingPage", () => {
+  beforeEach(() => {
+    vi.mocked(listHousingOptions).mockReset();
+    vi.mocked(createHousingOption).mockReset();
+    vi.mocked(updateHousingOption).mockReset();
+    vi.mocked(deleteHousingOption).mockReset();
+  });
+
+  it("loads and displays housing options", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+
+    renderHousingPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Hervanta apartment" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("€680.00 / month")).toBeInTheDocument();
+  });
+
+  it("creates a housing option from the form", async () => {
+    vi.mocked(listHousingOptions)
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([hervanta]);
+    vi.mocked(createHousingOption).mockResolvedValue(hervanta);
+    const user = userEvent.setup();
+
+    renderHousingPage();
+
+    await screen.findByText(
+      "No housing options yet. Add the first one above.",
+    );
+
+    await user.type(screen.getByLabelText("Name"), "Hervanta apartment");
+    await user.type(screen.getByLabelText("Address"), "Insinoorkatu 1");
+    await user.type(screen.getByLabelText("City"), "Tampere");
+    await user.type(screen.getByLabelText("Postal code"), "33720");
+    await user.type(screen.getByLabelText("Country"), "Finland");
+    await user.type(screen.getByLabelText("Latitude"), "61.45");
+    await user.type(screen.getByLabelText("Longitude"), "23.86");
+    await user.type(screen.getByLabelText("Rent"), "620");
+    await user.type(screen.getByLabelText("Size (m²)"), "35");
+    await user.click(
+      screen.getByRole("button", { name: "Add housing option" }),
+    );
+
+    expect(createHousingOption).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Hervanta apartment",
+        rent: 620,
+        utilities: 0,
+        internet: 0,
+        bedrooms: 0,
+        bathrooms: 0,
+        size_m2: 35,
+        images: [],
+        amenities: [],
+        location: expect.objectContaining({
+          address: "Insinoorkatu 1",
+          city: "Tampere",
+          postal_code: "33720",
+          country: "Finland",
+          latitude: 61.45,
+          longitude: 23.86,
+        }),
+      }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Hervanta apartment" }),
+    ).toBeInTheDocument();
+  });
+
+  it("edits an existing housing option", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+    vi.mocked(updateHousingOption).mockResolvedValue({
+      ...hervanta,
+      name: "Hervanta penthouse",
+    });
+    const user = userEvent.setup();
+
+    renderHousingPage();
+
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+
+    const nameInput = screen.getByLabelText("Name");
+    expect(nameInput).toHaveValue("Hervanta apartment");
+    expect(screen.getByLabelText("Image URLs (one per line)")).toHaveValue(
+      "https://example.com/1.jpg",
+    );
+
+    await user.clear(nameInput);
+    await user.type(nameInput, "Hervanta penthouse");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(updateHousingOption).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "housing-1",
+        name: "Hervanta penthouse",
+        images: ["https://example.com/1.jpg"],
+        amenities: ["Balcony"],
+      }),
+    );
+  });
+
+  it("deletes a housing option", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+    vi.mocked(deleteHousingOption).mockResolvedValue();
+    const user = userEvent.setup();
+
+    renderHousingPage();
+
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(deleteHousingOption).toHaveBeenCalledWith("housing-1");
+    expect(
+      screen.queryByRole("heading", { name: "Hervanta apartment" }),
+    ).not.toBeInTheDocument();
+  });
+});

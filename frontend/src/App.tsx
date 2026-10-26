@@ -1,29 +1,44 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./auth/AuthProvider";
 import PageErrorBoundary from "./components/PageErrorBoundary";
+import AccountPage from "./pages/AccountPage";
+import BudgetPage from "./pages/BudgetPage";
+import HousingPage from "./pages/HousingPage";
 import LandingPage from "./pages/LandingPage";
+import LocationsPage from "./pages/LocationsPage";
+import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import RegisterPage from "./pages/RegisterPage";
 
 // The explorer pulls in Leaflet, which the landing page never needs.
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 
 function App() {
   return (
-    <PageErrorBoundary>
-      <Suspense
-        fallback={
-          <p className="route-loading" role="status">
-            Loading…
-          </p>
-        }
-      >
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/explore" element={<ExplorePage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </Suspense>
-    </PageErrorBoundary>
+    <AuthProvider>
+      <PageErrorBoundary>
+        <Suspense
+          fallback={
+            <p className="route-loading" role="status">
+              Loading…
+            </p>
+          }
+        >
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/explore" element={<ExplorePage />} />
+            <Route path="/locations" element={<LocationsPage />} />
+            <Route path="/housing" element={<HousingPage />} />
+            <Route path="/budget" element={<BudgetPage />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+      </PageErrorBoundary>
+    </AuthProvider>
   );
 }
 
