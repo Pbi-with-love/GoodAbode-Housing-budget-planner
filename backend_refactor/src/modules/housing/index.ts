@@ -11,5 +11,6 @@ export type {
   HousingImageDraft,
   Amenity,
   AmenityDraft,
+  HousingSummary,
 } from './housing.model.js';
-export { total } from './housing.model.js';
+export { total, summarize } from './housing.model.js';
