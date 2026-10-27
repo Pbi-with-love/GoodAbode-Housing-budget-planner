@@ -1,4 +1,5 @@
 import express from 'express';
+import swaggerUi from 'swagger-ui-express';
 import { errorHandler } from './middleware/error-handler.js';
 import { createAuthMiddleware } from './middleware/authenticate.js';
 import { AppError } from './shared/errors.js';
@@ -8,10 +9,15 @@ import { HousingRepository, HousingService, HousingController, createHousingRout
 import { sql } from './infrastructure/database.js';
 import { UserRepository } from './modules/user/index.js';
 import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
+import { openApiDocument } from './openapi.js';
 
 const app = express();
 
 app.use(express.json());
+
+// --- OpenAPI / Swagger UI ---
+app.use('/swagger-ui', swaggerUi.serve, swaggerUi.setup(openApiDocument));
+app.get('/api-doc/openapi.json', (_req, res) => { res.json(openApiDocument); });
 
 // --- Dependency wiring ---
 const userRepo = new UserRepository(sql);

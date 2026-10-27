@@ -1,0 +1,534 @@
+import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+import { z } from 'zod';
+
+extendZodWithOpenApi(z);
+
+const registry = new OpenAPIRegistry();
+
+// ─── Security scheme ────────────────────────────────────────────────────────
+const bearerAuth = registry.registerComponent('securitySchemes', 'bearer_auth', {
+  type: 'http',
+  scheme: 'bearer',
+});
+
+// ─── Reusable response schemas ──────────────────────────────────────────────
+
+const UserSchema = registry.register(
+  'User',
+  z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    email: z.string().email(),
+    created_at: z.string(),
+  }),
+);
+
+const AuthSessionSchema = registry.register(
+  'AuthSession',
+  z.object({
+    user: UserSchema,
+    access_token: z.string(),
+    token_type: z.literal('Bearer'),
+    expires_at: z.string(),
+  }),
+);
+
+const LocationSchema = registry.register(
+  'Location',
+  z.object({
+    id: z.string().uuid(),
+    address: z.string(),
+    city: z.string(),
+    postal_code: z.string(),
+    country: z.string(),
+    latitude: z.number(),
+    longitude: z.number(),
+  }),
+);
+
+const LocationInputSchema = registry.register(
+  'LocationInput',
+  z.object({
+    address: z.string(),
+    city: z.string(),
+    postal_code: z.string(),
+    country: z.string(),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+  }),
+);
+
+const BudgetSchema = registry.register(
+  'Budget',
+  z.object({
+    id: z.string().uuid(),
+    user_id: z.string().uuid(),
+    amount: z.number(),
+  }),
+);
+
+const AmenitySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+});
+
+const HousingImageSchema = z.object({
+  id: z.string().uuid(),
+  housing_id: z.string().uuid(),
+  image_url: z.string(),
+  display_order: z.number().int(),
+});
+
+const HousingSummarySchema = registry.register(
+  'HousingSummary',
+  z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    location: LocationSchema,
+    rent: z.number(),
+    utilities: z.number(),
+    internet: z.number(),
+    bedrooms: z.number().int(),
+    bathrooms: z.number().int(),
+    size_m2: z.number(),
+    description: z.string().nullable(),
+    housing_type: z.enum(['studio', 'private_apartment', 'shared_apartment', 'family_apartment']),
+    images: z.array(HousingImageSchema),
+    amenities: z.array(AmenitySchema),
+    total: z.number(),
+    status: z.enum(['no_budget', 'within', 'over']),
+    remaining: z.number().optional(),
+    over_by: z.number().optional(),
+  }),
+);
+
+const HousingInputSchema = registry.register(
+  'HousingInput',
+  z.object({
+    name: z.string(),
+    location: z.object({
+      address: z.string(),
+      city: z.string(),
+      postal_code: z.string(),
+      country: z.string(),
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+    }),
+    rent: z.number().positive(),
+    utilities: z.number().min(0),
+    internet: z.number().min(0),
+    bedrooms: z.number().int().min(0),
+    bathrooms: z.number().int().min(0),
+    size_m2: z.number().positive(),
+    description: z.string().nullable().optional(),
+    housing_type: z.enum(['studio', 'private_apartment', 'shared_apartment', 'family_apartment']),
+    images: z.array(z.string()).optional(),
+    amenities: z.array(z.string()).optional(),
+  }),
+);
+
+const HousingUpdateInputSchema = registry.register(
+  'HousingUpdateInput',
+  HousingInputSchema.extend({
+    id: z.string().uuid(),
+  }),
+);
+
+const ErrorSchema = registry.register(
+  'Error',
+  z.object({
+    error: z.string(),
+  }),
+);
+
+// ─── Authentication endpoints ───────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/auth/register',
+  tags: ['Authentication'],
+  description: 'Register a new user account',
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            name: z.string(),
+            email: z.string().email(),
+            password: z.string().min(8).max(128),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: 'User registered successfully',
+      content: { 'application/json': { schema: AuthSessionSchema } },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    409: {
+      description: 'Email already in use',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/auth/login',
+  tags: ['Authentication'],
+  description: 'Log in with email and password',
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            email: z.string().email(),
+            password: z.string(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Login successful',
+      content: { 'application/json': { schema: AuthSessionSchema } },
+    },
+    401: {
+      description: 'Invalid credentials',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/auth/logout',
+  tags: ['Authentication'],
+  description: 'Log out the current session',
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    204: { description: 'Logged out successfully' },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/session',
+  tags: ['Authentication'],
+  description: 'Get the current authenticated user',
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: {
+      description: 'Current user',
+      content: { 'application/json': { schema: UserSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+// ─── Location endpoints ─────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/locations',
+  tags: ['Locations'],
+  description: 'List all locations',
+  responses: {
+    200: {
+      description: 'List of locations',
+      content: { 'application/json': { schema: z.array(LocationSchema) } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/locations/{id}',
+  tags: ['Locations'],
+  description: 'Get a location by ID',
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+  },
+  responses: {
+    200: {
+      description: 'Location found',
+      content: { 'application/json': { schema: LocationSchema } },
+    },
+    404: {
+      description: 'Location not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/locations',
+  tags: ['Locations'],
+  description: 'Create a new location',
+  request: {
+    body: {
+      content: { 'application/json': { schema: LocationInputSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Location created',
+      content: { 'application/json': { schema: LocationSchema } },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/locations/{id}',
+  tags: ['Locations'],
+  description: 'Update a location',
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: {
+      content: { 'application/json': { schema: LocationInputSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Location updated',
+      content: { 'application/json': { schema: LocationSchema } },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    404: {
+      description: 'Location not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/locations/{id}',
+  tags: ['Locations'],
+  description: 'Delete a location',
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+  },
+  responses: {
+    204: { description: 'Location deleted' },
+    404: {
+      description: 'Location not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+// ─── Budget endpoints ───────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/budget',
+  tags: ['Budget'],
+  description: 'Get the current user budget',
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: {
+      description: 'Budget response (budget may be null if not set)',
+      content: {
+        'application/json': {
+          schema: z.object({ budget: BudgetSchema.nullable() }),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/budget',
+  tags: ['Budget'],
+  description: 'Create or update the user budget',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({ amount: z.number().min(0).max(1_000_000) }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Budget upserted',
+      content: { 'application/json': { schema: BudgetSchema } },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/budget',
+  tags: ['Budget'],
+  description: 'Delete the user budget',
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    204: { description: 'Budget deleted' },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+// ─── Housing endpoints ──────────────────────────────────────────────────────
+
+const housingOptionsResponse = z.object({ options: z.array(HousingSummarySchema) });
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/housing-option',
+  tags: ['Housing'],
+  description: 'List housing options, or get a single option by ID',
+  request: {
+    query: z.object({
+      id: z.string().uuid().optional().openapi({ description: 'Filter by housing option ID' }),
+      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Housing options with budget summary',
+      content: { 'application/json': { schema: housingOptionsResponse } },
+    },
+    404: {
+      description: 'Housing option not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/housing-option',
+  tags: ['Housing'],
+  description: 'Create a new housing option',
+  request: {
+    query: z.object({
+      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
+    }),
+    body: {
+      content: { 'application/json': { schema: HousingInputSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Housing option created',
+      content: { 'application/json': { schema: housingOptionsResponse } },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/housing-option',
+  tags: ['Housing'],
+  description: 'Update an existing housing option',
+  request: {
+    query: z.object({
+      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
+    }),
+    body: {
+      content: { 'application/json': { schema: HousingUpdateInputSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Housing option updated',
+      content: { 'application/json': { schema: housingOptionsResponse } },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    404: {
+      description: 'Housing option not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/housing-option',
+  tags: ['Housing'],
+  description: 'Delete a housing option by ID',
+  request: {
+    query: z.object({
+      id: z.string().uuid().openapi({ description: 'Housing option ID to delete' }),
+    }),
+  },
+  responses: {
+    204: { description: 'Housing option deleted' },
+    400: {
+      description: 'Missing ID',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    404: {
+      description: 'Housing option not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+// ─── Generate document ──────────────────────────────────────────────────────
+
+const generator = new OpenApiGeneratorV3(registry.definitions);
+
+export const openApiDocument = generator.generateDocument({
+  openapi: '3.0.0',
+  info: {
+    title: 'Housing Budget API',
+    version: '1.0.0',
+    description: 'API for housing, locations, budgets, and user sessions',
+  },
+  tags: [
+    { name: 'Authentication', description: 'User registration, login, logout, and session' },
+    { name: 'Locations', description: 'Location management' },
+    { name: 'Budget', description: 'User budget management' },
+    { name: 'Housing', description: 'Housing option management with budget summaries' },
+  ],
+});
