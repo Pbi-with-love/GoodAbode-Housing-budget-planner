@@ -8,21 +8,16 @@ stages:
 
 backend_test:
   stage: test
-  image: rust:1-slim-bookworm
-  variables:
-    CARGO_HOME: $CI_PROJECT_DIR/.cargo
+  image: node:22-alpine
   cache:
-    key: cargo-$CI_COMMIT_REF_SLUG
+    key: npm-backend-$CI_COMMIT_REF_SLUG
     paths:
-      - .cargo/registry/
-      - backend/target/
-  before_script:
-    - apt-get update
-    - apt-get install -y --no-install-recommends curl
-    - rm -rf /var/lib/apt/lists/*
+      - backend/node_modules/
   script:
     - cd backend
-    - cargo test --locked
+    - npm ci
+    - npm run build
+    - npm test
 
 
 frontend_test:

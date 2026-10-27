@@ -1,0 +1,53 @@
+import express from 'express';
+import swaggerUi from 'swagger-ui-express';
+import { errorHandler } from './middleware/error-handler.js';
+import { createAuthMiddleware } from './middleware/authenticate.js';
+import { AppError } from './shared/errors.js';
+import { locationRouter } from './modules/location/index.js';
+import { BudgetRepository, BudgetService, BudgetController, createBudgetRouter } from './modules/budget/index.js';
+import { HousingRepository, HousingService, HousingController, createHousingRouter } from './modules/housing/index.js';
+import { sql } from './infrastructure/database.js';
+import { UserRepository } from './modules/user/index.js';
+import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
+import { openApiDocument } from './openapi.js';
+
+const app = express();
+
+app.use(express.json());
+
+// --- OpenAPI / Swagger UI ---
+app.use('/swagger-ui', swaggerUi.serve, swaggerUi.setup(openApiDocument));
+app.get('/api-doc/openapi.json', (_req, res) => { res.json(openApiDocument); });
+
+// --- Dependency wiring ---
+const userRepo = new UserRepository(sql);
+const authRepo = new AuthRepository(sql);
+const authService = new AuthService(userRepo, authRepo);
+const authController = new AuthController(authService);
+const authenticate = createAuthMiddleware(authService);
+
+// --- Budget wiring ---
+const budgetRepo = new BudgetRepository(sql);
+const budgetService = new BudgetService(budgetRepo);
+const budgetController = new BudgetController(budgetService);
+
+// --- Housing wiring ---
+const housingRepo = new HousingRepository(sql);
+const housingService = new HousingService(housingRepo);
+const housingController = new HousingController(housingService, budgetService);
+
+// --- Routes ---
+app.use(createAuthRouter(authController, authenticate));
+app.use(locationRouter);
+app.use(createBudgetRouter(budgetController, authenticate));
+app.use(createHousingRouter(housingController));
+
+// 404 handler for unknown routes
+app.use((_req, _res, next) => {
+  next(AppError.notFound('Not found'));
+});
+
+// Error handler must be last
+app.use(errorHandler);
+
+export { app, authService, budgetService, housingService, authenticate };

@@ -12,5 +12,12 @@
 **/.env.*
 !**/.env.example
 
-#macOS Finder metadata
+# Node.js
+node_modules/
+dist/
+
+# macOS Finder metadata
 .DS_Store
+
+# Claude Code worktrees
+.claude/worktrees/

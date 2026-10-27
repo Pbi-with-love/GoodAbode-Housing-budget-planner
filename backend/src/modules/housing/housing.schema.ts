@@ -1,0 +1,238 @@
+import { z } from 'zod';
+import { roundToCents } from '../../shared/utils.js';
+import type { HousingDraft, HousingImageDraft, AmenityDraft } from './housing.model.js';
+
+const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
+
+function parseText(label: string) {
+  return z
+    .string({ message: `${label} is required.` })
+    .transform((s) => s.trim())
+    .pipe(z.string().min(1, { message: `${label} is required.` }));
+}
+
+function parseCoordinate(label: string, min: number, max: number) {
+  const requiredMessage = `${label} is required.`;
+  const numberMessage = `${label} must be a number.`;
+  const rangeMessage = `${label} is outside the valid range.`;
+
+  return z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === 'number') return val;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed === '') return undefined;
+        const parsed = parseFloat(trimmed);
+        return Number.isNaN(parsed) ? trimmed : parsed;
+      }
+      return val;
+    },
+    z
+      .number({ required_error: requiredMessage, invalid_type_error: numberMessage })
+      .refine((n) => Number.isFinite(n), { message: numberMessage })
+      .refine((n) => n >= min && n <= max, { message: rangeMessage }),
+  );
+}
+
+function parseCost(label: string, required: boolean) {
+  const requiredMessage = `${label} is required.`;
+  const numberMessage = `${label} must be a number.`;
+  const positiveMessage = `${label} must be greater than 0.`;
+  const maxMessage = `${label} must be at most 1000000.`;
+
+  const schema = z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return required ? undefined : 0;
+      if (typeof val === 'number') return val;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed === '') return required ? undefined : 0;
+        const parsed = parseFloat(trimmed);
+        return Number.isNaN(parsed) ? trimmed : parsed;
+      }
+      return val;
+    },
+    z
+      .number({ required_error: requiredMessage, invalid_type_error: numberMessage })
+      .refine((n) => Number.isFinite(n), { message: numberMessage })
+      .refine((n) => (required ? n > 0 : n >= 0), { message: positiveMessage })
+      .refine((n) => n <= 1_000_000, { message: maxMessage })
+      .transform(roundToCents),
+  );
+
+  return schema;
+}
+
+function parsePositiveNumber(label: string) {
+  const requiredMessage = `${label} is required.`;
+  const numberMessage = `${label} must be a number.`;
+  const positiveMessage = `${label} must be greater than 0.`;
+
+  return z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === 'number') return val;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed === '') return undefined;
+        const parsed = parseFloat(trimmed);
+        return Number.isNaN(parsed) ? trimmed : parsed;
+      }
+      return val;
+    },
+    z
+      .number({ required_error: requiredMessage, invalid_type_error: numberMessage })
+      .refine((n) => Number.isFinite(n), { message: numberMessage })
+      .refine((n) => n > 0, { message: positiveMessage })
+      .transform(roundToCents),
+  );
+}
+
+function parseInteger(label: string) {
+  const requiredMessage = `${label} is required.`;
+  const numberMessage = `${label} must be a number.`;
+  const intMessage = `${label} must be a non-negative integer.`;
+
+  return z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === 'number') return val;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed === '') return undefined;
+        const parsed = parseFloat(trimmed);
+        return Number.isNaN(parsed) ? trimmed : parsed;
+      }
+      return val;
+    },
+    z
+      .number({ required_error: requiredMessage, invalid_type_error: numberMessage })
+      .refine((n) => Number.isFinite(n), { message: numberMessage })
+      .refine((n) => n >= 0 && Number.isInteger(n) && n <= 2_147_483_647, { message: intMessage }),
+  );
+}
+
+function parseOptionalText() {
+  return z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return null;
+      return val;
+    },
+    z.union([
+      z.null(),
+      z
+        .string({ message: 'Description must be text.' })
+        .transform((s) => {
+          const trimmed = s.trim();
+          return trimmed === '' ? null : trimmed;
+        }),
+    ]),
+  );
+}
+
+function parseStringArray(label: string) {
+  return z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return [];
+      return val;
+    },
+    z
+      .array(
+        z
+          .string({ message: `${label} item is required.` })
+          .transform((s) => s.trim())
+          .pipe(z.string().min(1, { message: `${label} item is required.` })),
+        { message: `${label} must be an array.` },
+      )
+      .default([]),
+  );
+}
+
+const locationSchema = z.object({
+  address: parseText('Address'),
+  city: parseText('City'),
+  postal_code: parseText('Postal code'),
+  country: parseText('Country'),
+  latitude: parseCoordinate('Latitude', -90, 90),
+  longitude: parseCoordinate('Longitude', -180, 180),
+});
+
+const housingBodySchema = z.object({
+  name: parseText('Name'),
+  location: z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return undefined;
+      return val;
+    },
+    locationSchema.refine(() => true, { message: 'Location is required.' }),
+  ).refine((val) => val !== undefined, { message: 'Location is required.' }),
+  rent: parseCost('Rent', true),
+  utilities: parseCost('Utilities', false),
+  internet: parseCost('Internet', false),
+  bedrooms: parseInteger('Bedrooms'),
+  bathrooms: parseInteger('Bathrooms'),
+  size_m2: parsePositiveNumber('Size'),
+  description: parseOptionalText(),
+  housing_type: z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === 'string') return val.trim();
+      return val;
+    },
+    z
+      .string({ message: 'Housing type is required.' })
+      .min(1, { message: 'Housing type is required.' })
+      .refine((s): s is (typeof HOUSING_TYPES)[number] => (HOUSING_TYPES as readonly string[]).includes(s), {
+        message: 'Housing type must be one of: studio, private_apartment, shared_apartment, family_apartment.',
+      }),
+  ),
+  images: parseStringArray('Images'),
+  amenities: parseStringArray('Amenities'),
+});
+
+export const CreateHousingInput = housingBodySchema;
+
+export const UpdateHousingInput = housingBodySchema.extend({
+  id: z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === 'string') return val.trim();
+      return val;
+    },
+    z
+      .string({ message: 'Housing ID is required.' })
+      .min(1, { message: 'Housing ID is required.' })
+      .uuid({ message: 'Housing ID must be a valid UUID.' }),
+  ),
+});
+
+export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): HousingDraft {
+  const images: HousingImageDraft[] = data.images.map((url, index) => ({
+    image_url: url,
+    display_order: index,
+  }));
+
+  const amenities: AmenityDraft[] = data.amenities.map((name) => ({
+    name,
+  }));
+
+  return {
+    ...(id !== undefined ? { id } : {}),
+    name: data.name,
+    location: data.location,
+    rent: data.rent,
+    utilities: data.utilities,
+    internet: data.internet,
+    bedrooms: data.bedrooms,
+    bathrooms: data.bathrooms,
+    size_m2: data.size_m2,
+    description: data.description,
+    housing_type: data.housing_type,
+    images,
+    amenities,
+  };
+}
+
+export type CreateHousingInputType = z.infer<typeof CreateHousingInput>;
+export type UpdateHousingInputType = z.infer<typeof UpdateHousingInput>;

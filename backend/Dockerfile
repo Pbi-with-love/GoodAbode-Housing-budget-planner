@@ -1,31 +1,36 @@
-# The VM has no Rust toolchain, so the binary is compiled inside the build stage
-# and only the resulting executable is copied into the runtime image.
+# Stage 1: Build
+FROM node:22-alpine AS builder
 
-FROM rust:1-slim-bookworm AS build
+RUN apk add --no-cache python3 make g++
 
 WORKDIR /app
 
-# Dependencies first so a source-only change does not refetch every crate.
-COPY Cargo.toml Cargo.lock ./
-COPY src ./src
-# The backend applies these SQL migrations at startup, so they must ship in the
-# image as well.
-COPY migrations ./migrations
+COPY package.json package-lock.json ./
+RUN npm ci
 
-RUN cargo build --release --locked
+COPY tsconfig.json ./
+COPY src/ ./src/
+RUN npm run build
 
+# Remove devDependencies
+RUN npm prune --omit=dev
 
-FROM debian:bookworm-slim AS runtime
+# Stage 2: Production
+FROM node:22-alpine
 
-RUN useradd --create-home --uid 10001 app
+RUN apk add --no-cache tini
 
-COPY --from=build /app/target/release/backend /usr/local/bin/backend
+WORKDIR /app
 
-USER app
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOST=0.0.0.0
 
-# Loopback by default in local development; containers must listen on all
-# interfaces so the frontend container can reach the API.
-ENV BIND_ADDRESS=0.0.0.0:3000
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./
+
 EXPOSE 3000
 
-CMD ["backend"]
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["node", "dist/server.js"]
