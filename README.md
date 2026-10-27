@@ -71,8 +71,11 @@ cargo run
 # Backend listening on http://127.0.0.1:3000
 ```
 
-The backend runs the SQL migrations in `backend/migrations/` at startup. Never
-commit `.env`; use `.env.example` as the configuration template.
+The backend runs the SQL migrations in `backend/migrations/` at startup. For
+Supavisor transaction pooling, set `DATABASE_MIGRATION_URL` to the direct or
+session-mode connection string (migrations require a stable session). The app
+connection disables SQLx's prepared-statement cache for pooler compatibility.
+Never commit `.env`; use `.env.example` as the configuration template.
 
 In a second terminal, start the frontend:
 
@@ -106,6 +109,7 @@ A housing draft is:
 {
   "name": "Kaleva studio",
   "rent": 650,
+  "housing_type": "studio",
   "utilities": 60,
   "internet": 20,
   "location": {

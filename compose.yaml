@@ -4,8 +4,8 @@
 #   docker compose up -d --build
 #   open http://<host>:8080
 #
-# DATABASE_URL is read from the environment only (the CI deploy job sources
-# /home/gitlab-runner/app.env on the VM); it is never stored in the repository.
+# Database URLs are read from the environment only (the CI deploy job sources
+# /home/gitlab-runner/app.env on the VM); they are never stored in the repository.
 
 services:
   backend:
@@ -16,6 +16,7 @@ services:
       # unreachable from outside the container network.
       BIND_ADDRESS: 0.0.0.0:3000
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
+      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-}
     expose:
       - "3000"
     restart: unless-stopped

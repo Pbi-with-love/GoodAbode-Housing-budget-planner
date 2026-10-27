@@ -45,6 +45,7 @@ impl LocationRepository {
                     longitude::double precision AS longitude
              FROM locations ORDER BY created_at DESC, id",
         )
+        .persistent(false)
         .fetch_all(&self.pool)
         .await?
         .into_iter()
@@ -59,6 +60,7 @@ impl LocationRepository {
                     longitude::double precision AS longitude
              FROM locations WHERE id = $1",
         )
+        .persistent(false)
         .bind(id)
         .fetch_optional(&self.pool)
         .await
@@ -71,6 +73,7 @@ impl LocationRepository {
             "INSERT INTO locations (id, address, city, postal_code, country, latitude, longitude)
              VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric)",
         )
+        .persistent(false)
         .bind(id)
         .bind(&draft.address)
         .bind(&draft.city)
@@ -92,6 +95,7 @@ impl LocationRepository {
             "UPDATE locations SET address = $1, city = $2, postal_code = $3, country = $4,
              latitude = $5::numeric, longitude = $6::numeric, updated_at = NOW() WHERE id = $7",
         )
+        .persistent(false)
         .bind(&draft.address)
         .bind(&draft.city)
         .bind(&draft.postal_code)
@@ -109,6 +113,7 @@ impl LocationRepository {
 
     pub async fn delete(&self, id: Uuid) -> Result<bool, sqlx::Error> {
         let result = sqlx::query("DELETE FROM locations WHERE id = $1")
+            .persistent(false)
             .bind(id)
             .execute(&self.pool)
             .await?;

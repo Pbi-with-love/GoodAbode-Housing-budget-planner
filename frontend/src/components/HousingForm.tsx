@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { FormStatus } from "../lib/housing";
+import { HOUSING_TYPES, type FormStatus } from "../lib/housing";
 import type { HousingDraft } from "../services/housingService";
 
 type HousingFormProps = {
@@ -47,6 +47,9 @@ function HousingForm({
     initial ? String(initial.bathrooms) : "0",
   );
   const [sizeM2, setSizeM2] = useState(initial ? String(initial.size_m2) : "");
+  const [housingType, setHousingType] = useState(
+    initial?.housing_type ?? "studio",
+  );
   const [images, setImages] = useState(initial ? initial.images.join("\n") : "");
   const [amenities, setAmenities] = useState(
     initial ? initial.amenities.join("\n") : "",
@@ -73,6 +76,7 @@ function HousingForm({
       bedrooms: Number(bedrooms),
       bathrooms: Number(bathrooms),
       size_m2: Number(sizeM2),
+      housing_type: housingType,
       description: description.trim() || undefined,
       images: images
         .split("\n")
@@ -287,6 +291,25 @@ function HousingForm({
             value={sizeM2}
             onChange={(event) => setSizeM2(event.target.value)}
           />
+        </div>
+
+        <div className="housing-form__field">
+          <label htmlFor="housing-type">Housing type</label>
+          <select
+            id="housing-type"
+            name="housing_type"
+            required
+            value={housingType}
+            onChange={(event) =>
+              setHousingType(event.target.value as typeof housingType)
+            }
+          >
+            {HOUSING_TYPES.map((type) => (
+              <option key={type.value} value={type.value}>
+                {type.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="housing-form__field housing-form__field--full">

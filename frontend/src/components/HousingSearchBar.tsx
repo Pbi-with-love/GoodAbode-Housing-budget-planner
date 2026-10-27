@@ -1,16 +1,6 @@
 import type { SubmitEventHandler } from "react";
+import { HOUSING_TYPES } from "../lib/housing";
 import type { Destination } from "../types/transport";
-
-// Housing type is not part of the current backend contract. The filter is
-// rendered disabled so the UI is ready for it, without inventing values the
-// API does not return.
-const HOUSING_TYPES = [
-  { value: "", label: "Any type" },
-  { value: "studio", label: "Studio" },
-  { value: "private-apartment", label: "Private apartment" },
-  { value: "shared-apartment", label: "Shared apartment / room" },
-  { value: "family-apartment", label: "Family apartment" },
-];
 
 type HousingSearchBarProps = {
   location: string;
@@ -18,6 +8,7 @@ type HousingSearchBarProps = {
   budget: string;
   minimumBedrooms: string;
   maximumUtilities?: string;
+  housingType?: string;
   destinations: Destination[];
   showBudget?: boolean;
   showBedrooms?: boolean;
@@ -30,6 +21,7 @@ type HousingSearchBarProps = {
   onBudgetChange: (value: string) => void;
   onMinimumBedroomsChange: (value: string) => void;
   onMaximumUtilitiesChange?: (value: string) => void;
+  onHousingTypeChange?: (value: string) => void;
   onClear?: () => void;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
 };
@@ -40,6 +32,7 @@ function HousingSearchBar({
   budget,
   minimumBedrooms,
   maximumUtilities = "",
+  housingType = "",
   destinations,
   showBudget = true,
   showBedrooms = true,
@@ -52,6 +45,7 @@ function HousingSearchBar({
   onBudgetChange,
   onMinimumBedroomsChange,
   onMaximumUtilitiesChange,
+  onHousingTypeChange,
   onClear,
   onSubmit,
 }: HousingSearchBarProps) {
@@ -155,29 +149,23 @@ function HousingSearchBar({
           )}
 
           {showHousingType && (
-            <div className="housing-search__field housing-search__field--unavailable">
-              <label htmlFor="housing-type">
-                Housing type
-                <span className="housing-search__badge" aria-hidden="true">
-                  Unavailable
-                </span>
-              </label>
+            <div className="housing-search__field">
+              <label htmlFor="housing-type">Housing type</label>
               <select
                 id="housing-type"
                 name="housingType"
-                defaultValue=""
-                disabled
-                aria-describedby="housing-type-note"
+                value={housingType}
+                onChange={(event) =>
+                  onHousingTypeChange?.(event.target.value)
+                }
               >
-                {HOUSING_TYPES.map((housingType) => (
-                  <option key={housingType.value} value={housingType.value}>
-                    {housingType.label}
+                <option value="">Any type</option>
+                {HOUSING_TYPES.map((type) => (
+                  <option key={type.value} value={type.value}>
+                    {type.label}
                   </option>
                 ))}
               </select>
-              <span id="housing-type-note" className="visually-hidden">
-                Housing type filtering is not available yet.
-              </span>
             </div>
           )}
         </div>

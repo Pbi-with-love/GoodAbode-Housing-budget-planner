@@ -13,6 +13,7 @@ type AppliedFilters = {
   location: string;
   destinationId: string;
   budget: string;
+  housingType: string;
   maximumUtilities: string;
   minimumBedrooms: string;
 };
@@ -41,11 +42,13 @@ function ExplorePage() {
   const [budget, setBudget] = useState("");
   const [maximumUtilities, setMaximumUtilities] = useState("");
   const [minimumBedrooms, setMinimumBedrooms] = useState("");
+  const [housingType, setHousingType] = useState("");
 
   const [appliedFilters, setAppliedFilters] = useState<AppliedFilters>({
     location: initialLocation,
     destinationId: initialDestinationId,
     budget: "",
+    housingType: "",
     maximumUtilities: "",
     minimumBedrooms: "",
   });
@@ -132,6 +135,10 @@ function ExplorePage() {
         appliedFilters.minimumBedrooms === "" ||
         (Number.isFinite(bedroomMinimum) && option.bedrooms >= bedroomMinimum);
 
+      const matchesHousingType =
+        appliedFilters.housingType === "" ||
+        option.housing_type === appliedFilters.housingType;
+
       const matchesUtilities =
         appliedFilters.maximumUtilities === "" ||
         (Number.isFinite(utilitiesLimit) &&
@@ -141,7 +148,8 @@ function ExplorePage() {
         matchesLocation &&
         matchesBudget &&
         matchesUtilities &&
-        matchesBedrooms
+        matchesBedrooms &&
+        matchesHousingType
       );
     });
   }, [options, appliedFilters]);
@@ -161,6 +169,7 @@ function ExplorePage() {
       location,
       destinationId,
       budget,
+      housingType,
       maximumUtilities,
       minimumBedrooms,
     });
@@ -172,11 +181,13 @@ function ExplorePage() {
     setBudget("");
     setMaximumUtilities("");
     setMinimumBedrooms("");
+    setHousingType("");
 
     setAppliedFilters({
       location: "",
       destinationId: "",
       budget: "",
+      housingType: "",
       maximumUtilities: "",
       minimumBedrooms: "",
     });
@@ -199,6 +210,7 @@ function ExplorePage() {
             budget={budget}
             maximumUtilities={maximumUtilities}
             minimumBedrooms={minimumBedrooms}
+            housingType={housingType}
             destinations={destinations}
             showBudget
             showBedrooms
@@ -211,6 +223,7 @@ function ExplorePage() {
             onBudgetChange={setBudget}
             onMaximumUtilitiesChange={setMaximumUtilities}
             onMinimumBedroomsChange={setMinimumBedrooms}
+            onHousingTypeChange={setHousingType}
             onClear={handleClear}
             onSubmit={handleSearch}
           />

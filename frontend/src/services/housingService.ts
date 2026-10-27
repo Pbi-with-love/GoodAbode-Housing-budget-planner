@@ -2,6 +2,7 @@ import {
   readErrorMessage,
   readOptions,
   type HousingOption,
+  type HousingType,
 } from "../lib/housing";
 
 const HOUSING_API = "/api/housing-option";
@@ -22,6 +23,7 @@ export type HousingDraft = {
   bedrooms: number;
   bathrooms: number;
   size_m2: number;
+  housing_type: HousingType;
   description?: string;
   images: string[];
   amenities: string[];

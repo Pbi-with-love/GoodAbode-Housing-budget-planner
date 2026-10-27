@@ -5,6 +5,7 @@ use thiserror::Error;
 #[derive(Debug, Clone)]
 pub struct Config {
     pub database_url: String,
+    pub database_migration_url: Option<String>,
     pub database_max_connections: u32,
     pub bind_address: String,
 }
@@ -22,6 +23,9 @@ impl Config {
         dotenvy::dotenv().ok();
 
         let database_url = env::var("DATABASE_URL").map_err(|_| ConfigError::MissingDatabaseUrl)?;
+        let database_migration_url = env::var("DATABASE_MIGRATION_URL")
+            .ok()
+            .filter(|url| !url.trim().is_empty());
         let database_max_connections = env::var("DATABASE_MAX_CONNECTIONS")
             .unwrap_or_else(|_| "5".to_string())
             .parse()?;
@@ -29,6 +33,7 @@ impl Config {
 
         Ok(Self {
             database_url,
+            database_migration_url,
             database_max_connections,
             bind_address,
         })

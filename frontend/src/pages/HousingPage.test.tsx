@@ -36,6 +36,7 @@ const hervanta: HousingOption = {
   bedrooms: 1,
   bathrooms: 1,
   size_m2: 35,
+  housing_type: "studio",
   description: "Cozy studio",
   images: [
     {
@@ -99,6 +100,10 @@ describe("HousingPage", () => {
     await user.type(screen.getByLabelText("Longitude"), "23.86");
     await user.type(screen.getByLabelText("Rent"), "620");
     await user.type(screen.getByLabelText("Size (m²)"), "35");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Housing type" }),
+      "shared_apartment",
+    );
     await user.click(
       screen.getByRole("button", { name: "Add housing option" }),
     );
@@ -112,6 +117,7 @@ describe("HousingPage", () => {
         bedrooms: 0,
         bathrooms: 0,
         size_m2: 35,
+        housing_type: "shared_apartment",
         images: [],
         amenities: [],
         location: expect.objectContaining({
@@ -149,6 +155,9 @@ describe("HousingPage", () => {
     expect(screen.getByLabelText("Image URLs (one per line)")).toHaveValue(
       "https://example.com/1.jpg",
     );
+    expect(screen.getByRole("combobox", { name: "Housing type" })).toHaveValue(
+      "studio",
+    );
 
     await user.clear(nameInput);
     await user.type(nameInput, "Hervanta penthouse");
@@ -158,6 +167,7 @@ describe("HousingPage", () => {
       expect.objectContaining({
         id: "housing-1",
         name: "Hervanta penthouse",
+        housing_type: "studio",
         images: ["https://example.com/1.jpg"],
         amenities: ["Balcony"],
       }),

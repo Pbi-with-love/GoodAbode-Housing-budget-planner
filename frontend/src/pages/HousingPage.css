@@ -60,6 +60,7 @@
 }
 
 .housing-form input,
+.housing-form select,
 .housing-form textarea {
   width: 100%;
   padding: 0 12px;
@@ -70,7 +71,8 @@
   font: inherit;
 }
 
-.housing-form input {
+.housing-form input,
+.housing-form select {
   height: 44px;
 }
 
@@ -82,6 +84,7 @@
 }
 
 .housing-form input:focus-visible,
+.housing-form select:focus-visible,
 .housing-form textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
