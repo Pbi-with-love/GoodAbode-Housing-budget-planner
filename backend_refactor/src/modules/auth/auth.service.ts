@@ -1,11 +1,14 @@
 import crypto from 'node:crypto';
 import argon2 from 'argon2';
+import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
 import type { User } from '../user/user.model.js';
 import type { UserRepository } from '../user/user.repository.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { AuthSession } from './auth.model.js';
 import { RegisterInputSchema, LoginInputSchema } from './auth.schema.js';
+
+const SESSION_TTL = 900; // 15 minutes in seconds
 
 export class AuthService {
   constructor(
@@ -62,16 +65,46 @@ export class AuthService {
 
   async authenticate(token: string): Promise<User> {
     const tokenHash = hashToken(token);
+    const cacheKey = `session:${tokenHash}`;
+
+    // Check Redis cache first
+    try {
+      const cached = await redisClient.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached) as User;
+      }
+    } catch {
+      // Redis unavailable — fall through to DB
+    }
+
+    // Cache miss or Redis error — query database
     const user = await this.authRepo.getUserForToken(tokenHash);
     if (!user) {
       throw AppError.unauthorized('Session was not found or has expired.');
     }
+
+    // Cache the result in Redis
+    try {
+      await redisClient.set(cacheKey, JSON.stringify(user), { EX: SESSION_TTL });
+    } catch {
+      // Best-effort caching — ignore Redis write failures
+    }
+
     return user;
   }
 
   async logout(token: string): Promise<boolean> {
     const tokenHash = hashToken(token);
-    return this.authRepo.deleteSession(tokenHash);
+    const deleted = await this.authRepo.deleteSession(tokenHash);
+
+    // Best-effort cache invalidation
+    try {
+      await redisClient.del(`session:${tokenHash}`);
+    } catch {
+      // Ignore Redis errors on logout
+    }
+
+    return deleted;
   }
 
   private async issueSession(user: User): Promise<AuthSession> {
