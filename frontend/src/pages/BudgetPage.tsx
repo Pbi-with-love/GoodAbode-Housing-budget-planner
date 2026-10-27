@@ -15,7 +15,7 @@ type FormStatus = "idle" | "submitting" | "error";
 type LoadStatus = "loading" | "success" | "error";
 
 function BudgetPage() {
-  const { user } = useAuth();
+  const { session, user } = useAuth();
 
   const [budget, setBudget] = useState<Budget | null>(null);
   const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
@@ -27,13 +27,13 @@ function BudgetPage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
-    if (!user) {
+    if (!session) {
       return;
     }
 
     let cancelled = false;
 
-    fetchBudget(user.id)
+    fetchBudget(session)
       .then((loaded) => {
         if (cancelled) {
           return;
@@ -59,12 +59,12 @@ function BudgetPage() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [session]);
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!user) {
+    if (!session) {
       return;
     }
 
@@ -73,7 +73,7 @@ function BudgetPage() {
     setSuccessMessage("");
 
     try {
-      const saved = await saveBudget(user.id, Number(amount));
+      const saved = await saveBudget(session, Number(amount));
       setBudget(saved);
       setAmount(String(saved.amount));
       setFormStatus("idle");
@@ -87,7 +87,7 @@ function BudgetPage() {
   }
 
   async function handleDelete() {
-    if (!user) {
+    if (!session) {
       return;
     }
 
@@ -96,7 +96,7 @@ function BudgetPage() {
     setSuccessMessage("");
 
     try {
-      await removeBudget(user.id);
+      await removeBudget(session);
       setBudget(null);
       setAmount("");
       setFormStatus("idle");

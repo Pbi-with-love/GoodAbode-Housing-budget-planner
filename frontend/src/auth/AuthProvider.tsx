@@ -45,8 +45,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const value = useMemo(
-    () => ({ user, isAuthenticated: user !== null, login, register, logout }),
-    [user, login, register, logout],
+    () => ({
+      session,
+      user,
+      isAuthenticated: user !== null,
+      login,
+      register,
+      logout,
+    }),
+    [session, user, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

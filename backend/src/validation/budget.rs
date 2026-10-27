@@ -1,19 +1,9 @@
 use serde_json::Value;
-use uuid::Uuid;
 
-use crate::models::{BudgetDraft, MAX_MONTHLY_BUDGET};
+use crate::models::MAX_MONTHLY_BUDGET;
 
-pub fn parse_budget(body: &Value) -> Result<BudgetDraft, String> {
-    let user_id = parse_user_id(body.get("user_id"))?;
-    let amount = parse_amount(body.get("amount"))?;
-    Ok(BudgetDraft { user_id, amount })
-}
-
-pub fn parse_user_id(value: Option<&Value>) -> Result<Uuid, String> {
-    let text = value
-        .and_then(Value::as_str)
-        .ok_or_else(|| "User ID is required.".to_string())?;
-    Uuid::parse_str(text.trim()).map_err(|_| "User ID must be a valid UUID.".to_string())
+pub fn parse_budget_amount(value: Option<&Value>) -> Result<f64, String> {
+    parse_amount(value)
 }
 
 fn parse_amount(value: Option<&Value>) -> Result<f64, String> {

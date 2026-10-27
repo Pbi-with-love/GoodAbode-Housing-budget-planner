@@ -5,6 +5,7 @@ import HousingSearchBar from "../components/HousingSearchBar";
 import MapPanel from "../components/MapPanel";
 import Navigation from "../components/Navigation";
 import { destinations } from "../data/destinations";
+import { TAMPERE_PLACES } from "../data/tamperePlaces";
 import type { HousingOption } from "../lib/housing";
 import { listHousingOptions } from "../services/housingService";
 import "../App.css";
@@ -212,6 +213,7 @@ function ExplorePage() {
             minimumBedrooms={minimumBedrooms}
             housingType={housingType}
             destinations={destinations}
+            placeSuggestions={TAMPERE_PLACES}
             showBudget
             showBedrooms
             showUtilities

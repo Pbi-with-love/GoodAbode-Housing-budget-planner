@@ -55,7 +55,6 @@ use crate::{
         crate::handlers::location::LocationRequest,
         crate::models::Budget,
         crate::models::BudgetStatus,
-        crate::handlers::budget::BudgetQuery,
         crate::handlers::budget::BudgetResponse,
         crate::models::HousingOption,
         crate::models::HousingSummary,

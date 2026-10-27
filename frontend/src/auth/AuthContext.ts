@@ -1,8 +1,9 @@
 import { createContext, useContext } from "react";
-import type { AuthUser } from "../lib/auth";
+import type { AuthSession, AuthUser } from "../lib/auth";
 import type { LoginDetails, RegisterDetails } from "../services/authService";
 
 export type AuthContextValue = {
+  session: AuthSession | null;
   user: AuthUser | null;
   isAuthenticated: boolean;
   login: (details: LoginDetails) => Promise<void>;
@@ -13,6 +14,7 @@ export type AuthContextValue = {
 // A safe default so components such as Navigation still render (as signed out)
 // when no provider is mounted, e.g. in isolated unit tests.
 export const AuthContext = createContext<AuthContextValue>({
+  session: null,
   user: null,
   isAuthenticated: false,
   login: async () => {

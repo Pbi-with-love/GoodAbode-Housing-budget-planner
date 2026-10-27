@@ -62,7 +62,7 @@ describe("LandingPage", () => {
     renderLandingPage();
 
     await user.type(
-      screen.getByRole("searchbox", { name: "Housing location" }),
+      screen.getByRole("combobox", { name: "Housing location" }),
       "Hervanta",
     );
 
@@ -75,6 +75,36 @@ describe("LandingPage", () => {
 
     expect(screen.getByTestId("current-location")).toHaveTextContent(
       "/explore?location=Hervanta&destination=tuni-hervanta",
+    );
+  });
+
+  it("filters Tampere place suggestions and searches for the selected place", async () => {
+    const user = userEvent.setup();
+
+    renderLandingPage();
+
+    const locationInput = screen.getByRole("combobox", {
+      name: "Housing location",
+    });
+    await user.type(locationInput, "ii");
+
+    expect(
+      screen.getByRole("option", { name: "Iidesaukio" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Iidesranta" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: "Sorin aukio" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("option", { name: "Iidesranta" }));
+    expect(locationInput).toHaveValue("Iidesranta");
+
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+
+    expect(screen.getByTestId("current-location")).toHaveTextContent(
+      "/explore?location=Iidesranta",
     );
   });
 
