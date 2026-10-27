@@ -16,5 +16,8 @@
 node_modules/
 dist/
 
-#macOS Finder metadata
-.DS_Store.claude/worktrees/
+# macOS Finder metadata
+.DS_Store
+
+# Claude Code worktrees
+.claude/worktrees/

@@ -1,24 +1,31 @@
-# Deployment for the course VM, which has Docker but no Rust, Cargo, Node.js or
-# npm. Both images build from source inside Docker.
+# Deployment for the course VM. All images build from source inside Docker.
 #
 #   docker compose up -d --build
 #   open http://<host>:8080
 #
-# Database URLs are read from the environment only (the CI deploy job sources
-# /home/gitlab-runner/app.env on the VM); they are never stored in the repository.
+# DATABASE_URL is read from the environment (the CI deploy job sources
+# /home/gitlab-runner/app.env on the VM); it is never stored in the repository.
 
 services:
+  redis:
+    image: redis:7-alpine
+    expose:
+      - "6379"
+    restart: unless-stopped
+
   backend:
     build:
       context: ./backend
     environment:
-      # Must not be loopback inside a container, or the published port would be
-      # unreachable from outside the container network.
-      BIND_ADDRESS: 0.0.0.0:3000
+      PORT: 3000
+      HOST: 0.0.0.0
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
-      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-}
+      DATABASE_MAX_CONNECTIONS: ${DATABASE_MAX_CONNECTIONS:-5}
+      REDIS_URL: redis://redis:6379
     expose:
       - "3000"
+    depends_on:
+      - redis
     restart: unless-stopped
 
   frontend:
