@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type postgres from 'postgres';
 import type { Location, LocationDraft } from './location.model.js';
 

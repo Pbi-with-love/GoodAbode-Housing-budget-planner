@@ -12,7 +12,9 @@ export class HousingController {
   ) {}
 
   private async enrichOptions(options: HousingOption[], req: Request) {
-    const userId = req.query.user_id as string | undefined;
+    const raw = req.query.user_id as string | undefined;
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const userId = raw && UUID_RE.test(raw) ? raw : undefined;
     const budgetAmount = userId ? await this.budgetService.amountFor(userId) : undefined;
     return options.map((o) => summarize(o, budgetAmount));
   }
