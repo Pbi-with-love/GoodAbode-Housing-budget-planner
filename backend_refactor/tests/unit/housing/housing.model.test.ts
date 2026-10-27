@@ -1,0 +1,99 @@
+import { total, summarize } from '../../../src/modules/housing/housing.model.js';
+import type { HousingOption } from '../../../src/modules/housing/housing.model.js';
+
+function makeOption(overrides: Partial<HousingOption> = {}): HousingOption {
+  return {
+    id: 'test-id',
+    location: {
+      id: 'loc-1',
+      address: 'Street 1',
+      city: 'City',
+      postal_code: '12345',
+      country: 'Country',
+      latitude: 61.5,
+      longitude: 23.8,
+    },
+    name: 'Test Apartment',
+    rent: 850,
+    utilities: 60,
+    internet: 20,
+    bedrooms: 2,
+    bathrooms: 1,
+    size_m2: 54.5,
+    description: null,
+    housing_type: 'private_apartment',
+    images: [],
+    amenities: [],
+    ...overrides,
+  };
+}
+
+describe('total()', () => {
+  it('sums rent, utilities, and internet', () => {
+    const option = makeOption();
+    expect(total(option)).toBe(930);
+  });
+
+  it('rounds fractional values to cents', () => {
+    const option = makeOption({
+      rent: 850.005,
+      utilities: 60.003,
+      internet: 20.001,
+    });
+    // 850.005 + 60.003 + 20.001 = 930.009 → roundToCents → 930.01
+    expect(total(option)).toBe(930.01);
+  });
+});
+
+describe('summarize()', () => {
+  it('returns status "no_budget" when no budget is provided', () => {
+    const option = makeOption();
+    const result = summarize(option);
+
+    expect(result.status).toBe('no_budget');
+    expect(result.total).toBe(930);
+    expect('remaining' in result).toBe(false);
+    expect('over_by' in result).toBe(false);
+  });
+
+  it('returns status "within" when budget exceeds total', () => {
+    const option = makeOption();
+    const result = summarize(option, 1000);
+
+    expect(result.status).toBe('within');
+    expect(result.total).toBe(930);
+    expect(result.remaining).toBe(70);
+    expect('over_by' in result).toBe(false);
+  });
+
+  it('returns status "over" when total exceeds budget', () => {
+    const option = makeOption();
+    const result = summarize(option, 900);
+
+    expect(result.status).toBe('over');
+    expect(result.total).toBe(930);
+    expect(result.over_by).toBe(30);
+    expect('remaining' in result).toBe(false);
+  });
+
+  it('returns status "over" when budget exactly equals total', () => {
+    const option = makeOption();
+    const result = summarize(option, 930);
+
+    expect(result.status).toBe('over');
+    expect(result.over_by).toBe(0);
+    expect('remaining' in result).toBe(false);
+  });
+
+  it('does not include remaining or over_by keys when not applicable', () => {
+    const noBudget = summarize(makeOption());
+    expect('remaining' in noBudget).toBe(false);
+    expect('over_by' in noBudget).toBe(false);
+
+    const within = summarize(makeOption(), 1000);
+    expect('over_by' in within).toBe(false);
+
+    const over = summarize(makeOption(), 900);
+    expect('remaining' in over).toBe(false);
+  });
+});
