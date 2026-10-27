@@ -1,0 +1,102 @@
+import crypto from 'node:crypto';
+import argon2 from 'argon2';
+import { AppError } from '../../shared/errors.js';
+import type { User } from '../user/user.model.js';
+import type { UserRepository } from '../user/user.repository.js';
+import type { AuthRepository } from './auth.repository.js';
+import type { AuthSession } from './auth.model.js';
+import { RegisterInputSchema, LoginInputSchema } from './auth.schema.js';
+
+export class AuthService {
+  constructor(
+    private readonly userRepo: UserRepository,
+    private readonly authRepo: AuthRepository,
+  ) {}
+
+  async register(name: unknown, email: unknown, password: unknown): Promise<AuthSession> {
+    const parsed = RegisterInputSchema.safeParse({ name, email, password });
+    if (!parsed.success) {
+      throw AppError.badRequest(parsed.error.errors[0]!.message);
+    }
+
+    const passwordHash = await argon2.hash(parsed.data.password, { type: argon2.argon2id });
+
+    let user: User;
+    try {
+      user = await this.userRepo.createUser(parsed.data.name, parsed.data.email, passwordHash);
+    } catch (err: unknown) {
+      if (isPostgresError(err) && err.code === '23505') {
+        throw AppError.conflict('A user with this email already exists.');
+      }
+      throw err;
+    }
+
+    return this.issueSession(user);
+  }
+
+  async login(email: unknown, password: unknown): Promise<AuthSession> {
+    const parsed = LoginInputSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      throw AppError.badRequest(parsed.error.errors[0]!.message);
+    }
+
+    const credentials = await this.userRepo.getUserCredentials(parsed.data.email);
+    if (!credentials) {
+      throw AppError.badRequest('Email or password is incorrect.');
+    }
+
+    const valid = await argon2.verify(credentials.password_hash, parsed.data.password);
+    if (!valid) {
+      throw AppError.badRequest('Email or password is incorrect.');
+    }
+
+    const user: User = {
+      id: credentials.id,
+      name: credentials.name,
+      email: credentials.email,
+      created_at: credentials.created_at,
+    };
+
+    return this.issueSession(user);
+  }
+
+  async authenticate(token: string): Promise<User> {
+    const tokenHash = hashToken(token);
+    const user = await this.authRepo.getUserForToken(tokenHash);
+    if (!user) {
+      throw AppError.unauthorized('Session was not found or has expired.');
+    }
+    return user;
+  }
+
+  async logout(token: string): Promise<boolean> {
+    const tokenHash = hashToken(token);
+    return this.authRepo.deleteSession(tokenHash);
+  }
+
+  private async issueSession(user: User): Promise<AuthSession> {
+    const rawToken = crypto.randomBytes(64).toString('hex');
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = await this.authRepo.createSession(user.id, tokenHash);
+
+    return {
+      user,
+      access_token: rawToken,
+      token_type: 'Bearer',
+      expires_at: expiresAt,
+    };
+  }
+}
+
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function isPostgresError(err: unknown): err is { code: string } {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    typeof (err as { code: unknown }).code === 'string'
+  );
+}

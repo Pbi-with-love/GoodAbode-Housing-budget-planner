@@ -1,0 +1,45 @@
+import type { Request, Response } from 'express';
+import type { AuthService } from './auth.service.js';
+import type { AuthenticatedRequest } from '../../middleware/authenticate.js';
+
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  register = async (req: Request, res: Response): Promise<void> => {
+    const body = req.body as Record<string, unknown> | undefined;
+    const session = await this.authService.register(
+      body?.name,
+      body?.email,
+      body?.password,
+    );
+    res.status(201).json(session);
+  };
+
+  login = async (req: Request, res: Response): Promise<void> => {
+    const body = req.body as Record<string, unknown> | undefined;
+    const session = await this.authService.login(
+      body?.email,
+      body?.password,
+    );
+    res.status(200).json(session);
+  };
+
+  logout = async (req: Request, res: Response): Promise<void> => {
+    const token = extractBearerToken(req);
+    await this.authService.logout(token);
+    res.status(204).send();
+  };
+
+  getSession = async (req: Request, res: Response): Promise<void> => {
+    const user = (req as AuthenticatedRequest).user;
+    res.status(200).json(user);
+  };
+}
+
+function extractBearerToken(req: Request): string {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    return '';
+  }
+  return header.slice(7);
+}

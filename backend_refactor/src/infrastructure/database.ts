@@ -3,4 +3,5 @@ import { config } from '../config.js';
 
 export const sql = postgres(config.databaseUrl, {
   max: config.databaseMaxConnections,
+  prepare: false,
 });
