@@ -1,12 +1,24 @@
 import express from 'express';
 import { errorHandler } from './middleware/error-handler.js';
+import { createAuthMiddleware } from './middleware/authenticate.js';
 import { AppError } from './shared/errors.js';
+import { sql } from './infrastructure/database.js';
+import { UserRepository } from './modules/user/index.js';
+import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
 
 const app = express();
 
 app.use(express.json());
 
-// Routes will be mounted here by feature tickets
+// --- Dependency wiring ---
+const userRepo = new UserRepository(sql);
+const authRepo = new AuthRepository(sql);
+const authService = new AuthService(userRepo, authRepo);
+const authController = new AuthController(authService);
+const authenticate = createAuthMiddleware(authService);
+
+// --- Routes ---
+app.use(createAuthRouter(authController, authenticate));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {
@@ -16,4 +28,4 @@ app.use((_req, _res, next) => {
 // Error handler must be last
 app.use(errorHandler);
 
-export { app };
+export { app, authService, authenticate };
