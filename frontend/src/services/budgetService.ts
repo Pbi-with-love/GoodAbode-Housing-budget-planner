@@ -1,5 +1,7 @@
+import type { AuthSession } from "../lib/auth";
 import { readBudget, readBudgetResponse, type Budget } from "../lib/budget";
 import { readErrorMessage } from "../lib/housing";
+import { authenticatedFetch } from "./authService";
 
 const BUDGET_API = "/api/budget";
 
@@ -17,22 +19,22 @@ async function requireSuccess(response: Response): Promise<unknown> {
   return payload;
 }
 
-export async function fetchBudget(userId: string): Promise<Budget | null> {
-  const response = await fetch(
-    `${BUDGET_API}?user_id=${encodeURIComponent(userId)}`,
-  );
+export async function fetchBudget(
+  session: AuthSession,
+): Promise<Budget | null> {
+  const response = await authenticatedFetch(session, BUDGET_API);
 
   return readBudgetResponse(await requireSuccess(response));
 }
 
 export async function saveBudget(
-  userId: string,
+  session: AuthSession,
   amount: number,
 ): Promise<Budget> {
-  const response = await fetch(BUDGET_API, {
+  const response = await authenticatedFetch(session, BUDGET_API, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_id: userId, amount }),
+    body: JSON.stringify({ amount }),
   });
 
   const budget = readBudget(await requireSuccess(response));
@@ -44,11 +46,9 @@ export async function saveBudget(
   return budget;
 }
 
-export async function removeBudget(userId: string): Promise<void> {
-  const response = await fetch(BUDGET_API, {
+export async function removeBudget(session: AuthSession): Promise<void> {
+  const response = await authenticatedFetch(session, BUDGET_API, {
     method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_id: userId }),
   });
 
   if (!response.ok) {

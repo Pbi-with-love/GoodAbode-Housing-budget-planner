@@ -45,14 +45,14 @@ export function clearStoredSession(): void {
   }
 }
 
-function authorizationHeader(
-  session: AuthSession | null,
-): Record<string, string> {
-  if (!session) {
-    return {};
-  }
-
-  return { Authorization: `${session.token_type} ${session.access_token}` };
+export function authenticatedFetch(
+  session: AuthSession,
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `${session.token_type} ${session.access_token}`);
+  return fetch(input, { ...init, headers });
 }
 
 async function readPayload(response: Response): Promise<unknown> {
@@ -111,10 +111,7 @@ export async function revokeSession(session: AuthSession | null): Promise<void> 
   }
 
   try {
-    await fetch(LOGOUT_API, {
-      method: "POST",
-      headers: authorizationHeader(session),
-    });
+    await authenticatedFetch(session, LOGOUT_API, { method: "POST" });
   } catch {
     // Ignore: local logout proceeds regardless.
   }

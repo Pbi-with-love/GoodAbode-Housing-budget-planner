@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import HousingSearchBar from "../components/HousingSearchBar";
 import Navigation from "../components/Navigation";
 import { destinations } from "../data/destinations";
+import { TAMPERE_PLACES } from "../data/tamperePlaces";
 import "./LandingPage.css";
 
 function LandingPage() {
@@ -53,6 +54,7 @@ function LandingPage() {
               budget={budget}
               minimumBedrooms={minimumBedrooms}
               destinations={destinations}
+              placeSuggestions={TAMPERE_PLACES}
               showBudget={false}
               showBedrooms={false}
               submitLabel="Compare"

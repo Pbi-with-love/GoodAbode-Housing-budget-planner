@@ -66,6 +66,40 @@
   min-width: 0;
 }
 
+.housing-search__location-field {
+  position: relative;
+}
+
+.housing-place-suggestions {
+  position: absolute;
+  z-index: 1000;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: 240px;
+  margin: 4px 0 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+  list-style: none;
+}
+
+.housing-place-suggestions__option {
+  padding: 8px 10px;
+  border-radius: 4px;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.housing-place-suggestions__option:hover,
+.housing-place-suggestions__option--active {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
 .housing-search__field label {
   display: block;
   margin: 0 0 6px 4px;

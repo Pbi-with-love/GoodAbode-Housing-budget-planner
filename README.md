@@ -46,12 +46,14 @@ whole budget leaves nothing. Because the status is decided in the backend, the U
 never adds up costs itself. The map pin uses the option's stored coordinates, and
 the summary shows the address, size, cost per square metre and amenities.
 
-### Session
+### Authentication and sessions
 
-There is no login yet. `GET /api/session` returns a stable demo user id
-(created on first use in the existing `users` table), and the frontend sends that
-id with every budget request. This scopes the budget without adding tables or
-columns; it is a placeholder for authentication.
+Registration and login accept JSON credentials and return a session containing a
+user, a bearer access token, and its expiration time. The frontend stores the
+session locally and sends `Authorization: Bearer <access_token>` for protected
+requests. The backend validates that token against its session store; budget
+ownership is taken from the authenticated user, never from a client-supplied
+user ID. Logout revokes the current session.
 
 ### Sample commute data
 
@@ -92,12 +94,18 @@ needed in development. The production container does the same through nginx
 
 ## API
 
+All budget requests require `Authorization: Bearer <access_token>`. Registration
+and login are public; logout and `GET /api/session` also use the bearer header.
+
 | Method | Path | Body | Success | Failure |
 | ------ | ---- | ---- | ------- | ------- |
-| `GET` | `/api/session` | — | `200 { "user_id": "…" }` | — |
-| `GET` | `/api/budget?user_id=…` | — | `200 { "budget": { "id", "user_id", "amount" } }`, or `{ "budget": null }` | `400 { "error" }` |
-| `PUT` | `/api/budget` | `{ "user_id": "…", "amount": 1500 }` | `200 { "id", "user_id", "amount" }` | `400 { "error" }` |
-| `DELETE` | `/api/budget` | `{ "user_id": "…" }` | `204` | `400` / `404 { "error" }` |
+| `POST` | `/api/auth/register` | `{ "name": "…", "email": "…", "password": "…" }` | `201` auth session | `400 { "error" }` |
+| `POST` | `/api/auth/login` | `{ "email": "…", "password": "…" }` | `200` auth session | `400 { "error" }` |
+| `POST` | `/api/auth/logout` | — | `204` | `400` / `404 { "error" }` |
+| `GET` | `/api/session` | — | `200` authenticated user | `400` / `404 { "error" }` |
+| `GET` | `/api/budget` | — | `200 { "budget": { "id", "user_id", "amount" } }`, or `{ "budget": null }` | `400` / `404 { "error" }` |
+| `PUT` | `/api/budget` | `{ "amount": 1500 }` | `200 { "id", "user_id", "amount" }` | `400` / `404 { "error" }` |
+| `DELETE` | `/api/budget` | — | `204` | `400` / `404 { "error" }` |
 | `GET` | `/api/housing-option?user_id=…` | — | `200 { "options": [ … ] }` | `400 { "error" }` |
 | `POST` | `/api/housing-option?user_id=…` | housing draft | `201 { "options": [ … ] }` | `400 { "error" }` |
 | `PUT` | `/api/housing-option?user_id=…` | housing draft + `id` | `200 { "options": [ … ] }` | `400` / `404 { "error" }` |

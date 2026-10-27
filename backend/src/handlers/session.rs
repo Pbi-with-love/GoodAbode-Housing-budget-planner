@@ -27,7 +27,7 @@ pub struct LoginRequest {
     pub password: String,
 }
 
-fn bearer_token(headers: &HeaderMap) -> AppResult<&str> {
+pub(crate) fn bearer_token(headers: &HeaderMap) -> AppResult<&str> {
     headers
         .get(AUTHORIZATION)
         .and_then(|header| header.to_str().ok())

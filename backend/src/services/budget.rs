@@ -5,7 +5,7 @@ use crate::{
     error::{AppError, AppResult},
     models::{Budget, BudgetDraft},
     repositories::budget::BudgetRepository,
-    validation::budget::{parse_budget, parse_user_id},
+    validation::budget::parse_budget_amount,
 };
 
 #[derive(Clone)]
@@ -26,13 +26,13 @@ impl BudgetService {
         Ok(self.get(user_id).await?.map(|budget| budget.amount))
     }
 
-    pub async fn upsert(&self, body: &Value) -> AppResult<Budget> {
-        let draft: BudgetDraft = parse_budget(body).map_err(AppError::bad_request)?;
+    pub async fn upsert(&self, user_id: Uuid, amount: Option<&Value>) -> AppResult<Budget> {
+        let amount = parse_budget_amount(amount).map_err(AppError::bad_request)?;
+        let draft = BudgetDraft { user_id, amount };
         Ok(self.repository.upsert(&draft).await?)
     }
 
-    pub async fn delete(&self, body: &Value) -> AppResult<bool> {
-        let user_id = parse_user_id(body.get("user_id")).map_err(AppError::bad_request)?;
+    pub async fn delete(&self, user_id: Uuid) -> AppResult<bool> {
         Ok(self.repository.delete(user_id).await?)
     }
 }

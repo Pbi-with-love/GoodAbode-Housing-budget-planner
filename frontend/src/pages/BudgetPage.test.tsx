@@ -96,7 +96,7 @@ describe("BudgetPage", () => {
     await user.type(screen.getByLabelText("Monthly budget (€)"), "1500");
     await user.click(screen.getByRole("button", { name: "Save budget" }));
 
-    expect(saveBudget).toHaveBeenCalledWith("user-1", 1500);
+    expect(saveBudget).toHaveBeenCalledWith(session, 1500);
     expect(
       await screen.findByText("Current budget: €1500.00 / month"),
     ).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe("BudgetPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Remove budget" }));
 
-    expect(removeBudget).toHaveBeenCalledWith("user-1");
+    expect(removeBudget).toHaveBeenCalledWith(session);
     expect(await screen.findByText("No budget set.")).toBeInTheDocument();
   });
 });

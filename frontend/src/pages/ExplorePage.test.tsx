@@ -100,7 +100,7 @@ describe("ExplorePage", () => {
     renderExplorePage("/explore?location=Hervanta&destination=tuni-hervanta");
 
     expect(
-      screen.getByRole("searchbox", { name: "Housing location" }),
+      screen.getByRole("combobox", { name: "Housing location" }),
     ).toHaveValue("Hervanta");
 
     expect(screen.getByRole("combobox", { name: "Destination" })).toHaveValue(
@@ -190,7 +190,7 @@ describe("ExplorePage", () => {
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
 
     expect(
-      screen.getByRole("searchbox", { name: "Housing location" }),
+      screen.getByRole("combobox", { name: "Housing location" }),
     ).toHaveValue("");
     expect(screen.getByRole("combobox", { name: "Destination" })).toHaveValue(
       "",

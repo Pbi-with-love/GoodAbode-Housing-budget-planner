@@ -38,4 +38,14 @@ fn openapi_documents_auth_and_location_crud_routes() {
         document["paths"]["/api/auth/logout"]["post"]["security"][0]["bearer_auth"],
         serde_json::json!([])
     );
+
+    for method in ["get", "put", "delete"] {
+        assert_eq!(
+            document["paths"]["/api/budget"][method]["security"][0]["bearer_auth"],
+            serde_json::json!([]),
+            "{method} /api/budget must require bearer authentication"
+        );
+    }
+
+    assert!(document["paths"]["/api/budget"]["get"]["parameters"].is_null());
 }
