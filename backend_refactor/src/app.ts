@@ -1,12 +1,14 @@
 import express from 'express';
 import { errorHandler } from './middleware/error-handler.js';
 import { AppError } from './shared/errors.js';
+import { locationRouter } from './modules/location/index.js';
 
 const app = express();
 
 app.use(express.json());
 
-// Routes will be mounted here by feature tickets
+// Routes
+app.use(locationRouter);
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {
