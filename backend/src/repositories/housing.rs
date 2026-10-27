@@ -15,6 +15,7 @@ struct HousingRow {
     bathrooms: i32,
     size_m2: f64,
     description: Option<String>,
+    housing_type: String,
     address: String,
     city: String,
     postal_code: String,
@@ -58,6 +59,7 @@ impl HousingRow {
             bathrooms: self.bathrooms,
             size_m2: self.size_m2,
             description: self.description,
+            housing_type: self.housing_type,
             images,
             amenities,
         }
@@ -117,6 +119,7 @@ impl HousingRepository {
         let location_id = sqlx::query_scalar::<_, Uuid>(
             "SELECT location_id FROM housing_options WHERE id = $1 FOR UPDATE",
         )
+        .persistent(false)
         .bind(housing_id)
         .fetch_optional(&mut *transaction)
         .await?;
@@ -129,6 +132,7 @@ impl HousingRepository {
              country = $4, latitude = $5::numeric, longitude = $6::numeric,
              updated_at = NOW() WHERE id = $7",
         )
+        .persistent(false)
         .bind(&draft.location.address)
         .bind(&draft.location.city)
         .bind(&draft.location.postal_code)
@@ -142,8 +146,9 @@ impl HousingRepository {
         sqlx::query(
             "UPDATE housing_options SET name = $1, rent = $2::numeric, utilities = $3::numeric,
              internet = $4::numeric, bedrooms = $5, bathrooms = $6, size_m2 = $7::numeric,
-             description = $8, updated_at = NOW() WHERE id = $9",
+             description = $8, housing_type = $9, updated_at = NOW() WHERE id = $10",
         )
+        .persistent(false)
         .bind(&draft.name)
         .bind(draft.rent)
         .bind(draft.utilities)
@@ -152,6 +157,7 @@ impl HousingRepository {
         .bind(draft.bathrooms)
         .bind(draft.size_m2)
         .bind(&draft.description)
+        .bind(&draft.housing_type)
         .bind(housing_id)
         .execute(&mut *transaction)
         .await?;
@@ -164,6 +170,7 @@ impl HousingRepository {
 
     pub async fn delete(&self, id: Uuid) -> Result<bool, sqlx::Error> {
         let result = sqlx::query("DELETE FROM housing_options WHERE id = $1")
+            .persistent(false)
             .bind(id)
             .execute(&self.pool)
             .await?;
@@ -175,7 +182,7 @@ impl HousingRepository {
             "SELECT h.id, h.location_id, h.name, h.rent::double precision AS rent,
                     h.utilities::double precision AS utilities,
                     h.internet::double precision AS internet, h.bedrooms, h.bathrooms,
-                    h.size_m2::double precision AS size_m2, h.description,
+                    h.size_m2::double precision AS size_m2, h.description, h.housing_type,
                     l.address, l.city, l.postal_code, l.country,
                     l.latitude::double precision AS latitude,
                     l.longitude::double precision AS longitude
@@ -184,6 +191,7 @@ impl HousingRepository {
              WHERE ($1::uuid IS NULL OR h.id = $1)
              ORDER BY h.created_at DESC",
         )
+        .persistent(false)
     }
 
     async fn load_options(&self, rows: Vec<HousingRow>) -> Result<Vec<HousingOption>, sqlx::Error> {
@@ -199,6 +207,7 @@ impl HousingRepository {
             "SELECT id, housing_id, image_url, display_order
              FROM housing_images WHERE housing_id = $1 ORDER BY display_order, id",
         )
+        .persistent(false)
         .bind(row.id)
         .fetch_all(&self.pool)
         .await?
@@ -215,6 +224,7 @@ impl HousingRepository {
              JOIN housing_amenities ha ON ha.amenity_id = a.id
              WHERE ha.housing_id = $1 ORDER BY a.name",
         )
+        .persistent(false)
         .bind(row.id)
         .fetch_all(&self.pool)
         .await?
@@ -237,6 +247,7 @@ impl HousingRepository {
             "INSERT INTO locations (id, address, city, postal_code, country, latitude, longitude)
              VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric)",
         )
+        .persistent(false)
         .bind(id)
         .bind(&location.address)
         .bind(&location.city)
@@ -258,9 +269,10 @@ impl HousingRepository {
     ) -> Result<(), sqlx::Error> {
         sqlx::query(
             "INSERT INTO housing_options
-             (id, location_id, name, rent, utilities, internet, bedrooms, bathrooms, size_m2, description)
-             VALUES ($1, $2, $3, $4::numeric, $5::numeric, $6::numeric, $7, $8, $9::numeric, $10)",
+             (id, location_id, name, rent, utilities, internet, bedrooms, bathrooms, size_m2, description, housing_type)
+             VALUES ($1, $2, $3, $4::numeric, $5::numeric, $6::numeric, $7, $8, $9::numeric, $10, $11)",
         )
+        .persistent(false)
         .bind(housing_id)
         .bind(location_id)
         .bind(&draft.name)
@@ -271,6 +283,7 @@ impl HousingRepository {
         .bind(draft.bathrooms)
         .bind(draft.size_m2)
         .bind(&draft.description)
+        .bind(&draft.housing_type)
         .execute(&mut **transaction)
         .await?;
         Ok(())
@@ -283,6 +296,7 @@ impl HousingRepository {
         draft: &HousingDraft,
     ) -> Result<(), sqlx::Error> {
         sqlx::query("DELETE FROM housing_images WHERE housing_id = $1")
+            .persistent(false)
             .bind(housing_id)
             .execute(&mut **transaction)
             .await?;
@@ -291,6 +305,7 @@ impl HousingRepository {
                 "INSERT INTO housing_images (id, housing_id, image_url, display_order)
                  VALUES ($1, $2, $3, $4)",
             )
+            .persistent(false)
             .bind(Uuid::new_v4())
             .bind(housing_id)
             .bind(&image.image_url)
@@ -300,6 +315,7 @@ impl HousingRepository {
         }
 
         sqlx::query("DELETE FROM housing_amenities WHERE housing_id = $1")
+            .persistent(false)
             .bind(housing_id)
             .execute(&mut **transaction)
             .await?;
@@ -308,11 +324,13 @@ impl HousingRepository {
                 "INSERT INTO amenities (id, name) VALUES ($1, $2)
                  ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id",
             )
+            .persistent(false)
             .bind(Uuid::new_v4())
             .bind(&amenity.name)
             .fetch_one(&mut **transaction)
             .await?;
             sqlx::query("INSERT INTO housing_amenities (housing_id, amenity_id) VALUES ($1, $2)")
+                .persistent(false)
                 .bind(housing_id)
                 .bind(amenity_id)
                 .execute(&mut **transaction)

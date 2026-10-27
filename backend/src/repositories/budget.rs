@@ -35,6 +35,7 @@ impl BudgetRepository {
             "SELECT id, user_id, amount::double precision AS amount
              FROM monthly_budgets WHERE user_id = $1",
         )
+        .persistent(false)
         .bind(user_id)
         .fetch_optional(&self.pool)
         .await
@@ -48,6 +49,7 @@ impl BudgetRepository {
              ON CONFLICT (user_id) DO UPDATE SET amount = EXCLUDED.amount, updated_at = NOW()
              RETURNING id, user_id, amount::double precision AS amount",
         )
+        .persistent(false)
         .bind(Uuid::new_v4())
         .bind(draft.user_id)
         .bind(draft.amount)
@@ -58,6 +60,7 @@ impl BudgetRepository {
 
     pub async fn delete(&self, user_id: Uuid) -> Result<bool, sqlx::Error> {
         let result = sqlx::query("DELETE FROM monthly_budgets WHERE user_id = $1")
+            .persistent(false)
             .bind(user_id)
             .execute(&self.pool)
             .await?;

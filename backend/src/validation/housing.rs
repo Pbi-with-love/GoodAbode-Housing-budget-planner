@@ -49,6 +49,7 @@ fn parse_draft(body: &Value, id: Option<Uuid>) -> Result<HousingDraft, String> {
             .into_iter()
             .map(|name| AmenityDraft { name })
             .collect(),
+        housing_type: parse_housing_type(body.get("housing_type"))?,
     })
 }
 
@@ -66,6 +67,22 @@ fn parse_text(value: Option<&Value>, label: &str) -> Result<String, String> {
         .filter(|text| !text.is_empty())
         .map(str::to_string)
         .ok_or_else(|| format!("{label} is required."))
+}
+
+const HOUSING_TYPES: [&str; 4] = [
+    "studio",
+    "private_apartment",
+    "shared_apartment",
+    "family_apartment",
+];
+
+fn parse_housing_type(value: Option<&Value>) -> Result<String, String> {
+    let text = parse_text(value, "Housing type")?;
+    if HOUSING_TYPES.contains(&text.as_str()) {
+        Ok(text)
+    } else {
+        Err("Housing type must be one of: studio, private_apartment, shared_apartment, family_apartment.".to_string())
+    }
 }
 
 fn parse_optional_text(value: Option<&Value>) -> Result<Option<String>, String> {

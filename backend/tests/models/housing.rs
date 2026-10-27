@@ -28,7 +28,8 @@ fn valid_payload() -> serde_json::Value {
         "size_m2": 54.5,
         "description": "Bright apartment near the city centre.",
         "images": ["https://example.com/home.jpg"],
-        "amenities": ["sauna", "balcony"]
+        "amenities": ["sauna", "balcony"],
+        "housing_type": "studio"
     })
 }
 
@@ -52,6 +53,7 @@ fn option() -> HousingOption {
         bathrooms: 1,
         size_m2: 54.5,
         description: Some("Bright apartment near the city centre.".into()),
+        housing_type: "studio".into(),
         images: vec![HousingImage {
             id: Uuid::new_v4(),
             housing_id: Uuid::parse_str(HOUSING_ID).unwrap(),
@@ -79,6 +81,7 @@ fn validates_a_complete_real_estate_create_request() {
     assert_eq!(draft.internet, 19.99);
     assert_eq!(draft.bedrooms, 2);
     assert_eq!(draft.size_m2, 54.5);
+    assert_eq!(draft.housing_type, "studio");
     assert_eq!(draft.images.len(), 1);
     assert_eq!(
         draft
@@ -100,6 +103,16 @@ fn validates_update_requires_a_housing_id() {
         Some(Uuid::parse_str(HOUSING_ID).unwrap())
     );
     assert!(parse_update(&valid_payload()).is_err());
+}
+
+#[test]
+fn rejects_a_housing_type_not_supported_by_the_database() {
+    let mut payload = valid_payload();
+    payload["housing_type"] = json!("private-apartment");
+    assert_eq!(
+        parse_create(&payload).unwrap_err(),
+        "Housing type must be one of: studio, private_apartment, shared_apartment, family_apartment."
+    );
 }
 
 #[test]

@@ -18,6 +18,7 @@ pub struct HousingOption {
     pub description: Option<String>,
     pub images: Vec<HousingImage>,
     pub amenities: Vec<Amenity>,
+    pub housing_type: String,
 }
 
 impl HousingOption {

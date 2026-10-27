@@ -6,6 +6,19 @@ export type BudgetStatus = "no_budget" | "within" | "over";
 
 export type FormStatus = "idle" | "submitting" | "error" | "success";
 
+export const HOUSING_TYPES = [
+  { value: "studio", label: "Studio" },
+  { value: "private_apartment", label: "Private apartment" },
+  { value: "shared_apartment", label: "Shared apartment / room" },
+  { value: "family_apartment", label: "Family apartment" },
+] as const;
+
+export type HousingType = (typeof HOUSING_TYPES)[number]["value"];
+
+function isHousingType(value: unknown): value is HousingType {
+  return HOUSING_TYPES.some((housingType) => housingType.value === value);
+}
+
 export type HousingLocation = {
   id: string;
   address: string;
@@ -38,6 +51,7 @@ export type HousingOption = {
   bedrooms: number;
   bathrooms: number;
   size_m2: number;
+  housing_type: HousingType;
   description: string | null;
   images: HousingImage[];
   amenities: Amenity[];
@@ -117,6 +131,7 @@ export function isHousingOption(value: unknown): value is HousingOption {
     typeof value.bedrooms === "number" &&
     typeof value.bathrooms === "number" &&
     typeof value.size_m2 === "number" &&
+    isHousingType(value.housing_type) &&
     (typeof value.description === "string" || value.description === null) &&
     Array.isArray(value.images) &&
     value.images.every(isHousingImage) &&
@@ -130,10 +145,14 @@ export function isHousingOption(value: unknown): value is HousingOption {
 /** Reads the backend response `{ options: [...] }`. */
 export function readOptions(value: unknown): HousingOption[] {
   if (!isRecord(value) || !Array.isArray(value.options)) {
-    return [];
+    throw new Error("The server returned an invalid housing options response.");
   }
 
-  return value.options.filter(isHousingOption);
+  if (!value.options.every(isHousingOption)) {
+    throw new Error("The server returned an invalid housing option.");
+  }
+
+  return value.options;
 }
 
 export function readOption(value: unknown): HousingOption | null {

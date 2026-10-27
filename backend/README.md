@@ -101,13 +101,20 @@ cp .env.example .env
 Set a real Supabase PostgreSQL connection string in `.env`:
 
 ```dotenv
-DATABASE_URL=postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres
+DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-1-<region>.pooler.supabase.com:6543/postgres
+# Direct/session connection for migrations (needed when DATABASE_URL uses transaction pooling)
+DATABASE_MIGRATION_URL=postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres
 DATABASE_MAX_CONNECTIONS=5
 BIND_ADDRESS=127.0.0.1:3000
 ```
 
 `DATABASE_URL` is required. `DATABASE_MAX_CONNECTIONS` defaults to `5`, and
-`BIND_ADDRESS` defaults to `127.0.0.1:3000`.
+`BIND_ADDRESS` defaults to `127.0.0.1:3000`. When using Supavisor transaction
+pooling, set `DATABASE_MIGRATION_URL` to a direct or session-mode connection:
+SQLx migrations require a stable PostgreSQL session for advisory locks and
+prepared statements. If omitted, migrations fall back to `DATABASE_URL`, which
+works with direct/session connections but not transaction pooling. App queries
+disable SQLx's prepared-statement cache for transaction-pooler compatibility.
 
 Never commit `.env` or put a real password in `.env.example`. The repository
 ignores local environment files and provides only placeholder values.
@@ -192,6 +199,7 @@ Content-Type: application/json
     "longitude": 23.761
   },
   "rent": 850,
+  "housing_type": "private_apartment",
   "utilities": 60.5,
   "internet": 19.99,
   "bedrooms": 2,

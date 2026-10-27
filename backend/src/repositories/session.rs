@@ -45,6 +45,7 @@ impl SessionRepository {
              VALUES ($1, $2, $3, $4)
              RETURNING id, name, email, created_at",
         )
+        .persistent(false)
         .bind(Uuid::new_v4())
         .bind(name)
         .bind(email)
@@ -60,6 +61,7 @@ impl SessionRepository {
         sqlx::query_as::<_, UserCredentials>(
             "SELECT id, name, email, password_hash, created_at FROM users WHERE email = $1",
         )
+        .persistent(false)
         .bind(email)
         .fetch_optional(&self.pool)
         .await
@@ -74,6 +76,7 @@ impl SessionRepository {
             "INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
              VALUES ($1, $2, $3, NOW() + INTERVAL '30 days') RETURNING expires_at",
         )
+        .persistent(false)
         .bind(Uuid::new_v4())
         .bind(user_id)
         .bind(token_hash)
@@ -87,6 +90,7 @@ impl SessionRepository {
              FROM auth_sessions s JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > NOW()",
         )
+        .persistent(false)
         .bind(token_hash)
         .fetch_optional(&self.pool)
         .await
@@ -94,6 +98,7 @@ impl SessionRepository {
 
     pub async fn delete_session(&self, token_hash: &str) -> Result<bool, sqlx::Error> {
         let result = sqlx::query("DELETE FROM auth_sessions WHERE token_hash = $1")
+            .persistent(false)
             .bind(token_hash)
             .execute(&self.pool)
             .await?;

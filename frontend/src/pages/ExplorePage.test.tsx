@@ -40,6 +40,7 @@ const hervantaHousing: HousingOption = {
   bedrooms: 1,
   bathrooms: 1,
   size_m2: 35,
+  housing_type: "studio",
   description: null,
   images: [],
   amenities: [],
@@ -141,14 +142,38 @@ describe("ExplorePage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("marks the housing type filter as unavailable", async () => {
+  it("filters housing by the housing type stored by the backend", async () => {
+    const user = userEvent.setup();
+    const privateApartment = {
+      ...kalevaHousing,
+      housing_type: "private_apartment" as const,
+    };
+    const studio = { ...hervantaHousing, housing_type: "studio" as const };
+    vi.mocked(listHousingOptions).mockResolvedValue([studio, privateApartment]);
+
+    renderExplorePage();
+
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Housing type" }),
+      "private_apartment",
+    );
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    expect(
+      screen.queryByRole("heading", { name: "Hervanta apartment" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Kaleva apartment" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the matching number of available housing options", async () => {
     renderExplorePage();
 
     await screen.findByRole("heading", { name: "Hervanta apartment" });
 
-    expect(
-      screen.getByRole("combobox", { name: "Housing type" }),
-    ).toBeDisabled();
+    expect(screen.getByText("2 housing options")).toBeInTheDocument();
   });
 
   it("clears applied filters with the Clear filters action", async () => {

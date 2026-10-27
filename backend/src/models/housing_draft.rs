@@ -16,4 +16,5 @@ pub struct HousingDraft {
     pub description: Option<String>,
     pub images: Vec<HousingImageDraft>,
     pub amenities: Vec<AmenityDraft>,
+    pub housing_type: String,
 }
