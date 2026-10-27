@@ -1,30 +1,46 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../shared/errors.js';
 import type { HousingService } from './housing.service.js';
+import type { BudgetService } from '../budget/budget.service.js';
+import type { HousingOption } from './housing.model.js';
+import { summarize } from './housing.model.js';
 
 export class HousingController {
-  constructor(private readonly service: HousingService) {}
+  constructor(
+    private readonly service: HousingService,
+    private readonly budgetService: BudgetService,
+  ) {}
+
+  private async enrichOptions(options: HousingOption[], req: Request) {
+    const userId = req.query.user_id as string | undefined;
+    const budgetAmount = userId ? await this.budgetService.amountFor(userId) : undefined;
+    return options.map((o) => summarize(o, budgetAmount));
+  }
 
   getHousingOption = async (req: Request, res: Response): Promise<void> => {
     const id = req.query.id as string | undefined;
 
     if (id) {
       const option = await this.service.get(id);
-      res.status(200).json({ options: [option] });
+      const enriched = await this.enrichOptions([option], req);
+      res.status(200).json({ options: enriched });
     } else {
       const options = await this.service.list();
-      res.status(200).json({ options });
+      const enriched = await this.enrichOptions(options, req);
+      res.status(200).json({ options: enriched });
     }
   };
 
   createHousingOption = async (req: Request, res: Response): Promise<void> => {
     const option = await this.service.create(req.body);
-    res.status(201).json({ options: [option] });
+    const enriched = await this.enrichOptions([option], req);
+    res.status(201).json({ options: enriched });
   };
 
   updateHousingOption = async (req: Request, res: Response): Promise<void> => {
     const option = await this.service.update(req.body);
-    res.status(200).json({ options: [option] });
+    const enriched = await this.enrichOptions([option], req);
+    res.status(200).json({ options: enriched });
   };
 
   deleteHousingOption = async (req: Request, res: Response): Promise<void> => {

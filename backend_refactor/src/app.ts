@@ -28,7 +28,7 @@ const budgetController = new BudgetController(budgetService);
 // --- Housing wiring ---
 const housingRepo = new HousingRepository(sql);
 const housingService = new HousingService(housingRepo);
-const housingController = new HousingController(housingService);
+const housingController = new HousingController(housingService, budgetService);
 
 // --- Routes ---
 app.use(createAuthRouter(authController, authenticate));

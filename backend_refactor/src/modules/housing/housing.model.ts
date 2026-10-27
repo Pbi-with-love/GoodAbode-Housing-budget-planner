@@ -1,4 +1,5 @@
 import type { Location, LocationDraft } from '../location/location.model.js';
+import type { BudgetStatus } from '../budget/budget.model.js';
 import { roundToCents } from '../../shared/utils.js';
 
 export interface Amenity {
@@ -56,4 +57,36 @@ export interface HousingDraft {
 
 export function total(option: HousingOption): number {
   return roundToCents(option.rent + option.utilities + option.internet);
+}
+
+export interface HousingSummary extends HousingOption {
+  total: number;
+  status: BudgetStatus;
+  remaining?: number;
+  over_by?: number;
+}
+
+export function summarize(option: HousingOption, budgetAmount?: number): HousingSummary {
+  const totalAmount = total(option);
+  let status: BudgetStatus;
+  let remaining: number | undefined;
+  let overBy: number | undefined;
+
+  if (budgetAmount === undefined) {
+    status = 'no_budget';
+  } else if (totalAmount < budgetAmount) {
+    status = 'within';
+    remaining = roundToCents(budgetAmount - totalAmount);
+  } else {
+    status = 'over';
+    overBy = roundToCents(totalAmount - budgetAmount);
+  }
+
+  return {
+    ...option,
+    total: totalAmount,
+    status,
+    ...(remaining !== undefined ? { remaining } : {}),
+    ...(overBy !== undefined ? { over_by: overBy } : {}),
+  };
 }
