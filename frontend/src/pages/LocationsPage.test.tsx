@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuthSession } from "../lib/auth";
+import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
 import type { Location } from "../lib/location";
 import {
   createLocation,
@@ -18,6 +20,22 @@ vi.mock("../services/locationService", () => ({
   deleteLocation: vi.fn(),
 }));
 
+const mockSession: AuthSession = {
+  user: { id: "user-1", name: "Test", email: "test@example.com", created_at: "2026-01-01T00:00:00Z" },
+  access_token: "test-token",
+  token_type: "Bearer",
+  expires_at: "2026-12-31T00:00:00Z",
+};
+
+const mockAuthValue: AuthContextValue = {
+  session: mockSession,
+  user: mockSession.user,
+  isAuthenticated: true,
+  login: async () => {},
+  register: async () => {},
+  logout: async () => {},
+};
+
 const hervanta: Location = {
   id: "location-1",
   address: "Insinoorkatu 1",
@@ -30,9 +48,11 @@ const hervanta: Location = {
 
 function renderLocationsPage() {
   return render(
-    <MemoryRouter initialEntries={["/locations"]}>
-      <LocationsPage />
-    </MemoryRouter>,
+    <AuthContext.Provider value={mockAuthValue}>
+      <MemoryRouter initialEntries={["/locations"]}>
+        <LocationsPage />
+      </MemoryRouter>
+    </AuthContext.Provider>,
   );
 }
 
@@ -74,7 +94,7 @@ describe("LocationsPage", () => {
     await user.type(screen.getByLabelText("Longitude"), "23.86");
     await user.click(screen.getByRole("button", { name: "Add location" }));
 
-    expect(createLocation).toHaveBeenCalledWith({
+    expect(createLocation).toHaveBeenCalledWith(mockSession, {
       address: "Insinoorkatu 1",
       city: "Tampere",
       postal_code: "33720",
@@ -109,7 +129,7 @@ describe("LocationsPage", () => {
     await user.type(addressInput, "Insinoorkatu 9");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(updateLocation).toHaveBeenCalledWith("location-1", {
+    expect(updateLocation).toHaveBeenCalledWith(mockSession, "location-1", {
       address: "Insinoorkatu 9",
       city: "Tampere",
       postal_code: "33720",
@@ -130,7 +150,7 @@ describe("LocationsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    expect(deleteLocation).toHaveBeenCalledWith("location-1");
+    expect(deleteLocation).toHaveBeenCalledWith(mockSession, "location-1");
     expect(
       screen.queryByRole("heading", { name: "Insinoorkatu 1" }),
     ).not.toBeInTheDocument();

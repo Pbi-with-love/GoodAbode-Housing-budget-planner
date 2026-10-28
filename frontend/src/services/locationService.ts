@@ -1,3 +1,4 @@
+import type { AuthSession } from "../lib/auth";
 import { readErrorMessage } from "../lib/housing";
 import {
   readLocation,
@@ -5,6 +6,7 @@ import {
   type Location,
   type LocationDraft,
 } from "../lib/location";
+import { authenticatedFetch } from "./authService";
 
 const LOCATIONS_API = "/api/locations";
 
@@ -40,9 +42,10 @@ export async function listLocations(): Promise<Location[]> {
 }
 
 export async function createLocation(
+  session: AuthSession,
   draft: LocationDraft,
 ): Promise<Location> {
-  const response = await fetch(LOCATIONS_API, {
+  const response = await authenticatedFetch(session, LOCATIONS_API, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(draft),
@@ -52,22 +55,32 @@ export async function createLocation(
 }
 
 export async function updateLocation(
+  session: AuthSession,
   id: string,
   draft: LocationDraft,
 ): Promise<Location> {
-  const response = await fetch(`${LOCATIONS_API}/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(draft),
-  });
+  const response = await authenticatedFetch(
+    session,
+    `${LOCATIONS_API}/${encodeURIComponent(id)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(draft),
+    },
+  );
 
   return requireLocation(await requireSuccess(response));
 }
 
-export async function deleteLocation(id: string): Promise<void> {
-  const response = await fetch(`${LOCATIONS_API}/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
+export async function deleteLocation(
+  session: AuthSession,
+  id: string,
+): Promise<void> {
+  const response = await authenticatedFetch(
+    session,
+    `${LOCATIONS_API}/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
 
   if (!response.ok) {
     const payload = await readPayload(response);

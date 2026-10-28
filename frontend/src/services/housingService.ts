@@ -1,9 +1,11 @@
+import type { AuthSession } from "../lib/auth";
 import {
   readErrorMessage,
   readOptions,
   type HousingOption,
   type HousingType,
 } from "../lib/housing";
+import { authenticatedFetch } from "./authService";
 
 const HOUSING_API = "/api/housing-option";
 
@@ -66,13 +68,12 @@ export async function listHousingOptions(): Promise<HousingOption[]> {
 }
 
 export async function createHousingOption(
+  session: AuthSession,
   draft: HousingDraft,
 ): Promise<HousingOption> {
-  const response = await fetch(HOUSING_API, {
+  const response = await authenticatedFetch(session, HOUSING_API, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(draft),
   });
 
@@ -80,23 +81,27 @@ export async function createHousingOption(
 }
 
 export async function updateHousingOption(
+  session: AuthSession,
   update: HousingUpdate,
 ): Promise<HousingOption> {
-  const response = await fetch(HOUSING_API, {
+  const response = await authenticatedFetch(session, HOUSING_API, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(update),
   });
 
   return requireOneOption(await requireSuccess(response));
 }
 
-export async function deleteHousingOption(id: string): Promise<void> {
-  const response = await fetch(`${HOUSING_API}?id=${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
+export async function deleteHousingOption(
+  session: AuthSession,
+  id: string,
+): Promise<void> {
+  const response = await authenticatedFetch(
+    session,
+    `${HOUSING_API}?id=${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
 
   if (!response.ok) {
     const payload = await readPayload(response);
