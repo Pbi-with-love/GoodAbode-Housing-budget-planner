@@ -8,8 +8,8 @@ export function createLocationRouter(
 ): Router {
   const router = Router();
 
-  router.get('/api/locations', authenticate, controller.listLocations);
-  router.get('/api/locations/:id', authenticate, controller.getLocation);
+  router.get('/api/locations', controller.listLocations);
+  router.get('/api/locations/:id', controller.getLocation);
   router.post('/api/locations', authenticate, controller.createLocation);
   router.put('/api/locations/:id', authenticate, controller.updateLocation);
   router.delete('/api/locations/:id', authenticate, controller.deleteLocation);

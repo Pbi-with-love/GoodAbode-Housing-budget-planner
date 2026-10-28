@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
 import HousingForm from "../components/HousingForm";
 import Navigation from "../components/Navigation";
 import { money, type FormStatus, type HousingOption } from "../lib/housing";
@@ -38,6 +39,7 @@ function optionToDraft(option: HousingOption): HousingDraft {
 }
 
 function HousingPage() {
+  const { session } = useAuth();
   const [options, setOptions] = useState<HousingOption[]>([]);
   const [listStatus, setListStatus] = useState<ListStatus>("loading");
   const [listError, setListError] = useState("");
@@ -108,10 +110,14 @@ function HousingPage() {
     setFormError("");
 
     try {
+      if (!session) {
+        throw new Error("You must be logged in to save a housing option.");
+      }
+
       if (editing) {
-        await updateHousingOption({ id: editing.id, ...draft });
+        await updateHousingOption(session, { id: editing.id, ...draft });
       } else {
-        await createHousingOption(draft);
+        await createHousingOption(session, draft);
       }
 
       setOptions(await listHousingOptions());
@@ -131,7 +137,11 @@ function HousingPage() {
     setListError("");
 
     try {
-      await deleteHousingOption(id);
+      if (!session) {
+        throw new Error("You must be logged in to delete a housing option.");
+      }
+
+      await deleteHousingOption(session, id);
       setOptions((current) =>
         current.filter((option) => option.id !== id),
       );

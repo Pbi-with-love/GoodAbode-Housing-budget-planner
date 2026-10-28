@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuthSession } from "../lib/auth";
+import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
 import type { HousingOption } from "../lib/housing";
 import {
   createHousingOption,
@@ -17,6 +19,22 @@ vi.mock("../services/housingService", () => ({
   updateHousingOption: vi.fn(),
   deleteHousingOption: vi.fn(),
 }));
+
+const mockSession: AuthSession = {
+  user: { id: "user-1", name: "Test", email: "test@example.com", created_at: "2026-01-01T00:00:00Z" },
+  access_token: "test-token",
+  token_type: "Bearer",
+  expires_at: "2026-12-31T00:00:00Z",
+};
+
+const mockAuthValue: AuthContextValue = {
+  session: mockSession,
+  user: mockSession.user,
+  isAuthenticated: true,
+  login: async () => {},
+  register: async () => {},
+  logout: async () => {},
+};
 
 const hervanta: HousingOption = {
   id: "housing-1",
@@ -53,9 +71,11 @@ const hervanta: HousingOption = {
 
 function renderHousingPage() {
   return render(
-    <MemoryRouter initialEntries={["/housing"]}>
-      <HousingPage />
-    </MemoryRouter>,
+    <AuthContext.Provider value={mockAuthValue}>
+      <MemoryRouter initialEntries={["/housing"]}>
+        <HousingPage />
+      </MemoryRouter>
+    </AuthContext.Provider>,
   );
 }
 
@@ -109,6 +129,7 @@ describe("HousingPage", () => {
     );
 
     expect(createHousingOption).toHaveBeenCalledWith(
+      mockSession,
       expect.objectContaining({
         name: "Hervanta apartment",
         rent: 620,
@@ -164,6 +185,7 @@ describe("HousingPage", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(updateHousingOption).toHaveBeenCalledWith(
+      mockSession,
       expect.objectContaining({
         id: "housing-1",
         name: "Hervanta penthouse",
@@ -185,7 +207,7 @@ describe("HousingPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    expect(deleteHousingOption).toHaveBeenCalledWith("housing-1");
+    expect(deleteHousingOption).toHaveBeenCalledWith(mockSession, "housing-1");
     expect(
       screen.queryByRole("heading", { name: "Hervanta apartment" }),
     ).not.toBeInTheDocument();

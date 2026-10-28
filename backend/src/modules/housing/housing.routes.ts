@@ -8,7 +8,7 @@ export function createHousingRouter(
 ): Router {
   const router = Router();
 
-  router.get('/api/housing-option', authenticate, controller.getHousingOption);
+  router.get('/api/housing-option', controller.getHousingOption);
   router.post('/api/housing-option', authenticate, controller.createHousingOption);
   router.put('/api/housing-option', authenticate, controller.updateHousingOption);
   router.delete('/api/housing-option', authenticate, controller.deleteHousingOption);

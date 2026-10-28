@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
 import LocationForm from "../components/LocationForm";
 import Navigation from "../components/Navigation";
 import type { FormStatus } from "../lib/housing";
@@ -14,6 +15,7 @@ import "./LocationsPage.css";
 type ListStatus = "loading" | "success" | "error";
 
 function LocationsPage() {
+  const { session } = useAuth();
   const [locations, setLocations] = useState<Location[]>([]);
   const [listStatus, setListStatus] = useState<ListStatus>("loading");
   const [listError, setListError] = useState("");
@@ -82,10 +84,14 @@ function LocationsPage() {
     setFormError("");
 
     try {
+      if (!session) {
+        throw new Error("You must be logged in to save a location.");
+      }
+
       if (editing) {
-        await updateLocation(editing.id, draft);
+        await updateLocation(session, editing.id, draft);
       } else {
-        await createLocation(draft);
+        await createLocation(session, draft);
       }
 
       setLocations(await listLocations());
@@ -103,7 +109,11 @@ function LocationsPage() {
     setListError("");
 
     try {
-      await deleteLocation(id);
+      if (!session) {
+        throw new Error("You must be logged in to delete a location.");
+      }
+
+      await deleteLocation(session, id);
       setLocations((current) =>
         current.filter((location) => location.id !== id),
       );
