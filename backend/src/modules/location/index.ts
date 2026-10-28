@@ -1,5 +1,5 @@
 // Location module — location CRUD
-export { locationRouter } from './location.routes.js';
+export { createLocationRouter } from './location.routes.js';
 export { LocationRepository } from './location.repository.js';
 export { LocationService } from './location.service.js';
 export { LocationController } from './location.controller.js';

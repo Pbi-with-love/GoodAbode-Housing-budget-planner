@@ -3,7 +3,7 @@ import swaggerUi from 'swagger-ui-express';
 import { errorHandler } from './middleware/error-handler.js';
 import { createAuthMiddleware } from './middleware/authenticate.js';
 import { AppError } from './shared/errors.js';
-import { locationRouter } from './modules/location/index.js';
+import { LocationRepository, LocationService, LocationController, createLocationRouter } from './modules/location/index.js';
 import { BudgetRepository, BudgetService, BudgetController, createBudgetRouter } from './modules/budget/index.js';
 import { HousingRepository, HousingService, HousingController, createHousingRouter } from './modules/housing/index.js';
 import { sql } from './infrastructure/database.js';
@@ -26,6 +26,11 @@ const authService = new AuthService(userRepo, authRepo);
 const authController = new AuthController(authService);
 const authenticate = createAuthMiddleware(authService);
 
+// --- Location wiring ---
+const locationRepo = new LocationRepository(sql);
+const locationService = new LocationService(locationRepo);
+const locationController = new LocationController(locationService);
+
 // --- Budget wiring ---
 const budgetRepo = new BudgetRepository(sql);
 const budgetService = new BudgetService(budgetRepo);
@@ -38,9 +43,9 @@ const housingController = new HousingController(housingService, budgetService);
 
 // --- Routes ---
 app.use(createAuthRouter(authController, authenticate));
-app.use(locationRouter);
+app.use(createLocationRouter(locationController, authenticate));
 app.use(createBudgetRouter(budgetController, authenticate));
-app.use(createHousingRouter(housingController));
+app.use(createHousingRouter(housingController, authenticate));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {

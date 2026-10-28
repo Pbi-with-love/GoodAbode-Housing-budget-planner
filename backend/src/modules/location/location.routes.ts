@@ -1,19 +1,18 @@
 import { Router } from 'express';
-import { sql } from '../../infrastructure/database.js';
-import { LocationRepository } from './location.repository.js';
-import { LocationService } from './location.service.js';
-import { LocationController } from './location.controller.js';
+import type { LocationController } from './location.controller.js';
+import type { createAuthMiddleware } from '../../middleware/authenticate.js';
 
-const repository = new LocationRepository(sql);
-const service = new LocationService(repository);
-const controller = new LocationController(service);
+export function createLocationRouter(
+  controller: LocationController,
+  authenticate: ReturnType<typeof createAuthMiddleware>,
+): Router {
+  const router = Router();
 
-const locationRouter = Router();
+  router.get('/api/locations', authenticate, controller.listLocations);
+  router.get('/api/locations/:id', authenticate, controller.getLocation);
+  router.post('/api/locations', authenticate, controller.createLocation);
+  router.put('/api/locations/:id', authenticate, controller.updateLocation);
+  router.delete('/api/locations/:id', authenticate, controller.deleteLocation);
 
-locationRouter.get('/api/locations', controller.listLocations);
-locationRouter.get('/api/locations/:id', controller.getLocation);
-locationRouter.post('/api/locations', controller.createLocation);
-locationRouter.put('/api/locations/:id', controller.updateLocation);
-locationRouter.delete('/api/locations/:id', controller.deleteLocation);
-
-export { locationRouter };
+  return router;
+}
