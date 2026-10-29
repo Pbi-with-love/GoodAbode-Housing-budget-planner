@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import CardPaginator from "../components/CardPaginator";
+import Hero from "../components/Hero";
+import Navigation from "../components/Navigation";
+import type { HousingOption } from "../lib/housing";
+import { listHousingOptions } from "../services/housingService";
+import "./HomePage.css";
+
+function HomePage() {
+  const navigate = useNavigate();
+  const heroRef = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [options, setOptions] = useState<HousingOption[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setScrolled(!entry.isIntersecting),
+      { threshold: 0 },
+    );
+
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchData() {
+      setLoading(true);
+      try {
+        const result = await listHousingOptions();
+        if (!cancelled) {
+          setOptions(result);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void fetchData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleExplore = useCallback(
+    (id: string) => {
+      navigate(`/explore?housing_id=${encodeURIComponent(id)}`);
+    },
+    [navigate],
+  );
+
+  const newInTampere = options.slice(0, 9);
+
+  return (
+    <div className="home-page">
+      <Navigation transparent scrolled={scrolled} />
+
+      <main>
+        <Hero ref={heroRef} />
+
+        {loading ? (
+          <p className="home-page__loading" role="status">
+            Loading&hellip;
+          </p>
+        ) : newInTampere.length === 0 ? (
+          <p className="home-page__empty">
+            No listings yet. Check back soon.
+          </p>
+        ) : (
+          <CardPaginator
+            title="New in Tampere"
+            viewAllHref="/explore"
+            items={newInTampere}
+            onExplore={handleExplore}
+          />
+        )}
+
+        <section
+          className="how-it-works"
+          aria-labelledby="how-it-works-title"
+        >
+          <h2 className="how-it-works__title" id="how-it-works-title">
+            How GoodCode works
+          </h2>
+          <ol className="steps">
+            <li className="step">
+              <div className="step__icon" aria-hidden="true" />
+              <h3 className="step__heading">Set your budget</h3>
+              <p className="step__text">
+                Tell us what you can spend each month, including rent,
+                utilities, and internet.
+              </p>
+            </li>
+            <li className="step">
+              <div className="step__icon" aria-hidden="true" />
+              <h3 className="step__heading">Explore homes</h3>
+              <p className="step__text">
+                Browse housing options on a map, filtered by area, type, and
+                price.
+              </p>
+            </li>
+            <li className="step">
+              <div className="step__icon" aria-hidden="true" />
+              <h3 className="step__heading">Compare costs</h3>
+              <p className="step__text">
+                See the real monthly total for each home and how it fits your
+                budget.
+              </p>
+            </li>
+          </ol>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+export default HomePage;

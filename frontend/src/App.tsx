@@ -5,6 +5,7 @@ import PageErrorBoundary from "./components/PageErrorBoundary";
 import AccountPage from "./pages/AccountPage";
 import BudgetPage from "./pages/BudgetPage";
 import HousingPage from "./pages/HousingPage";
+import HomePage from "./pages/HomePage";
 import LandingPage from "./pages/LandingPage";
 import LocationsPage from "./pages/LocationsPage";
 import LoginPage from "./pages/LoginPage";
@@ -26,7 +27,7 @@ function App() {
           }
         >
           <Routes>
-            <Route path="/" element={<LandingPage />} />
+            <Route path="/" element={<HomePage />} />
             <Route path="/explore" element={<ExplorePage />} />
             <Route path="/locations" element={<LocationsPage />} />
             <Route path="/housing" element={<HousingPage />} />
