@@ -6,6 +6,7 @@ import "./HomeHousingCard.css";
 type HomeHousingCardProps = {
   option: HousingOption;
   onExplore: (id: string) => void;
+  extraFact?: string;
 };
 
 function housingTypeLabel(type: string): string {
@@ -16,6 +17,7 @@ function housingTypeLabel(type: string): string {
 export default function HomeHousingCard({
   option,
   onExplore,
+  extraFact,
 }: HomeHousingCardProps) {
   const imageUrl = option.images[0]?.image_url;
   const hasSauna = option.amenities.some((a) => a.name === "Sauna");
@@ -51,6 +53,7 @@ export default function HomeHousingCard({
         </div>
         <div className="card__facts">
           {option.bedrooms} bd · {option.bathrooms} ba · {option.size_m2} m²
+          {extraFact && ` · ${extraFact}`}
         </div>
         <div className="card__name">{option.name}</div>
         <div className="card__address">

@@ -118,3 +118,51 @@
     margin-bottom: 96px;
   }
 }
+
+/* ── Section entrance animations ── */
+@keyframes section-enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Motion: only when user allows it */
+@media (prefers-reduced-motion: no-preference) {
+  .home-section {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  .home-section.visible {
+    animation: section-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* Card stagger: 60ms offset per card */
+  .home-section.visible .card:nth-child(1) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(2) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 60ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(3) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(4) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(5) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(6) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 300ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(7) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 360ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(8) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 420ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(9) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 480ms forwards; opacity: 0; }
+}
+
+/* Reduced motion: everything visible immediately */
+@media (prefers-reduced-motion: reduce) {
+  .home-section {
+    opacity: 1;
+    transform: none;
+  }
+
+  .home-section .card {
+    opacity: 1;
+    transform: none;
+  }
+}

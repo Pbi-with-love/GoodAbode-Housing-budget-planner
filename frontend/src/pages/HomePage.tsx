@@ -6,7 +6,7 @@ import CtaBanner from "../components/CtaBanner";
 import Hero from "../components/Hero";
 import Navigation from "../components/Navigation";
 import type { Budget } from "../lib/budget";
-import type { HousingOption } from "../lib/housing";
+import { money, type HousingOption } from "../lib/housing";
 import { fetchBudget } from "../services/budgetService";
 import { listHousingOptions } from "../services/housingService";
 import "./HomePage.css";
@@ -25,6 +25,8 @@ function HomePage() {
   const [budgetChecked, setBudgetChecked] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const mainRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     const hero = heroRef.current;
     if (!hero) return;
@@ -37,6 +39,33 @@ function HomePage() {
     observer.observe(hero);
     return () => observer.disconnect();
   }, []);
+
+  /* Section entrance observer: adds .visible once when a .home-section enters viewport */
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+
+    const sections = main.querySelectorAll<HTMLElement>(".home-section");
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.1 },
+    );
+
+    for (const section of sections) {
+      observer.observe(section);
+    }
+
+    return () => observer.disconnect();
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -97,11 +126,27 @@ function HomePage() {
       .slice(0, 9);
   }, [options, budget]);
 
+  const bestValue = useMemo(() => {
+    if (options.length === 0) return [];
+    return [...options]
+      .filter((o) => o.size_m2 > 0)
+      .sort((a, b) => a.total / a.size_m2 - b.total / b.size_m2)
+      .slice(0, 9);
+  }, [options]);
+
+  const bestValueExtraFacts = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const o of bestValue) {
+      map.set(o.id, `${money(o.total / o.size_m2)}/m²`);
+    }
+    return map;
+  }, [bestValue]);
+
   return (
     <div className="home-page">
       <Navigation transparent scrolled={scrolled} />
 
-      <main>
+      <main ref={mainRef}>
         <Hero ref={heroRef} />
 
         {loading ? (
@@ -113,12 +158,14 @@ function HomePage() {
             No listings yet. Check back soon.
           </p>
         ) : (
-          <CardPaginator
-            title="New in Tampere"
-            viewAllHref="/explore"
-            items={newInTampere}
-            onExplore={handleExplore}
-          />
+          <div className="home-section">
+            <CardPaginator
+              title="New in Tampere"
+              viewAllHref="/explore"
+              items={newInTampere}
+              onExplore={handleExplore}
+            />
+          </div>
         )}
 
         {!loading && budgetChecked && (
@@ -156,8 +203,18 @@ function HomePage() {
           )
         )}
 
+        {!loading && bestValue.length > 0 && (
+          <CardPaginator
+            title="Best value"
+            viewAllHref="/explore"
+            items={bestValue}
+            onExplore={handleExplore}
+            extraFacts={bestValueExtraFacts}
+          />
+        )}
+
         <section
-          className="how-it-works"
+          className="how-it-works home-section"
           aria-labelledby="how-it-works-title"
         >
           <h2 className="how-it-works__title" id="how-it-works-title">

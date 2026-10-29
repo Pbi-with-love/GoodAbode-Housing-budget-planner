@@ -208,6 +208,45 @@ describe("HomePage", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders 'Best value' section with cards sorted by cost per m²", async () => {
+    // Cheapest per m²: h-cheap (600/60 = 10), then h-mid (800/40 = 20), then h-expensive (900/30 = 30)
+    const options = [
+      makeOption({ id: "h-expensive", name: "Expensive Place", total: 900, size_m2: 30 }),
+      makeOption({ id: "h-cheap", name: "Cheap Place", total: 600, size_m2: 60 }),
+      makeOption({ id: "h-mid", name: "Mid Place", total: 800, size_m2: 40 }),
+    ];
+    vi.mocked(listHousingOptions).mockResolvedValue(options);
+
+    renderHomePage();
+
+    const bestValueHeading = await screen.findByRole("heading", { name: /Best value/ });
+    expect(bestValueHeading).toBeInTheDocument();
+
+    // Cards should show cost per m² in the facts line
+    expect(await screen.findByText(/€10\.00\/m²/)).toBeInTheDocument();
+    expect(screen.getByText(/€20\.00\/m²/)).toBeInTheDocument();
+    expect(screen.getByText(/€30\.00\/m²/)).toBeInTheDocument();
+
+    // Verify ordering: find all facts lines in the Best value section
+    const allFacts = screen.getAllByText(/\/m²/);
+    // The best-value section facts should appear in ascending cost-per-m² order
+    const factsText = allFacts.map((el) => el.textContent);
+    const bestValueFacts = factsText.filter((t) => t?.includes("€") && t?.includes("/m²"));
+    expect(bestValueFacts[0]).toContain("€10.00/m²");
+    expect(bestValueFacts[1]).toContain("€20.00/m²");
+    expect(bestValueFacts[2]).toContain("€30.00/m²");
+  });
+
+  it("hides 'Best value' section when no housing options exist", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([]);
+
+    renderHomePage();
+
+    await screen.findByText("No listings yet. Check back soon.");
+
+    expect(screen.queryByRole("heading", { name: /Best value/ })).not.toBeInTheDocument();
+  });
+
   it("navigates to /explore?housing_id={id} when Explore button is clicked", async () => {
     const user = userEvent.setup();
     const options = [makeOption({ id: "h-42", name: "Kaleva Flat" })];
@@ -215,8 +254,8 @@ describe("HomePage", () => {
 
     renderHomePage();
 
-    const exploreButton = await screen.findByRole("button", { name: "Explore" });
-    await user.click(exploreButton);
+    const exploreButtons = await screen.findAllByRole("button", { name: "Explore" });
+    await user.click(exploreButtons[0]);
 
     expect(screen.getByTestId("current-location")).toHaveTextContent(
       "/explore?housing_id=h-42",
