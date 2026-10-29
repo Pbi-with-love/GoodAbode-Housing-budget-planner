@@ -195,4 +195,10 @@
   .group-name {
     font-size: 18px;
   }
+
+  /* Hide nav links and auth on mobile when in transparent/hero mode */
+  .site-header--transparent nav,
+  .site-header--transparent .site-header__auth {
+    display: none;
+  }
 }

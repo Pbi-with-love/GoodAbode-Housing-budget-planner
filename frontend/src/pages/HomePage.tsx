@@ -173,7 +173,7 @@ function HomePage() {
             <section className="section">
               <CtaBanner
                 title="See what fits your budget"
-                text="Set your monthly budget and we\u2019ll show you homes that match."
+                text="Set your monthly budget and we'll show you homes that match."
                 buttonLabel="Sign up to get started"
                 buttonHref="/register"
               />
@@ -182,7 +182,7 @@ function HomePage() {
             <section className="section">
               <CtaBanner
                 title="See what fits your budget"
-                text="Set your monthly budget and we\u2019ll show you homes that match."
+                text="Set your monthly budget and we'll show you homes that match."
                 buttonLabel="Set your budget"
                 buttonHref="/budget"
               />
