@@ -115,13 +115,12 @@ function HomePage() {
   const withinBudgetOptions = useMemo<WithinBudgetOption[]>(() => {
     if (!budget) return [];
     return options
-      .map((option) => {
-        const remaining = budget.amount - option.total;
-        return remaining >= 0
-          ? { ...option, status: "within" as const, remaining }
-          : null;
-      })
-      .filter((o): o is WithinBudgetOption => o !== null)
+      .filter((option) => budget.amount - option.total >= 0)
+      .map((option): WithinBudgetOption => ({
+        ...option,
+        status: "within" as const,
+        remaining: budget.amount - option.total,
+      }))
       .sort((a, b) => b.remaining - a.remaining)
       .slice(0, 9);
   }, [options, budget]);
