@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import PageErrorBoundary from "./components/PageErrorBoundary";
+import ScrollToTop from "./components/ScrollToTop";
 import AccountPage from "./pages/AccountPage";
 import BudgetPage from "./pages/BudgetPage";
 import HousingPage from "./pages/HousingPage";
@@ -17,6 +18,7 @@ const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 function App() {
   return (
     <AuthProvider>
+      <ScrollToTop />
       <PageErrorBoundary>
         <Suspense
           fallback={
