@@ -2,7 +2,12 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import "./Navigation.css";
 
-function Navigation() {
+type NavigationProps = {
+  transparent?: boolean;
+  scrolled?: boolean;
+};
+
+function Navigation({ transparent = false, scrolled = false }: NavigationProps = {}) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
 
@@ -12,7 +17,15 @@ function Navigation() {
   }
 
   return (
-    <header className="site-header">
+    <header
+      className={[
+        "site-header",
+        transparent && "site-header--transparent",
+        transparent && scrolled && "site-header--scrolled",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <Link className="group-name" to="/">
         GoodCode
       </Link>

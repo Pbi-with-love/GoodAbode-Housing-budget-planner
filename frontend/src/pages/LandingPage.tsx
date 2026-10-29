@@ -1,71 +1,31 @@
-import { useState, type SubmitEventHandler } from "react";
-import { useNavigate } from "react-router-dom";
-import HousingSearchBar from "../components/HousingSearchBar";
+import { useEffect, useRef, useState } from "react";
+import Hero from "../components/Hero";
 import Navigation from "../components/Navigation";
-import { destinations } from "../data/destinations";
-import { TAMPERE_PLACES } from "../data/tamperePlaces";
 import "./LandingPage.css";
 
 function LandingPage() {
-  const navigate = useNavigate();
+  const heroRef = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(false);
 
-  const [location, setLocation] = useState("");
-  const [destinationId, setDestinationId] = useState("");
-  const [budget, setBudget] = useState("");
-  const [minimumBedrooms, setMinimumBedrooms] = useState("");
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
 
-  const handleSearch: SubmitEventHandler<HTMLFormElement> = (event) => {
-    event.preventDefault();
+    const observer = new IntersectionObserver(
+      ([entry]) => setScrolled(!entry.isIntersecting),
+      { threshold: 0 },
+    );
 
-    const search = new URLSearchParams();
-
-    if (location.trim()) {
-      search.set("location", location.trim());
-    }
-
-    if (destinationId) {
-      search.set("destination", destinationId);
-    }
-
-    const query = search.toString();
-
-    navigate(query ? `/explore?${query}` : "/explore");
-  };
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div className="landing-page">
-      <Navigation />
+      <Navigation transparent scrolled={scrolled} />
 
       <main>
-        <section className="landing-hero">
-          <div className="landing-hero__content">
-            <p className="eyebrow">Plan before you move</p>
-
-            <h1>Understand the real monthly cost of a home</h1>
-
-            <p className="landing-hero__description">
-              Compare rent, utilities, internet, and housing locations before
-              deciding where to live.
-            </p>
-
-            <HousingSearchBar
-              location={location}
-              destinationId={destinationId}
-              budget={budget}
-              minimumBedrooms={minimumBedrooms}
-              destinations={destinations}
-              placeSuggestions={TAMPERE_PLACES}
-              showBudget={false}
-              showBedrooms={false}
-              submitLabel="Compare"
-              onLocationChange={setLocation}
-              onDestinationChange={setDestinationId}
-              onBudgetChange={setBudget}
-              onMinimumBedroomsChange={setMinimumBedrooms}
-              onSubmit={handleSearch}
-            />
-          </div>
-        </section>
+        <Hero ref={heroRef} />
 
         <section
           className="comparison-steps"
