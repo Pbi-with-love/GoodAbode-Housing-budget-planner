@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CardPaginator from "../components/CardPaginator";
 import Hero from "../components/Hero";
 import Navigation from "../components/Navigation";
 import type { HousingOption } from "../lib/housing";
+import { money } from "../lib/housing";
 import { listHousingOptions } from "../services/housingService";
 import "./HomePage.css";
 
@@ -59,6 +60,22 @@ function HomePage() {
 
   const newInTampere = options.slice(0, 9);
 
+  const bestValue = useMemo(() => {
+    if (options.length === 0) return [];
+    return [...options]
+      .filter((o) => o.size_m2 > 0)
+      .sort((a, b) => a.total / a.size_m2 - b.total / b.size_m2)
+      .slice(0, 9);
+  }, [options]);
+
+  const bestValueExtraFacts = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const o of bestValue) {
+      map.set(o.id, `${money(o.total / o.size_m2)}/m²`);
+    }
+    return map;
+  }, [bestValue]);
+
   return (
     <div className="home-page">
       <Navigation transparent scrolled={scrolled} />
@@ -80,6 +97,16 @@ function HomePage() {
             viewAllHref="/explore"
             items={newInTampere}
             onExplore={handleExplore}
+          />
+        )}
+
+        {!loading && bestValue.length > 0 && (
+          <CardPaginator
+            title="Best value"
+            viewAllHref="/explore"
+            items={bestValue}
+            onExplore={handleExplore}
+            extraFacts={bestValueExtraFacts}
           />
         )}
 

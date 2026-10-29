@@ -9,6 +9,7 @@ type CardPaginatorProps = {
   items: HousingOption[];
   maxItems?: number;
   onExplore: (id: string) => void;
+  extraFacts?: Map<string, string>;
 };
 
 function usePageSize(): number {
@@ -44,6 +45,7 @@ export default function CardPaginator({
   items,
   maxItems = 9,
   onExplore,
+  extraFacts,
 }: CardPaginatorProps) {
   const pageSize = usePageSize();
   const [page, setPage] = useState(0);
@@ -106,6 +108,7 @@ export default function CardPaginator({
             key={option.id}
             option={option}
             onExplore={onExplore}
+            extraFact={extraFacts?.get(option.id)}
           />
         ))}
       </div>

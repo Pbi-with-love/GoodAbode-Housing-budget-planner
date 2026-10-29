@@ -6,7 +6,6 @@ import AccountPage from "./pages/AccountPage";
 import BudgetPage from "./pages/BudgetPage";
 import HousingPage from "./pages/HousingPage";
 import HomePage from "./pages/HomePage";
-import LandingPage from "./pages/LandingPage";
 import LocationsPage from "./pages/LocationsPage";
 import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
