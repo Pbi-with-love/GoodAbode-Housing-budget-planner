@@ -1,0 +1,168 @@
+/* ── Page-level responsive tokens ── */
+.home-page {
+  --page-margin: 64px;
+  --section-gap: 200px;
+
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (max-width: 1024px) {
+  .home-page {
+    --page-margin: 32px;
+    --section-gap: 140px;
+  }
+}
+
+@media (max-width: 680px) {
+  .home-page {
+    --page-margin: 20px;
+    --section-gap: 96px;
+  }
+}
+
+/* ── Loading & empty states ── */
+.home-page__loading {
+  padding: 0 var(--page-margin);
+  margin-top: var(--section-gap);
+  font-size: 18px;
+  color: var(--text);
+  text-align: center;
+}
+
+.home-page__empty {
+  padding: 0 var(--page-margin);
+  margin-top: var(--section-gap);
+  font-size: 18px;
+  color: var(--text);
+  text-align: center;
+}
+
+/* ── "New in Tampere" section uses CardPaginator which brings .section ── */
+.home-page .section {
+  padding: 0 var(--page-margin);
+  margin-top: var(--section-gap);
+}
+
+/* ── How it works ── */
+.how-it-works {
+  padding: 0 var(--page-margin);
+  margin-top: var(--section-gap);
+  margin-bottom: 160px;
+}
+
+.how-it-works__title {
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 48px;
+  text-align: center;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px;
+  max-width: 960px;
+  margin: 0 auto;
+  list-style: none;
+  padding: 0;
+  counter-reset: step;
+}
+
+.step {
+  counter-increment: step;
+  text-align: center;
+}
+
+.step__icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  background: var(--accent-bg);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.step__icon::before {
+  content: counter(step);
+}
+
+.step__heading {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-h);
+  margin-bottom: 6px;
+}
+
+.step__text {
+  font-size: 15px;
+  color: var(--text);
+  line-height: 1.55;
+  max-width: 32ch;
+  margin: 0 auto;
+}
+
+@media (max-width: 680px) {
+  .steps {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .how-it-works {
+    margin-bottom: 96px;
+  }
+}
+
+/* ── Section entrance animations ── */
+@keyframes section-enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Motion: only when user allows it */
+@media (prefers-reduced-motion: no-preference) {
+  .home-section {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  .home-section.visible {
+    animation: section-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* Card stagger: 60ms offset per card */
+  .home-section.visible .card:nth-child(1) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(2) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 60ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(3) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(4) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 180ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(5) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(6) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 300ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(7) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 360ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(8) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 420ms forwards; opacity: 0; }
+  .home-section.visible .card:nth-child(9) { animation: section-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 480ms forwards; opacity: 0; }
+}
+
+/* Reduced motion: everything visible immediately */
+@media (prefers-reduced-motion: reduce) {
+  .home-section {
+    opacity: 1;
+    transform: none;
+  }
+
+  .home-section .card {
+    opacity: 1;
+    transform: none;
+  }
+}

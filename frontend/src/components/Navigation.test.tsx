@@ -1,0 +1,43 @@
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import Navigation from "./Navigation";
+
+function renderNavigation(props: { transparent?: boolean; scrolled?: boolean } = {}) {
+  return render(
+    <MemoryRouter initialEntries={["/"]}>
+      <Navigation {...props} />
+    </MemoryRouter>,
+  );
+}
+
+describe("Navigation", () => {
+  it("renders without transparent mode by default", () => {
+    renderNavigation();
+
+    const header = screen.getByRole("banner");
+    expect(header.className).toContain("site-header");
+    expect(header.className).not.toContain("site-header--transparent");
+  });
+
+  it("adds transparent class when transparent prop is true", () => {
+    renderNavigation({ transparent: true });
+
+    const header = screen.getByRole("banner");
+    expect(header.className).toContain("site-header--transparent");
+  });
+
+  it("adds scrolled class when transparent and scrolled", () => {
+    renderNavigation({ transparent: true, scrolled: true });
+
+    const header = screen.getByRole("banner");
+    expect(header.className).toContain("site-header--scrolled");
+  });
+
+  it("does not add scrolled class when not transparent", () => {
+    renderNavigation({ scrolled: true });
+
+    const header = screen.getByRole("banner");
+    expect(header.className).not.toContain("site-header--scrolled");
+  });
+});

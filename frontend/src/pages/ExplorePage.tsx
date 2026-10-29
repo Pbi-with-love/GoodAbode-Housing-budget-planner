@@ -238,7 +238,6 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
       <main className="explore-page__main">
         <header className="explore-toolbar">
           <div className="explore-toolbar__heading">
-            <p className="eyebrow">Housing explorer</p>
             <h1>Compare monthly housing costs</h1>
           </div>
 

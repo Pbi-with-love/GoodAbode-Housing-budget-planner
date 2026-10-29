@@ -1,0 +1,80 @@
+import { money, HOUSING_TYPES, type HousingOption } from "../lib/housing";
+import Badge from "./Badge";
+import BudgetStatus from "./BudgetStatus";
+import "./HomeHousingCard.css";
+
+type HomeHousingCardProps = {
+  option: HousingOption;
+  onExplore: (id: string) => void;
+  extraFact?: string;
+};
+
+function housingTypeLabel(type: string): string {
+  const entry = HOUSING_TYPES.find((t) => t.value === type);
+  return entry ? entry.label : type;
+}
+
+export default function HomeHousingCard({
+  option,
+  onExplore,
+  extraFact,
+}: HomeHousingCardProps) {
+  const imageUrl = option.images[0]?.image_url;
+  const hasSauna = option.amenities.some((a) => a.name === "Sauna");
+
+  return (
+    <article className="card">
+      <div className="card__media">
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={option.name}
+            width="720"
+            height="480"
+            loading="lazy"
+          />
+        ) : (
+          <div className="card__image-placeholder" />
+        )}
+        <div className="card__badges">
+          <Badge variant="type" label={housingTypeLabel(option.housing_type)} />
+          {option.status === "within" && (
+            <Badge variant="within" label="Within budget" />
+          )}
+          {option.status === "over" && (
+            <Badge variant="over" label="Over budget" />
+          )}
+          {hasSauna && <Badge variant="amenity" label="Sauna" />}
+        </div>
+      </div>
+      <div className="card__body">
+        <div className="card__total">
+          {money(option.total)} <span>/ month</span>
+        </div>
+        <div className="card__facts">
+          {option.bedrooms} bd · {option.bathrooms} ba · {option.size_m2} m²
+          {extraFact && ` · ${extraFact}`}
+        </div>
+        <div className="card__name">{option.name}</div>
+        <div className="card__address">
+          {option.location.address}, {option.location.city}
+        </div>
+        <div className="card__footer">
+          <BudgetStatus
+            status={option.status}
+            remaining={option.remaining}
+            over_by={option.over_by}
+          />
+          {option.status === "no_budget" && <span />}
+          <button
+            type="button"
+            className="card__action"
+            onClick={() => onExplore(option.id)}
+          >
+            Explore
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
