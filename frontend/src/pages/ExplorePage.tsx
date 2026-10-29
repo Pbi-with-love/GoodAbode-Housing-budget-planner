@@ -9,6 +9,12 @@ import { TAMPERE_PLACES } from "../data/tamperePlaces";
 import type { HousingOption } from "../lib/housing";
 import { listHousingOptions } from "../services/housingService";
 import "../App.css";
+import { useAuth } from "../auth/AuthContext";
+import type { AuthSession } from "../lib/auth";
+import { fetchBudget } from "../services/budgetService";
+import ExploreBudget, { type BudgetState } from "../components/ExploreBudget";
+import HousingComparison from "../components/HousingComparison";
+import "./HousingAffordability.css";
 
 type AppliedFilters = {
   location: string;
@@ -20,7 +26,27 @@ type AppliedFilters = {
 };
 
 function ExplorePage() {
+  const { session } = useAuth();
+  // Reset account-specific results when signing in, signing out, or changing accounts.
+  return <ExploreContent key={session?.access_token ?? "guest"} session={session} />;
+}
+
+function ExploreContent({ session }: { session: AuthSession | null }) {
   const [searchParams] = useSearchParams();
+  const [budgetState, setBudgetState] = useState<BudgetState>({ status: "loading" });
+  const [comparedIds, setComparedIds] = useState<string[]>([]);
+  const userId = session?.user.id;
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    fetchBudget(session).then((saved) => {
+      if (!cancelled) setBudgetState({ status: "success", budget: saved });
+    }).catch((error: unknown) => {
+      if (!cancelled) setBudgetState({ status: "error", message: error instanceof Error ? error.message : "Please try again from the Budget page." });
+    });
+    return () => { cancelled = true; };
+  }, [session]);
 
   const initialLocation = searchParams.get("location") ?? "";
   const requestedDestinationId = searchParams.get("destination") ?? "";
@@ -57,7 +83,7 @@ function ExplorePage() {
   useEffect(() => {
     let cancelled = false;
 
-    listHousingOptions()
+    listHousingOptions(userId)
       .then((loadedOptions) => {
         if (cancelled) {
           return;
@@ -85,14 +111,14 @@ function ExplorePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [userId]);
 
   async function retryHousingLoad() {
     setStatus("loading");
     setErrorMessage("");
 
     try {
-      const loadedOptions = await listHousingOptions();
+      const loadedOptions = await listHousingOptions(userId);
 
       setOptions(loadedOptions);
       setSelectedHousingId(loadedOptions[0]?.id ?? null);
@@ -162,6 +188,17 @@ function ExplorePage() {
     : (filteredOptions[0]?.id ?? null);
 
   const selectedDestinationId = appliedFilters.destinationId || null;
+  const comparisonOptions = comparedIds.flatMap((id) => {
+    const option = options.find((item) => item.id === id);
+    return option ? [option] : [];
+  });
+  const savedBudget = budgetState.status === "success" ? budgetState.budget : null;
+
+  function toggleComparison(id: string) {
+    setComparedIds((current) => current.includes(id)
+      ? current.filter((selectedId) => selectedId !== id)
+      : current.length < 3 ? [...current, id] : current);
+  }
 
   const handleSearch: SubmitEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();
@@ -231,6 +268,15 @@ function ExplorePage() {
           />
         </header>
 
+        <ExploreBudget signedIn={Boolean(session)} state={budgetState} />
+        <p className="comparison-hint">Select 2–3 homes to compare monthly costs side by side.</p>
+        <HousingComparison
+          options={comparisonOptions}
+          budgetAmount={savedBudget?.amount ?? null}
+          onRemove={(id) => setComparedIds((current) => current.filter((item) => item !== id))}
+          onClear={() => setComparedIds([])}
+        />
+
         <div className="explore-workspace">
           <section className="explore-map" aria-label="Housing map">
             <MapPanel
@@ -248,6 +294,9 @@ function ExplorePage() {
             status={status}
             errorMessage={errorMessage}
             onSelect={setSelectedHousingId}
+            showAffordability={savedBudget !== null}
+            comparedIds={comparisonOptions.map((option) => option.id)}
+            onToggleComparison={toggleComparison}
             onRetry={() => {
               void retryHousingLoad();
             }}

@@ -60,8 +60,12 @@ function requireOneOption(payload: unknown): HousingOption {
   return option;
 }
 
-export async function listHousingOptions(): Promise<HousingOption[]> {
-  const response = await fetch(HOUSING_API);
+export async function listHousingOptions(userId?: string): Promise<HousingOption[]> {
+  // The current API enriches summaries using this query parameter, not the bearer token.
+  const url = userId
+    ? `${HOUSING_API}?${new URLSearchParams({ user_id: userId })}`
+    : HOUSING_API;
+  const response = await fetch(url);
   const payload = await requireSuccess(response);
 
   return readOptions(payload);

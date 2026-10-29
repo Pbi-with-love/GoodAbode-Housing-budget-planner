@@ -1,11 +1,16 @@
 import { money, type HousingOption } from "../lib/housing";
+import HousingAffordability from "./HousingAffordability";
 type HousingCardProps = {
   option: HousingOption;
   selected: boolean;
   onSelect: (id: string) => void;
+  showAffordability?: boolean;
+  compared?: boolean;
+  comparisonDisabled?: boolean;
+  onToggleComparison?: (id: string) => void;
 };
 
-function HousingCard({ option, selected, onSelect }: HousingCardProps) {
+function HousingCard({ option, selected, onSelect, showAffordability, compared, comparisonDisabled, onToggleComparison }: HousingCardProps) {
   const imageUrl = option.images[0]?.image_url;
   return (
     <article
@@ -71,9 +76,11 @@ function HousingCard({ option, selected, onSelect }: HousingCardProps) {
           </dl>
 
           <div className="housing-card__total">
-            <span>Housing subtotal</span>
+            <span>Monthly housing total</span>
             <strong>{money(option.total)} / month</strong>
           </div>
+
+          {showAffordability && <HousingAffordability option={option} />}
 
           {/* Travel values need backend route data; the frontend must not invent them. */}
           <div className="housing-card__pending-cost">
@@ -82,6 +89,12 @@ function HousingCard({ option, selected, onSelect }: HousingCardProps) {
           </div>
         </div>
       </button>
+      {onToggleComparison && (
+        <label className="housing-card__compare">
+          <input type="checkbox" checked={compared ?? false} disabled={comparisonDisabled && !compared} onChange={() => onToggleComparison(option.id)} />
+          Compare {option.name}
+        </label>
+      )}
     </article>
   );
 }

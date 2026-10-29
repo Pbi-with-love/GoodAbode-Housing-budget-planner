@@ -116,3 +116,25 @@
     font-size: 18px;
   }
 }
+
+@media (max-width: 800px) {
+  .site-header {
+    height: auto;
+    min-height: 72px;
+    padding-block: 12px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .site-header nav {
+    order: 3;
+    width: 100%;
+    min-width: 0;
+    gap: 16px;
+    overflow-x: auto;
+    padding-block: 8px;
+  }
+
+  .site-header nav a { flex-shrink: 0; }
+  .site-header__auth { margin-left: auto; }
+}

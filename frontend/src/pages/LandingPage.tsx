@@ -41,11 +41,11 @@ function LandingPage() {
           <div className="landing-hero__content">
             <p className="eyebrow">Plan before you move</p>
 
-            <h1>Understand the real monthly cost of a home</h1>
+            <h1>Find housing that fits your housing budget</h1>
 
             <p className="landing-hero__description">
-              Compare rent, utilities, internet, and housing locations before
-              deciding where to live.
+              Compare rent, utilities and internet against your monthly housing
+              budget. Food, transport and moving costs are excluded.
             </p>
 
             <HousingSearchBar
@@ -88,8 +88,8 @@ function LandingPage() {
 
             <li>
               <span aria-hidden="true">02</span>
-              <h3>Add your destination</h3>
-              <p>Select the campus or place you regularly travel to.</p>
+              <h3>Set a housing budget</h3>
+              <p>Save the amount available for rent, utilities and internet.</p>
             </li>
 
             <li>

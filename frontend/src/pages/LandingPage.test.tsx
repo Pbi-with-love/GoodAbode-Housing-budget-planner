@@ -116,7 +116,7 @@ describe("LandingPage", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("heading", { name: "Add your destination" }),
+      screen.getByRole("heading", { name: "Set a housing budget" }),
     ).toBeInTheDocument();
 
     expect(
