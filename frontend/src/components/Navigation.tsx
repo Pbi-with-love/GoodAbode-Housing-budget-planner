@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import "./Navigation.css";
@@ -10,22 +11,39 @@ type NavigationProps = {
 function Navigation({ transparent = false, scrolled = false }: NavigationProps = {}) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [hidden, setHidden] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    function handleScroll() {
+      const currentY = window.scrollY;
+      const goingDown = currentY > lastScrollY.current;
+      const pastThreshold = currentY > 80;
+
+      setHidden(goingDown && pastThreshold);
+      lastScrollY.current = currentY;
+    }
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   async function handleLogout() {
     await logout();
     navigate("/");
   }
 
+  const classes = [
+    "site-header",
+    transparent ? "site-header--transparent" : "site-header--fixed",
+    transparent && scrolled && "site-header--scrolled",
+    hidden && "site-header--hidden",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <header
-      className={[
-        "site-header",
-        transparent && "site-header--transparent",
-        transparent && scrolled && "site-header--scrolled",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
+    <header className={classes}>
       <Link className="group-name" to="/">
         GoodCode
       </Link>

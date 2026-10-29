@@ -93,6 +93,22 @@
   outline-offset: 4px;
 }
 
+/* Fixed mode: sticky nav on non-hero pages */
+.site-header--fixed {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  background: var(--panel);
+  box-shadow: 0 1px 0 var(--border);
+  transition: transform 0.3s;
+}
+
+/* Hidden on scroll down */
+.site-header--hidden {
+  transform: translateY(-100%);
+}
+
 /* Transparent mode: fixed over hero, white text */
 .site-header--transparent {
   position: fixed;
@@ -103,7 +119,7 @@
   width: 100%;
   padding: 0 var(--page-margin, 64px);
   color: #fff;
-  transition: background 0.3s, color 0.3s, box-shadow 0.3s;
+  transition: background 0.3s, color 0.3s, box-shadow 0.3s, transform 0.3s;
 }
 
 .site-header--transparent .group-name {
