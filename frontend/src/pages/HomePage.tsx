@@ -170,47 +170,51 @@ function HomePage() {
 
         {!loading && budgetChecked && (
           !session ? (
-            <section className="section">
+            <div className="home-section">
               <CtaBanner
                 title="See what fits your budget"
                 text="Set your monthly budget and we'll show you homes that match."
                 buttonLabel="Sign up to get started"
                 buttonHref="/register"
               />
-            </section>
+            </div>
           ) : !budget ? (
-            <section className="section">
+            <div className="home-section">
               <CtaBanner
                 title="See what fits your budget"
                 text="Set your monthly budget and we'll show you homes that match."
                 buttonLabel="Set your budget"
                 buttonHref="/budget"
               />
-            </section>
+            </div>
           ) : withinBudgetOptions.length > 0 ? (
-            <CardPaginator
-              title="Within your budget"
-              viewAllHref="/explore"
-              items={withinBudgetOptions}
-              onExplore={handleExplore}
-            />
+            <div className="home-section">
+              <CardPaginator
+                title="Within your budget"
+                viewAllHref="/explore"
+                items={withinBudgetOptions}
+                onExplore={handleExplore}
+              />
+            </div>
           ) : (
-            <section className="section">
+            <div className="home-section">
               <p className="home-page__empty">
                 No homes within your budget yet. Try adjusting your budget.
               </p>
-            </section>
+            </div>
           )
         )}
 
         {!loading && bestValue.length > 0 && (
-          <CardPaginator
-            title="Best value"
-            viewAllHref="/explore"
-            items={bestValue}
-            onExplore={handleExplore}
-            extraFacts={bestValueExtraFacts}
-          />
+          <div className="home-section">
+            <CardPaginator
+              title="Best value"
+              viewAllHref="/explore"
+              items={bestValue}
+              onExplore={handleExplore}
+              extraFacts={bestValueExtraFacts}
+            />
+          </div>
         )}
 
         <section
