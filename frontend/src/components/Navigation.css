@@ -93,12 +93,14 @@
   outline-offset: 4px;
 }
 
-/* Fixed mode: sticky nav on non-hero pages */
+/* Fixed mode: sticky nav on non-hero pages — same layout as landing nav */
 .site-header--fixed {
   position: sticky;
   top: 0;
   z-index: 100;
   width: 100%;
+  margin: 0;
+  padding: 0 var(--page-margin, 64px);
   background: var(--panel);
   box-shadow: 0 1px 0 var(--border);
   transition: transform 0.3s;
@@ -117,6 +119,7 @@
   right: 0;
   z-index: 100;
   width: 100%;
+  margin: 0;
   padding: 0 var(--page-margin, 64px);
   color: #fff;
   transition: background 0.3s, color 0.3s, box-shadow 0.3s, transform 0.3s;
@@ -194,6 +197,13 @@
     width: min(100% - 32px, 1440px);
     height: 64px;
     gap: 16px;
+  }
+
+  /* Fixed/transparent navs keep full width + padding on mobile */
+  .site-header--fixed,
+  .site-header--transparent {
+    width: 100%;
+    padding: 0 20px;
   }
 
   .site-header nav {

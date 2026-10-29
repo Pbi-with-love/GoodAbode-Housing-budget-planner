@@ -1,0 +1,44 @@
+- generic [ref=f3e3]:
+  - banner [ref=f3e4]:
+    - link "GoodCode" [ref=f3e5] [cursor=pointer]:
+      - /url: /
+    - navigation "Main navigation" [ref=f3e6]:
+      - link "Home" [ref=f3e7] [cursor=pointer]:
+        - /url: /
+      - link "Explore" [ref=f3e8] [cursor=pointer]:
+        - /url: /explore
+      - link "Locations" [ref=f3e9] [cursor=pointer]:
+        - /url: /locations
+      - link "Housing" [ref=f3e10] [cursor=pointer]:
+        - /url: /housing
+      - link "Budget" [ref=f3e11] [cursor=pointer]:
+        - /url: /budget
+    - generic [ref=f3e12]:
+      - link "Log in" [ref=f3e13] [cursor=pointer]:
+        - /url: /login
+      - link "Register" [ref=f3e14] [cursor=pointer]:
+        - /url: /register
+  - main [ref=f3e15]:
+    - generic [ref=f3e16]:
+      - img "A studio apartment in Finland" [ref=f3e18]
+      - generic [ref=f3e20]:
+        - heading "Find your home in Tampere" [level=1] [ref=f3e21]:
+          - generic [ref=f3e22]: Find your home
+          - generic [ref=f3e23]: in Tampere
+        - paragraph [ref=f3e24]: Compare rent, utilities, and internet — see the real monthly cost before you move.
+        - generic [ref=f3e25]:
+          - textbox "Which area should we start in?" [ref=f3e26]
+          - button "Search" [ref=f3e27] [cursor=pointer]: →
+    - status [ref=f3e28]: Loading…
+    - region [ref=f3e29]:
+      - heading "How GoodCode works" [level=2] [ref=f3e30]
+      - list [ref=f3e31]:
+        - listitem [ref=f3e32]:
+          - heading "Set your budget" [level=3] [ref=f3e34]
+          - paragraph [ref=f3e35]: Tell us what you can spend each month, including rent, utilities, and internet.
+        - listitem [ref=f3e36]:
+          - heading "Explore homes" [level=3] [ref=f3e38]
+          - paragraph [ref=f3e39]: Browse housing options on a map, filtered by area, type, and price.
+        - listitem [ref=f3e40]:
+          - heading "Compare costs" [level=3] [ref=f3e42]
+          - paragraph [ref=f3e43]: See the real monthly total for each home and how it fits your budget.
