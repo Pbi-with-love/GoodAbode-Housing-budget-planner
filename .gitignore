@@ -21,3 +21,12 @@ dist/
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Playwright MCP artifacts
+.playwright-mcp/
+
+# Scratch/working files
+.scratch/
+
+# Design specs (local only)
+docs/SPEC_*.md
