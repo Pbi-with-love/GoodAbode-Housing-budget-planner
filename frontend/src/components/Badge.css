@@ -1,0 +1,29 @@
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.badge--type {
+  background: rgba(8, 6, 13, 0.7);
+  color: #fff;
+}
+
+.badge--within {
+  background: var(--ok);
+  color: #fff;
+}
+
+.badge--over {
+  background: var(--danger);
+  color: #fff;
+}
+
+.badge--amenity {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-h);
+}
