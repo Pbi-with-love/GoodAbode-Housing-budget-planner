@@ -114,3 +114,7 @@
 .card__action:hover {
   background: #5a2de6;
 }
+
+.card__action:active {
+  transform: scale(0.95);
+}

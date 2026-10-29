@@ -53,6 +53,10 @@
   background: var(--accent-bg);
 }
 
+.section__nav-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
 .section__nav-btn:disabled {
   opacity: 0.35;
   cursor: default;

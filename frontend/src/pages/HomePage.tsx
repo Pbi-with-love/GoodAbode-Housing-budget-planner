@@ -14,6 +14,8 @@ function HomePage() {
   const [options, setOptions] = useState<HousingOption[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const mainRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     const hero = heroRef.current;
     if (!hero) return;
@@ -26,6 +28,33 @@ function HomePage() {
     observer.observe(hero);
     return () => observer.disconnect();
   }, []);
+
+  /* Section entrance observer: adds .visible once when a .home-section enters viewport */
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+
+    const sections = main.querySelectorAll<HTMLElement>(".home-section");
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.1 },
+    );
+
+    for (const section of sections) {
+      observer.observe(section);
+    }
+
+    return () => observer.disconnect();
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -63,7 +92,7 @@ function HomePage() {
     <div className="home-page">
       <Navigation transparent scrolled={scrolled} />
 
-      <main>
+      <main ref={mainRef}>
         <Hero ref={heroRef} />
 
         {loading ? (
@@ -75,16 +104,18 @@ function HomePage() {
             No listings yet. Check back soon.
           </p>
         ) : (
-          <CardPaginator
-            title="New in Tampere"
-            viewAllHref="/explore"
-            items={newInTampere}
-            onExplore={handleExplore}
-          />
+          <div className="home-section">
+            <CardPaginator
+              title="New in Tampere"
+              viewAllHref="/explore"
+              items={newInTampere}
+              onExplore={handleExplore}
+            />
+          </div>
         )}
 
         <section
-          className="how-it-works"
+          className="how-it-works home-section"
           aria-labelledby="how-it-works-title"
         >
           <h2 className="how-it-works__title" id="how-it-works-title">
