@@ -1,0 +1,35 @@
+.cta-banner {
+  padding: 48px;
+  background: var(--accent-bg);
+  border-radius: var(--card-radius, 10px);
+  text-align: center;
+}
+
+.cta-banner__title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-h);
+  margin-bottom: 8px;
+}
+
+.cta-banner__text {
+  font-size: 16px;
+  color: var(--text);
+  margin-bottom: 20px;
+}
+
+.cta-banner__btn {
+  display: inline-block;
+  padding: 12px 28px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cta-banner__btn:hover {
+  background: #5a2de6;
+}

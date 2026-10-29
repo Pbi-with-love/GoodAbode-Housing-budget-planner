@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { act, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
+import type { AuthSession } from "../lib/auth";
 import type { HousingOption } from "../lib/housing";
 import { listHousingOptions } from "../services/housingService";
+import { fetchBudget } from "../services/budgetService";
 import HomePage from "./HomePage";
 
 vi.mock("../services/housingService", () => ({
@@ -14,10 +16,35 @@ vi.mock("../services/housingService", () => ({
   deleteHousingOption: vi.fn(),
 }));
 
+vi.mock("../services/budgetService", () => ({
+  fetchBudget: vi.fn(),
+}));
+
+const mockSession: AuthSession = {
+  user: {
+    id: "user-1",
+    name: "Test",
+    email: "test@example.com",
+    created_at: "2026-01-01T00:00:00Z",
+  },
+  access_token: "test-token",
+  token_type: "Bearer",
+  expires_at: "2026-12-31T00:00:00Z",
+};
+
 const mockAuthValue: AuthContextValue = {
   session: null,
   user: null,
   isAuthenticated: false,
+  login: async () => {},
+  register: async () => {},
+  logout: async () => {},
+};
+
+const authenticatedAuthValue: AuthContextValue = {
+  session: mockSession,
+  user: mockSession.user,
+  isAuthenticated: true,
   login: async () => {},
   register: async () => {},
   logout: async () => {},
@@ -116,13 +143,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderHomePage() {
+function renderHomePage(auth: AuthContextValue = mockAuthValue) {
   return render(
-    <AuthContext.Provider value={mockAuthValue}>
+    <AuthContext.Provider value={auth}>
       <MemoryRouter initialEntries={["/"]}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/explore" element={<CurrentLocation />} />
+          <Route path="/register" element={<CurrentLocation />} />
+          <Route path="/budget" element={<CurrentLocation />} />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -192,5 +221,115 @@ describe("HomePage", () => {
     expect(screen.getByTestId("current-location")).toHaveTextContent(
       "/explore?housing_id=h-42",
     );
+  });
+});
+
+describe("HomePage — Within your budget section", () => {
+  it("shows CTA banner with sign-up link when user is not authenticated", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([
+      makeOption({ id: "h-1" }),
+    ]);
+
+    renderHomePage(mockAuthValue);
+
+    expect(
+      await screen.findByText("See what fits your budget"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Set your monthly budget.*show you homes that match/),
+    ).toBeInTheDocument();
+
+    const signUpLink = screen.getByRole("link", { name: "Sign up to get started" });
+    expect(signUpLink).toHaveAttribute("href", "/register");
+  });
+
+  it("shows CTA banner with set-budget link when authenticated but no budget", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([
+      makeOption({ id: "h-1" }),
+    ]);
+    vi.mocked(fetchBudget).mockResolvedValue(null);
+
+    renderHomePage(authenticatedAuthValue);
+
+    expect(
+      await screen.findByText("See what fits your budget"),
+    ).toBeInTheDocument();
+
+    const budgetLink = screen.getByRole("link", { name: "Set your budget" });
+    expect(budgetLink).toHaveAttribute("href", "/budget");
+  });
+
+  it("shows within-budget cards when authenticated with budget", async () => {
+    const options = [
+      makeOption({ id: "h-1", name: "Cheap place", total: 500 }),
+      makeOption({ id: "h-2", name: "Pricey place", total: 1200 }),
+    ];
+    vi.mocked(listHousingOptions).mockResolvedValue(options);
+    vi.mocked(fetchBudget).mockResolvedValue({
+      id: "budget-1",
+      user_id: "user-1",
+      amount: 800,
+    });
+
+    renderHomePage(authenticatedAuthValue);
+
+    const budgetHeading = await screen.findByRole("heading", { name: /Within your budget/ });
+    expect(budgetHeading).toBeInTheDocument();
+
+    // "Cheap place" (total 500) is within budget 800 — appears in the budget section
+    const budgetSection = budgetHeading.closest("section")!;
+    const budgetCardNames = Array.from(budgetSection.querySelectorAll(".card__name"));
+    expect(budgetCardNames.map((el) => el.textContent)).toContain("Cheap place");
+    expect(budgetCardNames.map((el) => el.textContent)).not.toContain("Pricey place");
+  });
+
+  it("filters to only within-budget items and sorts by remaining descending", async () => {
+    const options = [
+      makeOption({ id: "h-1", name: "Tight fit", total: 790 }),
+      makeOption({ id: "h-2", name: "Over budget", total: 900 }),
+      makeOption({ id: "h-3", name: "Lots of room", total: 400 }),
+      makeOption({ id: "h-4", name: "Some room", total: 600 }),
+    ];
+    vi.mocked(listHousingOptions).mockResolvedValue(options);
+    vi.mocked(fetchBudget).mockResolvedValue({
+      id: "budget-1",
+      user_id: "user-1",
+      amount: 800,
+    });
+
+    renderHomePage(authenticatedAuthValue);
+
+    expect(
+      await screen.findByRole("heading", { name: /Within your budget/ }),
+    ).toBeInTheDocument();
+
+    // Within budget: Lots of room (remaining 400), Some room (200), Tight fit (10)
+    // Over budget: Over budget (900) — excluded
+    // Sorted by remaining descending: Lots of room, Some room, Tight fit
+    const budgetSection = screen.getByRole("heading", { name: /Within your budget/ }).closest("section")!;
+    const cardNames = Array.from(budgetSection.querySelectorAll(".card__name"));
+    expect(cardNames.map((el) => el.textContent)).toEqual([
+      "Lots of room",
+      "Some room",
+      "Tight fit",
+    ]);
+  });
+
+  it("shows empty state when budget exists but no options qualify", async () => {
+    const options = [
+      makeOption({ id: "h-1", name: "Too expensive", total: 1200 }),
+    ];
+    vi.mocked(listHousingOptions).mockResolvedValue(options);
+    vi.mocked(fetchBudget).mockResolvedValue({
+      id: "budget-1",
+      user_id: "user-1",
+      amount: 800,
+    });
+
+    renderHomePage(authenticatedAuthValue);
+
+    expect(
+      await screen.findByText("No homes within your budget yet. Try adjusting your budget."),
+    ).toBeInTheDocument();
   });
 });
