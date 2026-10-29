@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
 import type { AuthSession } from "../lib/auth";
 import type { HousingOption } from "../lib/housing";
@@ -96,44 +96,40 @@ function CurrentLocation() {
   );
 }
 
-let observerDisconnect: ReturnType<typeof vi.fn>;
+// Mock IntersectionObserver globally for jsdom (not available natively in CI)
+const observerDisconnect = vi.fn();
 
-beforeEach(() => {
-  observerDisconnect = vi.fn();
+class MockIntersectionObserver {
+  root = null;
+  rootMargin = "";
+  thresholds: number[] = [];
 
-  // Mock matchMedia for CardPaginator's usePageSize hook
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  });
+  constructor() {}
 
-  class MockIntersectionObserver {
-    root = null;
-    rootMargin = "";
-    thresholds: number[] = [];
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = observerDisconnect;
+  takeRecords = vi.fn(() => [] as IntersectionObserverEntry[]);
+}
 
-    constructor() {}
+vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
 
-    observe = vi.fn();
-    unobserve = vi.fn();
-    disconnect = observerDisconnect;
-    takeRecords = vi.fn(() => [] as IntersectionObserverEntry[]);
-  }
-
-  vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+// Mock matchMedia for CardPaginator's usePageSize hook
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  value: vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })),
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
