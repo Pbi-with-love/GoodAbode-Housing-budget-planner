@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { act, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
 import type { AuthSession } from "../lib/auth";
 import type { HousingOption } from "../lib/housing";
@@ -96,14 +96,10 @@ function CurrentLocation() {
   );
 }
 
-// Mock IntersectionObserver
-type IntersectionCallback = (entries: IntersectionObserverEntry[]) => void;
-let observerCallback: IntersectionCallback | null = null;
 let observerDisconnect: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   observerDisconnect = vi.fn();
-  observerCallback = null;
 
   // Mock matchMedia for CardPaginator's usePageSize hook
   Object.defineProperty(window, "matchMedia", {
@@ -125,9 +121,7 @@ beforeEach(() => {
     rootMargin = "";
     thresholds: number[] = [];
 
-    constructor(callback: IntersectionCallback) {
-      observerCallback = callback;
-    }
+    constructor() {}
 
     observe = vi.fn();
     unobserve = vi.fn();

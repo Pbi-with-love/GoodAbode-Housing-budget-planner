@@ -171,7 +171,6 @@ describe("CardPaginator", () => {
   });
 
   it("caps items at maxItems (default 9)", () => {
-    const user = userEvent.setup();
     render(
       <CardPaginator
         title="Test"

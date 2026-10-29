@@ -4,7 +4,7 @@ import BudgetStatus from "./BudgetStatus";
 
 describe("BudgetStatus", () => {
   it("renders green text with remaining amount for within status", () => {
-    const { container } = render(
+    render(
       <BudgetStatus status="within" remaining={220} />,
     );
     const el = screen.getByText(/€220\.00 left/);
