@@ -116,13 +116,13 @@ function BudgetPage() {
 
         <main className="budget-page__main">
           <div className="budget-card">
-            <p className="eyebrow">Monthly budget</p>
-            <h1>Set your monthly budget</h1>
+            <p className="eyebrow">Housing budget</p>
+            <h1>Set your monthly housing budget</h1>
             <p className="budget-card__description">
-              Log in to set a budget and see which housing options fit within
+              Log in to set a housing budget and see which housing options fit within
               it.
             </p>
-            <Link className="budget-card__link" to="/login">
+            <Link className="budget-card__link" to="/login" state={{ from: "/budget" }}>
               Log in
             </Link>
           </div>
@@ -137,11 +137,12 @@ function BudgetPage() {
 
       <main className="budget-page__main">
         <div className="budget-card">
-          <p className="eyebrow">Monthly budget</p>
-          <h1>Your monthly budget</h1>
+          <p className="eyebrow">Housing budget</p>
+          <h1>Your monthly housing budget</h1>
           <p className="budget-card__description">
-            Housing options are marked within or over budget based on this
-            amount.
+            Set the amount available for rent, utilities and internet each month.
+            Food, transport, deposits and furniture are excluded. Homes that use
+            the entire budget have no buffer remaining.
           </p>
 
           {loadStatus === "loading" && (
@@ -170,7 +171,7 @@ function BudgetPage() {
                 onSubmit={handleSave}
               >
                 <div className="budget-form__field">
-                  <label htmlFor="budget-amount">Monthly budget (€)</label>
+                  <label htmlFor="budget-amount">Monthly housing budget (€)</label>
                   <input
                     id="budget-amount"
                     name="amount"
@@ -219,6 +220,7 @@ function BudgetPage() {
                   </button>
                 </div>
               </form>
+              <Link className="budget-card__link" to="/explore">Compare homes with this budget</Link>
             </>
           )}
         </div>

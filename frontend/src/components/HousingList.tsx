@@ -10,6 +10,9 @@ type HousingListProps = {
   errorMessage: string;
   onSelect: (id: string) => void;
   onRetry: () => void;
+  showAffordability?: boolean;
+  comparedIds?: string[];
+  onToggleComparison?: (id: string) => void;
 };
 
 function resultLabel(count: number): string {
@@ -23,6 +26,9 @@ function HousingList({
   errorMessage,
   onSelect,
   onRetry,
+  showAffordability,
+  comparedIds = [],
+  onToggleComparison,
 }: HousingListProps) {
   return (
     <section
@@ -71,6 +77,10 @@ function HousingList({
               option={option}
               selected={option.id === selectedHousingId}
               onSelect={onSelect}
+              showAffordability={showAffordability}
+              compared={comparedIds.includes(option.id)}
+              comparisonDisabled={comparedIds.length >= 3}
+              onToggleComparison={onToggleComparison}
             />
           ))}
         </div>

@@ -1,10 +1,20 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HousingOption } from "../lib/housing";
 import { listHousingOptions } from "../services/housingService";
 import ExplorePage from "./ExplorePage";
+import { AuthContext } from "../auth/AuthContext";
+import type { AuthSession } from "../lib/auth";
+import { fetchBudget } from "../services/budgetService";
+
+vi.mock("../services/budgetService", () => ({ fetchBudget: vi.fn() }));
+
+const session: AuthSession = {
+  user: { id: "user-1", name: "Student", email: "student@example.com", created_at: "2026-01-01" },
+  access_token: "demo-token", token_type: "Bearer", expires_at: "2099-01-01",
+};
 
 vi.mock("../components/MapPanel", () => ({
   default: ({
@@ -64,16 +74,20 @@ const kalevaHousing: HousingOption = {
   total: 780,
 };
 
-function renderExplorePage(initialEntry = "/explore") {
+function renderExplorePage(initialEntry = "/explore", account: AuthSession | null = null) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <ExplorePage />
+      <AuthContext.Provider value={{ session: account, user: account?.user ?? null, isAuthenticated: Boolean(account), login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
+        <ExplorePage />
+      </AuthContext.Provider>
     </MemoryRouter>,
   );
 }
 
 describe("ExplorePage", () => {
   beforeEach(() => {
+    vi.mocked(fetchBudget).mockReset();
+    vi.mocked(fetchBudget).mockResolvedValue({ id: "budget-1", user_id: "user-1", amount: 700 });
     vi.mocked(listHousingOptions).mockResolvedValue([
       hervantaHousing,
       kalevaHousing,
@@ -199,5 +213,92 @@ describe("ExplorePage", () => {
     expect(
       await screen.findByRole("heading", { name: "Kaleva apartment" }),
     ).toBeInTheDocument();
+  });
+
+  it("loads the saved budget and displays backend differences without recalculating totals", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([
+      { ...hervantaHousing, remaining: 20 },
+      { ...kalevaHousing, status: "over", over_by: 80 },
+    ]);
+    renderExplorePage("/explore", session);
+    expect(await screen.findByText("€20.00 below housing budget")).toBeInTheDocument();
+    expect(screen.getByText("€80.00 over housing budget")).toBeInTheDocument();
+    expect(fetchBudget).toHaveBeenCalledWith(session);
+    expect(listHousingOptions).toHaveBeenCalledWith("user-1");
+  });
+
+  it("keeps housing available when the budget fails to load", async () => {
+    vi.mocked(fetchBudget).mockRejectedValue(new Error("Session expired."));
+    renderExplorePage("/explore", session);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Housing results are still available");
+    expect(await screen.findByRole("heading", { name: "Hervanta apartment" })).toBeInTheDocument();
+    expect(screen.queryByText(/below housing budget/)).not.toBeInTheDocument();
+  });
+
+  it("offers budget setup when no saved budget exists", async () => {
+    vi.mocked(fetchBudget).mockResolvedValue(null);
+    renderExplorePage("/explore", session);
+    expect(await screen.findByText("No housing budget set yet.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Set housing budget" })).toHaveAttribute("href", "/budget");
+  });
+
+  it("compares selected homes even after filtering and supports removal", async () => {
+    const user = userEvent.setup();
+    renderExplorePage();
+    await user.click(await screen.findByRole("checkbox", { name: "Compare Hervanta apartment" }));
+    await user.click(screen.getByRole("checkbox", { name: "Compare Kaleva apartment" }));
+    await user.type(screen.getByRole("combobox", { name: "Housing location" }), "Hervanta");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await user.click(screen.getByRole("button", { name: "Compare selected homes" }));
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Kaleva apartment" })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /Monthly housing total/ })).toHaveTextContent("€680.00");
+    await user.click(screen.getByRole("button", { name: "Remove Kaleva apartment from comparison" }));
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compare selected homes" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Clear comparison" }));
+    expect(screen.queryByRole("region", { name: "Selected housing comparison" })).not.toBeInTheDocument();
+  });
+
+  it("limits comparison to three homes without preventing deselection", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listHousingOptions).mockResolvedValue([hervantaHousing, kalevaHousing,
+      { ...hervantaHousing, id: "third", name: "Third home" },
+      { ...hervantaHousing, id: "fourth", name: "Fourth home" },
+    ]);
+    renderExplorePage();
+    await user.click(await screen.findByRole("checkbox", { name: "Compare Hervanta apartment" }));
+    await user.click(screen.getByRole("checkbox", { name: "Compare Kaleva apartment" }));
+    await user.click(screen.getByRole("checkbox", { name: "Compare Third home" }));
+    expect(screen.getByRole("checkbox", { name: "Compare Fourth home" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Compare Third home" }));
+    expect(screen.getByRole("checkbox", { name: "Compare Fourth home" })).toBeEnabled();
+  });
+
+  it("uses maximum housing cost only as a filter and keeps the saved budget", async () => {
+    const user = userEvent.setup();
+    renderExplorePage("/explore", session);
+    await screen.findByText("€700.00");
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+    await user.type(screen.getByRole("spinbutton", { name: "Maximum housing cost" }), "690");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(screen.queryByRole("heading", { name: "Kaleva apartment" })).not.toBeInTheDocument();
+    expect(screen.getByText("€700.00")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByText("€700.00")).toBeInTheDocument();
+  });
+
+  it("clears the previous account's budget and comparison after logout", async () => {
+    const user = userEvent.setup();
+    const context = { session, user: session.user, isAuthenticated: true, login: vi.fn(), register: vi.fn(), logout: vi.fn() };
+    const view = render(<MemoryRouter><AuthContext.Provider value={context}><ExplorePage /></AuthContext.Provider></MemoryRouter>);
+    await screen.findByText("€700.00");
+    await user.click(await screen.findByRole("checkbox", { name: "Compare Hervanta apartment" }));
+    view.rerender(<MemoryRouter><AuthContext.Provider value={{ ...context, session: null, user: null, isAuthenticated: false }}><ExplorePage /></AuthContext.Provider></MemoryRouter>);
+    expect(screen.queryByText("€700.00")).not.toBeInTheDocument();
+    expect(screen.queryByText("1 of 3 homes selected")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log in to set budget" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+    expect(listHousingOptions).toHaveBeenLastCalledWith(undefined);
   });
 });
