@@ -1,0 +1,178 @@
+/* ── Container ───────────────────────────────────────────────────── */
+
+.tampere-map {
+  position: relative;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.tampere-map__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tampere-map__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  font-size: 15px;
+  color: var(--text, #55505c);
+}
+
+.tampere-map__error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  font-size: 15px;
+  color: var(--danger, #c62828);
+}
+
+/* ── SVG interaction ─────────────────────────────────────────────── */
+
+.tampere-map__svg .pin { cursor: pointer; outline: none; }
+.tampere-map__svg .plabel { cursor: pointer; }
+.tampere-map__svg .plabel.hot text:first-child { fill: #1F1A15; }
+.tampere-map__svg .plabel.hot text { stroke-width: 7px; }
+.tampere-map__svg .srow { cursor: pointer; }
+.tampere-map__svg .srow .hl { fill: transparent; transition: fill .15s ease; }
+.tampere-map__svg .srow.hot .hl { fill: rgba(75,83,32,.13); }
+.tampere-map__svg .route-line { pointer-events: none; }
+
+/* ── Detail card ─────────────────────────────────────────────────── */
+
+.tampere-card {
+  position: absolute;
+  z-index: 5;
+  width: 310px;
+  max-width: calc(100% - 32px);
+  background: #FBF8F2;
+  color: #3F372F;
+  border: 1px solid #D6CEC0;
+  border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(40,30,20,.22);
+  padding: 14px 16px;
+  font-family: Montserrat, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.tampere-card[hidden] { display: none; }
+
+.tampere-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tampere-card__chip {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #E8E0D2;
+  color: #4B5320;
+}
+
+.tampere-card__chip--project { background: #F6DADA; color: #C62828; }
+.tampere-card__chip--location { background: #D4E6E8; color: #2F5D62; }
+
+.tampere-card__close {
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  color: #6A6258;
+  border-radius: 6px;
+}
+
+.tampere-card h3 {
+  font-family: Cinzel, Georgia, serif;
+  font-size: 20px;
+  margin: 8px 0 4px;
+  color: #2F2822;
+}
+
+.tampere-card__desc {
+  margin: 0 0 10px;
+  color: #5A5249;
+}
+
+.tampere-card dl {
+  margin: 0 0 12px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+}
+
+.tampere-card dt {
+  color: #8A7E70;
+  font-size: 13px;
+}
+
+.tampere-card dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tampere-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tampere-card__actions button,
+.tampere-card__actions a {
+  font: 600 13px/1 Montserrat, Arial, sans-serif;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid #C9BFAE;
+  background: #fff;
+  color: #3F372F;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.tampere-card__actions .primary {
+  background: #C62828;
+  border-color: #C62828;
+  color: #fff;
+}
+
+.tampere-card__actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tampere-card__close:focus-visible,
+.tampere-card__actions *:focus-visible {
+  outline: 3px solid #C62828;
+  outline-offset: 2px;
+}
+
+/* ── Mobile ──────────────────────────────────────────────────────── */
+
+@media (max-width: 560px) {
+  .tampere-card {
+    position: fixed;
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: 8px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tampere-map__svg .srow .hl { transition: none; }
+}

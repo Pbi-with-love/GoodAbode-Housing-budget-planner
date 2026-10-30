@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type SubmitEventHandler } from "react";
 import { useSearchParams } from "react-router-dom";
 import HousingList, { type HousingListStatus } from "../components/HousingList";
 import HousingSearchBar from "../components/HousingSearchBar";
-import MapPanel from "../components/MapPanel";
+import TampereMap from "../components/TampereMap";
 import Navigation from "../components/Navigation";
 import { destinations } from "../data/destinations";
 import { TAMPERE_PLACES } from "../data/tamperePlaces";
@@ -278,11 +278,9 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
 
         <div className="explore-workspace">
           <section className="explore-map" aria-label="Housing map">
-            <MapPanel
+            <TampereMap
               options={filteredOptions}
-              destinations={destinations}
               selectedHousingId={visibleSelectedHousingId}
-              selectedDestinationId={selectedDestinationId}
               onSelectHousing={setSelectedHousingId}
             />
           </section>
