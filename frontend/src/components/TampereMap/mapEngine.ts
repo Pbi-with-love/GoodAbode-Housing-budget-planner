@@ -22,8 +22,7 @@ const MAP_H = 1380;
 // ── Layout zones (SVG units) ──────────────────────────────────────────
 
 const ZONE = {
-  pinArea: { x: 90, y: 200, w: 1020, h: 520 },
-  panel: { x: 0, y: 745, w: 560, h: 635 },
+  pinArea: { x: 90, y: 200, w: 1020, h: 900 },
   footer: { x: 0, y: 1380, w: 1200, h: 120 },
 };
 
@@ -283,10 +282,6 @@ export default class MapEngine {
     this.drawPins(dist);
   }
 
-  renderPanel(dist: Record<string, string>): void {
-    this.drawPanel(dist);
-  }
-
   renderRoadLabels(): void {
     this.drawRoadLabels();
   }
@@ -298,7 +293,6 @@ export default class MapEngine {
   renderAll(data: ProcessedMapData, dist: Record<string, string>): void {
     this.drawMap(data);
     this.drawParcel(data);
-    this.drawPanel(dist);
     this.drawPins(dist);
     this.drawRoadLabels();
     this.drawNeighbourhoods();
@@ -330,17 +324,8 @@ export default class MapEngine {
       dist[pin.id] = "~" + fmtKm(d);
     }
 
-    // Add "Locations" section if it doesn't exist and we have pins
-    if (
-      pins.length > 0 &&
-      !MAP_DATA.sections.some((s) => s.category === "location")
-    ) {
-      MAP_DATA.sections.push({ title: "Locations", category: "location" });
-    }
-
     // Re-render overlays
     this.OBST = [];
-    this.drawPanel(dist);
     this.drawPins(dist);
     this.drawRoadLabels();
     this.drawNeighbourhoods();
@@ -349,9 +334,6 @@ export default class MapEngine {
   clearLocationPins(): void {
     this.removeInternalLocationPins();
     this.locationPins = [];
-    // Remove the Locations section
-    const idx = MAP_DATA.sections.findIndex((s) => s.category === "location");
-    if (idx >= 0) MAP_DATA.sections.splice(idx, 1);
   }
 
   setHighlight(id: string | null): void {
@@ -369,21 +351,11 @@ export default class MapEngine {
 
   isInFrame(lon: number, lat: number): boolean {
     const [x, y] = this.P(lon, lat);
-    const insideZone = (z: Rect) =>
-      x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h;
-    return (
-      x >= 25 &&
-      x <= W - 25 &&
-      y >= 80 &&
-      y <= MAP_H - 15 &&
-      !insideZone(ZONE.panel)
-    );
+    return x >= 25 && x <= W - 25 && y >= 80 && y <= MAP_H - 15;
   }
 
   destroy(): void {
     this.removeInternalLocationPins();
-    const idx = MAP_DATA.sections.findIndex((s) => s.category === "location");
-    if (idx >= 0) MAP_DATA.sections.splice(idx, 1);
   }
 
   // ── Projection ────────────────────────────────────────────────────
@@ -449,12 +421,6 @@ export default class MapEngine {
       this.layers[id] = g as SVGGElement;
     }
 
-    // Panel layer (outside clip)
-    const lPanel = document.createElementNS(NS, "g");
-    lPanel.setAttribute("id", "lPanel");
-    this.svg.appendChild(lPanel);
-    this.layers["lPanel"] = lPanel as SVGGElement;
-
     // Filter + clipPath are defined in the static SVG markup
     // Ensure soft filter exists
     if (!defs.querySelector("#soft")) {
@@ -498,7 +464,7 @@ export default class MapEngine {
   }
 
   private zones(): Rect[] {
-    return [ZONE.panel, ZONE.footer];
+    return [ZONE.footer];
   }
 
   private cost(r: Rect, ignore?: Rect): number {
@@ -838,89 +804,45 @@ export default class MapEngine {
     );
   }
 
-  // ── Drawing: pins + labels ────────────────────────────────────────
+  // ── Drawing: pins (real-estate style) ──────────────────────────────
 
   private drawPins(dist: Record<string, string>): void {
     const pins = this.layer("lPins");
     const labels = this.layer("lLabels");
-    const leaders = this.layer("lLeaders");
+    clear(this.layers["lLeaders"]);
     this.OBST = [];
 
     const pj = MAP_DATA.project;
-    const list = MAP_DATA.pins.filter((p) => p.showOnMap);
-    const pos = list.map((p) => ({ p, xy: this.P(p.lon, p.lat) }));
+    const poiList = MAP_DATA.pins.filter((p) => p.showOnMap && p.category !== "location");
+    const housingList = MAP_DATA.pins.filter((p) => p.showOnMap && p.category === "location");
     const [px, py] = this.P(pj.lon, pj.lat);
 
-    // Pin bodies as obstacles
-    const PIN_BOX: Rect[] = [];
-    for (const {
-      xy: [x, y],
-    } of pos) {
-      const b = rect(x - 18, y - 52, 36, 56);
-      PIN_BOX.push(b);
-      this.OBST.push(b);
-    }
-    const pjBox = rect(px - 24, py - 68, 48, 72);
-    PIN_BOX.push(pjBox);
-    this.OBST.push(pjBox);
-
-    // Draw POI pins
-    for (const { p, xy: [x, y] } of pos) {
-      const pinColor =
-        p.category === "location" ? C.pinLocation : C.pinPoi;
+    // ── POI landmarks: small subtle dots ────────────────────────────
+    for (const p of poiList) {
+      const [x, y] = this.P(p.lon, p.lat);
       const g = el(
         "g",
         {
-          class: "pin",
+          class: "pin poi-dot",
           "data-id": p.id,
           "data-x": r1(x),
           "data-y": r1(y),
           tabindex: 0,
           role: "button",
-          "aria-label": `${p.name}, ${dist[p.id] || ""}. Show details`,
+          "aria-label": `${p.name}. Show details`,
         },
         pins,
       );
-      el(
-        "ellipse",
-        {
-          cx: r1(x),
-          cy: r1(y),
-          rx: 15,
-          ry: 5,
-          fill: "none",
-          stroke: pinColor,
-          "stroke-width": 1.4,
-          opacity: 0.55,
-        },
-        g,
-      );
-      el(
-        "ellipse",
-        {
-          cx: r1(x),
-          cy: r1(y),
-          rx: 7,
-          ry: 2.5,
-          fill: "rgba(0,0,0,0.18)",
-        },
-        g,
-      );
-      el(
-        "use",
-        {
-          href: "#pin",
-          x: r1(x - 18),
-          y: r1(y - 52),
-          width: 36,
-          height: 52,
-          style: "color:" + pinColor,
-        },
-        g,
-      );
+      // Shadow
+      el("circle", { cx: r1(x), cy: r1(y + 1), r: 7, fill: "rgba(0,0,0,0.12)" }, g);
+      // Dot body
+      el("circle", { cx: r1(x), cy: r1(y), r: 6, fill: "#8A7E70", stroke: "#FFFFFF", "stroke-width": 2 }, g);
+      this.OBST.push(rect(x - 8, y - 8, 16, 16));
     }
 
-    // Project pin
+    // ── Project pin: keep the red drop pin ──────────────────────────
+    const pjBox = rect(px - 18, py - 52, 36, 56);
+    this.OBST.push(pjBox);
     const pg = el(
       "g",
       {
@@ -934,43 +856,9 @@ export default class MapEngine {
       },
       pins,
     );
-    el(
-      "ellipse",
-      {
-        cx: r1(px),
-        cy: r1(py),
-        rx: 20,
-        ry: 6.5,
-        fill: "none",
-        stroke: C.pinProject,
-        "stroke-width": 1.6,
-        opacity: 0.6,
-      },
-      pg,
-    );
-    el(
-      "ellipse",
-      {
-        cx: r1(px),
-        cy: r1(py),
-        rx: 9,
-        ry: 3,
-        fill: "rgba(0,0,0,0.2)",
-      },
-      pg,
-    );
-    el(
-      "use",
-      {
-        href: "#pin",
-        x: r1(px - 23.4),
-        y: r1(py - 67.6),
-        width: 46.8,
-        height: 67.6,
-        style: "color:" + C.pinProject,
-      },
-      pg,
-    );
+    el("ellipse", { cx: r1(px), cy: r1(py), rx: 15, ry: 5, fill: "none", stroke: C.pinProject, "stroke-width": 1.4, opacity: 0.55 }, pg);
+    el("ellipse", { cx: r1(px), cy: r1(py), rx: 7, ry: 2.5, fill: "rgba(0,0,0,0.18)" }, pg);
+    el("use", { href: "#pin", x: r1(px - 18), y: r1(py - 52), width: 36, height: 52, style: "color:" + C.pinProject }, pg);
 
     // Project label
     const pl = el(
@@ -978,7 +866,7 @@ export default class MapEngine {
       {
         class: "h halo plabel",
         "data-id": PROJECT_ID,
-        "font-size": 36,
+        "font-size": 28,
         fill: C.pinProject,
         "text-anchor": "middle",
         "letter-spacing": 2,
@@ -989,7 +877,7 @@ export default class MapEngine {
     const pm = this.measure(pl);
     let bestP: { b: Rect; c: number; dx: number } | null = null;
     for (const dx of [0, -60, 60, -120, 120]) {
-      const b = rect(px + dx - pm.w / 2, py - 80 - pm.h, pm.w, pm.h);
+      const b = rect(px + dx - pm.w / 2, py - 70 - pm.h, pm.w, pm.h);
       const c = this.cost(b, pjBox);
       if (!bestP || c < bestP.c) bestP = { b, c, dx };
       if (c === 0) break;
@@ -998,242 +886,99 @@ export default class MapEngine {
     pl.setAttribute("y", String(r1(bestP!.b.y + pm.h * 0.78)));
     this.OBST.push(bestP!.b);
 
-    // POI labels
-    for (const { p, xy: [x, y] } of pos) {
+    // ── Housing markers: Redfin/Zillow price pills ──────────────────
+    for (const p of housingList) {
+      const [x, y] = this.P(p.lon, p.lat);
+      // Find the price from the location pin data
+      const locPin = this.locationPins.find((lp) => lp.id === p.id);
+      const priceText = locPin ? locPin.info.split(",")[0] || locPin.name : p.name;
+      // Use a short label: just the name for now (price added from React side)
+      const label = locPin?.name || p.name;
+
       const g = el(
         "g",
-        { class: "plabel", "data-id": p.id },
-        labels,
+        {
+          class: "pin price-pill",
+          "data-id": p.id,
+          "data-x": r1(x),
+          "data-y": r1(y),
+          tabindex: 0,
+          role: "button",
+          "aria-label": `${label}. Show details`,
+        },
+        pins,
       );
-      const t1 = el(
-        "text",
-        {
-          class: "b halo",
-          "font-size": 19,
-          "font-weight": 700,
-          fill: C.heading,
-          text: p.name,
-        },
-        g,
-      ) as SVGTextElement;
-      const t2 = el(
-        "text",
-        {
-          class: "b halo",
-          "font-size": 17,
-          "font-weight": 500,
-          fill: C.body,
-          text: dist[p.id] || "",
-        },
-        g,
-      ) as SVGTextElement;
-      const m1 = this.measure(t1),
-        m2 = this.measure(t2),
-        lw = Math.max(m1.w, m2.w),
-        lh = 44;
-      const own = PIN_BOX[pos.findIndex((o) => o.p === p)];
 
-      const cands: { a: string; b: Rect; k: number }[] = [];
-      for (const k of [0, 1, 2]) {
-        const o = k * 34;
-        cands.push({
-          a: "middle",
-          b: rect(x - lw / 2, y + 10 + o, lw, lh),
-          k,
-        });
-        cands.push({
-          a: "start",
-          b: rect(x + 24 + o, y - 26 - lh / 2, lw, lh),
-          k,
-        });
-        cands.push({
-          a: "end",
-          b: rect(x - 24 - o - lw, y - 26 - lh / 2, lw, lh),
-          k,
-        });
-        cands.push({
-          a: "middle",
-          b: rect(x - lw / 2, y - 60 - lh - o, lw, lh),
-          k,
-        });
-        cands.push({
-          a: "start",
-          b: rect(x + 14 + o, y + 6 + o / 2, lw, lh),
-          k,
-        });
-        cands.push({
-          a: "end",
-          b: rect(x - 14 - o - lw, y + 6 + o / 2, lw, lh),
-          k,
-        });
-      }
+      // Measure text to size the pill
+      const tmpText = el("text", {
+        class: "b",
+        "font-size": 16,
+        "font-weight": 700,
+        text: label,
+        visibility: "hidden",
+      }, this.svg) as SVGTextElement;
+      const tw = this.measure(tmpText).w;
+      tmpText.remove();
 
-      let best: { a: string; b: Rect; k: number; v: number } | null = null;
-      for (const c of cands) {
-        const v = this.cost(c.b, own) + c.k * 40;
-        if (!best || v < best.v) best = { ...c, v };
-        if (v === 0) break;
-      }
-      const b = best!.b;
-      const tx =
-        best!.a === "middle"
-          ? b.x + b.w / 2
-          : best!.a === "start"
-            ? b.x
-            : b.x + b.w;
-      for (const t of [t1, t2]) {
-        t.setAttribute("x", String(r1(tx)));
-        t.setAttribute("text-anchor", best!.a);
-      }
-      t1.setAttribute("y", String(r1(b.y + 18)));
-      t2.setAttribute("y", String(r1(b.y + 40)));
+      const pillW = Math.max(tw + 20, 60);
+      const pillH = 30;
+      const pillX = x - pillW / 2;
+      const pillY = y - pillH - 8; // pill sits above the point
 
-      if (best!.k > 0) {
-        const lx = Math.max(b.x, Math.min(x, b.x + b.w));
-        const ly = b.y > y ? b.y - 2 : b.y + b.h + 2;
-        el(
-          "line",
-          {
-            x1: r1(x),
-            y1: r1(y - 26),
-            x2: r1(lx),
-            y2: r1(ly),
-            stroke: C.separator,
-            "stroke-width": 1.3,
-          },
-          leaders,
-        );
-      }
-      this.OBST.push(b);
+      // Drop shadow
+      el("rect", {
+        x: r1(pillX + 1), y: r1(pillY + 2),
+        width: r1(pillW), height: pillH,
+        rx: 15, fill: "rgba(0,0,0,0.15)",
+      }, g);
+
+      // Pill body (white)
+      el("rect", {
+        x: r1(pillX), y: r1(pillY),
+        width: r1(pillW), height: pillH,
+        rx: 15,
+        fill: "#FFFFFF",
+        stroke: "#D6CEC0",
+        "stroke-width": 1.2,
+      }, g);
+
+      // Tail/arrow pointing down
+      const tailX = x;
+      const tailY = pillY + pillH;
+      el("path", {
+        d: `M${r1(tailX - 6)},${r1(tailY - 1)}L${r1(tailX)},${r1(tailY + 7)}L${r1(tailX + 6)},${r1(tailY - 1)}Z`,
+        fill: "#FFFFFF",
+        stroke: "#D6CEC0",
+        "stroke-width": 1.2,
+        "stroke-linejoin": "round",
+      }, g);
+      // Cover the tail-body seam
+      el("rect", {
+        x: r1(tailX - 7), y: r1(tailY - 3),
+        width: 14, height: 4,
+        fill: "#FFFFFF",
+      }, g);
+
+      // Price/name text
+      el("text", {
+        x: r1(x), y: r1(pillY + pillH / 2 + 1),
+        class: "b",
+        "font-size": 16,
+        "font-weight": 700,
+        fill: "#3F372F",
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        text: label,
+      }, g);
+
+      // Small dot at the actual coordinate
+      el("circle", { cx: r1(x), cy: r1(y), r: 4, fill: C.pinLocation, stroke: "#FFFFFF", "stroke-width": 1.5 }, g);
+
+      this.OBST.push(rect(pillX, pillY, pillW, pillH + 10));
     }
   }
 
-  // ── Drawing: info panel ───────────────────────────────────────────
-
-  private drawPanel(dist: Record<string, string>): void {
-    const g = this.layer("lPanel");
-    el(
-      "rect",
-      {
-        x: -80,
-        y: ZONE.panel.y - 10,
-        width: 660,
-        height: 720,
-        fill: C.bg,
-        opacity: 0.9,
-        filter: "url(#soft)",
-      },
-      g,
-    );
-
-    const secs = MAP_DATA.sections
-      .map((s) => ({
-        ...s,
-        items: MAP_DATA.pins.filter((p) => p.category === s.category),
-      }))
-      .filter((s) => s.items.length);
-
-    const n = secs.reduce((a, s) => a + s.items.length, 0);
-    let lh = 31,
-      headBlock = 76,
-      gap = 26;
-    let total = secs.length * (headBlock + gap) - gap + n * lh;
-    const avail = 1360 - (ZONE.panel.y + 30);
-    if (total > avail) {
-      lh = Math.max(24, lh - Math.ceil((total - avail) / n));
-      total = secs.length * (headBlock + gap) - gap + n * lh;
-    }
-
-    let y = Math.max(ZONE.panel.y + 30, 1362 - total);
-    const x0 = 60,
-      x1 = 525;
-
-    for (const s of secs) {
-      el(
-        "text",
-        {
-          x: x0,
-          y: y + 28,
-          class: "h",
-          "font-size": 30,
-          fill: C.heading,
-          "letter-spacing": 2,
-          text: s.title,
-        },
-        g,
-      );
-      const dy = y + 46;
-      el(
-        "line",
-        {
-          x1: x0,
-          y1: dy,
-          x2: x0 + 290,
-          y2: dy,
-          stroke: C.separator,
-          "stroke-width": 1.2,
-        },
-        g,
-      );
-      el(
-        "rect",
-        {
-          x: -5,
-          y: -5,
-          width: 10,
-          height: 10,
-          fill: C.separator,
-          transform: `translate(${x0 + 145} ${dy}) rotate(45)`,
-        },
-        g,
-      );
-      y += headBlock;
-
-      for (const p of s.items) {
-        const row = el("g", { class: "srow", "data-id": p.id }, g);
-        el(
-          "rect",
-          {
-            class: "hl",
-            x: x0 - 10,
-            y: y - lh + 7,
-            width: x1 - x0 + 20,
-            height: lh,
-            rx: 6,
-          },
-          row,
-        );
-        el(
-          "text",
-          {
-            x: x0,
-            y,
-            class: "b",
-            "font-size": 20,
-            fill: C.body,
-            text: p.name,
-          },
-          row,
-        );
-        el(
-          "text",
-          {
-            x: x1,
-            y,
-            class: "b",
-            "font-size": 20,
-            "font-weight": 600,
-            fill: C.heading,
-            "text-anchor": "end",
-            text: dist[p.id] || "",
-          },
-          row,
-        );
-        y += lh;
-      }
-      y += gap;
-    }
-  }
+  // Info panel removed — real-estate style shows prices directly on pills
 
   // ── Drawing: road labels ──────────────────────────────────────────
 

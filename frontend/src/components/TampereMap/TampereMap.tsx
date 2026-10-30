@@ -107,7 +107,6 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
 
     if (options.length === 0) {
       // Re-render without location pins
-      engine.renderPanel(distRef.current);
       engine.renderPins(distRef.current);
       engine.renderRoadLabels();
       engine.renderNeighbourhoods();
@@ -116,7 +115,8 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
 
     const pins: LocationPin[] = options.map((opt) => ({
       id: "housing:" + opt.id,
-      name: opt.name || opt.location.address.split(",")[0].trim(),
+      // Show price as the pill label (Redfin/Zillow style)
+      name: "€" + opt.total,
       lat: opt.location.latitude,
       lon: opt.location.longitude,
       address: opt.location.address,
