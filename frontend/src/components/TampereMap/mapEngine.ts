@@ -817,7 +817,7 @@ export default class MapEngine {
     const housingList = MAP_DATA.pins.filter((p) => p.showOnMap && p.category === "location");
     const [px, py] = this.P(pj.lon, pj.lat);
 
-    // ── POI landmarks: small subtle dots ────────────────────────────
+    // ── POI landmarks: small subtle dots with large hit area ─────────
     for (const p of poiList) {
       const [x, y] = this.P(p.lon, p.lat);
       const g = el(
@@ -833,6 +833,8 @@ export default class MapEngine {
         },
         pins,
       );
+      // Invisible hit area (24px radius — easy to click/tap)
+      el("circle", { cx: r1(x), cy: r1(y), r: 24, fill: "transparent" }, g);
       // Shadow
       el("circle", { cx: r1(x), cy: r1(y + 1), r: 7, fill: "rgba(0,0,0,0.12)" }, g);
       // Dot body
@@ -924,6 +926,13 @@ export default class MapEngine {
       const pillH = 30;
       const pillX = x - pillW / 2;
       const pillY = y - pillH - 8; // pill sits above the point
+
+      // Invisible hit area covering pill + tail + anchor dot (generous padding)
+      el("rect", {
+        x: r1(pillX - 6), y: r1(pillY - 4),
+        width: r1(pillW + 12), height: r1(pillH + 20),
+        fill: "transparent",
+      }, g);
 
       // Drop shadow
       el("rect", {

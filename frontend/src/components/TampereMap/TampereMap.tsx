@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HousingOption } from "../../lib/housing";
 import MapEngine, { haversine, fmtKm } from "./mapEngine";
 import { MAP_DATA, PRECOMPUTED_DISTANCES, PRECOMPUTED_META, PROJECT_ID } from "./mapData";
@@ -56,6 +56,13 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
   const [openPinId, setOpenPinId] = useState<string | null>(null);
   const [cardPos, setCardPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const [mapDataLoaded, setMapDataLoaded] = useState(false);
+
+  // Stable key to avoid re-rendering pins when options reference changes
+  // but content is the same
+  const optionsKey = useMemo(
+    () => options.map((o) => o.id + ":" + o.total).join(","),
+    [options],
+  );
 
   // ── Fetch map data + initialize engine ────────────────────────────
 
@@ -128,7 +135,8 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
     }));
 
     engine.addLocationPins(pins, distRef.current);
-  }, [options, mapDataLoaded]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optionsKey, mapDataLoaded]);
 
   // ── Sync selectedHousingId → highlight ────────────────────────────
 
