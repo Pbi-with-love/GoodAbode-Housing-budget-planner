@@ -40,16 +40,19 @@
 .tampere-map__svg .route-line { pointer-events: none; }
 
 /* Price pill markers (Redfin/Zillow style) */
-.tampere-map__svg .price-pill { transition: transform 0.15s ease; }
-.tampere-map__svg .price-pill.hot rect:nth-child(2) { fill: #6d3bff; stroke: #6d3bff; }
-.tampere-map__svg .price-pill.hot rect:nth-child(4) { fill: #6d3bff; }
-.tampere-map__svg .price-pill.hot path { fill: #6d3bff; stroke: #6d3bff; }
-.tampere-map__svg .price-pill.hot text { fill: #FFFFFF; }
-.tampere-map__svg .price-pill.hot circle { fill: #6d3bff; }
+.tampere-map__svg .price-pill .pill-body { transition: fill 0.12s ease, stroke 0.12s ease; }
+.tampere-map__svg .price-pill .pill-label { transition: fill 0.12s ease; }
+
+.tampere-map__svg .price-pill.hot .pill-body { fill: #6d3bff; stroke: #6d3bff; }
+.tampere-map__svg .price-pill.hot .pill-tail { fill: #6d3bff; stroke: #6d3bff; }
+.tampere-map__svg .price-pill.hot .pill-seam { fill: #6d3bff; }
+.tampere-map__svg .price-pill.hot .pill-label { fill: #FFFFFF; }
+.tampere-map__svg .price-pill.hot .pill-dot { fill: #6d3bff; }
+.tampere-map__svg .price-pill.hot .pill-shadow { fill: rgba(109, 59, 255, 0.25); }
 
 /* POI dot markers */
-.tampere-map__svg .poi-dot { transition: transform 0.12s ease; }
-.tampere-map__svg .poi-dot.hot circle:nth-child(2) { fill: #6A6258; r: 7; }
+.tampere-map__svg .poi-dot .poi-body { transition: fill 0.12s ease; }
+.tampere-map__svg .poi-dot.hot .poi-body { fill: #6A6258; }
 
 /* ── Detail card ─────────────────────────────────────────────────── */
 

@@ -250,6 +250,8 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
     [onSelectHousing],
   );
 
+  const hoverIdRef = useRef<string | null>(null);
+
   const handleSvgPointerOver = useCallback(
     (e: React.PointerEvent) => {
       const target = e.target as Element;
@@ -257,22 +259,18 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
       const svg = svgRef.current;
       if (!node || !svg?.contains(node)) return;
       const id = (node as HTMLElement).dataset.id!;
-      if (id !== openPinId) engineRef.current?.setHighlight(id);
+      if (id === hoverIdRef.current) return; // already hovering this
+      hoverIdRef.current = id;
+      engineRef.current?.setHighlight(id);
     },
-    [openPinId],
+    [],
   );
 
-  const handleSvgPointerOut = useCallback(
-    (e: React.PointerEvent) => {
-      const target = e.target as Element;
-      const node = target.closest?.("[data-id]");
-      const svg = svgRef.current;
-      if (!node || !svg?.contains(node)) return;
-      const id = (node as HTMLElement).dataset.id!;
-      if (id !== openPinId) {
-        // Restore open pin highlight or clear
-        engineRef.current?.setHighlight(openPinId);
-      }
+  const handleSvgPointerLeave = useCallback(
+    () => {
+      hoverIdRef.current = null;
+      // Restore open pin highlight or clear
+      engineRef.current?.setHighlight(openPinId);
     },
     [openPinId],
   );
@@ -497,7 +495,7 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
         onClick={handleSvgClick}
         onKeyDown={handleSvgKeyDown}
         onPointerOver={handleSvgPointerOver}
-        onPointerOut={handleSvgPointerOut}
+        onPointerLeave={handleSvgPointerLeave}
         style={loading ? { display: "none" } : undefined}
       >
         <title id="tampereMapTitle">

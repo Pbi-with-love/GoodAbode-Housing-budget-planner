@@ -336,12 +336,14 @@ export default class MapEngine {
     this.locationPins = [];
   }
 
+  private currentHighlight: string | null = null;
+
   setHighlight(id: string | null): void {
-    // Clear all existing highlights
-    this.svg.querySelectorAll(".hot").forEach((n) => {
-      n.classList.remove("hot");
-      if (n.classList.contains("pin")) n.removeAttribute("transform");
-    });
+    if (id === this.currentHighlight) return; // no-op if same
+    // Remove old highlight
+    if (this.currentHighlight) this.setHot(this.currentHighlight, false);
+    // Apply new
+    this.currentHighlight = id;
     if (id) this.setHot(id, true);
   }
 
@@ -838,7 +840,7 @@ export default class MapEngine {
       // Shadow
       el("circle", { cx: r1(x), cy: r1(y + 1), r: 7, fill: "rgba(0,0,0,0.12)" }, g);
       // Dot body
-      el("circle", { cx: r1(x), cy: r1(y), r: 6, fill: "#8A7E70", stroke: "#FFFFFF", "stroke-width": 2 }, g);
+      el("circle", { class: "poi-body", cx: r1(x), cy: r1(y), r: 6, fill: "#8A7E70", stroke: "#FFFFFF", "stroke-width": 2 }, g);
       this.OBST.push(rect(x - 8, y - 8, 16, 16));
     }
 
@@ -929,6 +931,7 @@ export default class MapEngine {
 
       // Invisible hit area covering pill + tail + anchor dot (generous padding)
       el("rect", {
+        class: "pill-hit",
         x: r1(pillX - 6), y: r1(pillY - 4),
         width: r1(pillW + 12), height: r1(pillH + 20),
         fill: "transparent",
@@ -936,6 +939,7 @@ export default class MapEngine {
 
       // Drop shadow
       el("rect", {
+        class: "pill-shadow",
         x: r1(pillX + 1), y: r1(pillY + 2),
         width: r1(pillW), height: pillH,
         rx: 15, fill: "rgba(0,0,0,0.15)",
@@ -943,6 +947,7 @@ export default class MapEngine {
 
       // Pill body (white)
       el("rect", {
+        class: "pill-body",
         x: r1(pillX), y: r1(pillY),
         width: r1(pillW), height: pillH,
         rx: 15,
@@ -955,6 +960,7 @@ export default class MapEngine {
       const tailX = x;
       const tailY = pillY + pillH;
       el("path", {
+        class: "pill-tail",
         d: `M${r1(tailX - 6)},${r1(tailY - 1)}L${r1(tailX)},${r1(tailY + 7)}L${r1(tailX + 6)},${r1(tailY - 1)}Z`,
         fill: "#FFFFFF",
         stroke: "#D6CEC0",
@@ -963,6 +969,7 @@ export default class MapEngine {
       }, g);
       // Cover the tail-body seam
       el("rect", {
+        class: "pill-seam",
         x: r1(tailX - 7), y: r1(tailY - 3),
         width: 14, height: 4,
         fill: "#FFFFFF",
@@ -971,7 +978,7 @@ export default class MapEngine {
       // Price/name text
       el("text", {
         x: r1(x), y: r1(pillY + pillH / 2 + 1),
-        class: "b",
+        class: "b pill-label",
         "font-size": 16,
         "font-weight": 700,
         fill: "#3F372F",
@@ -981,7 +988,7 @@ export default class MapEngine {
       }, g);
 
       // Small dot at the actual coordinate
-      el("circle", { cx: r1(x), cy: r1(y), r: 4, fill: C.pinLocation, stroke: "#FFFFFF", "stroke-width": 1.5 }, g);
+      el("circle", { class: "pill-dot", cx: r1(x), cy: r1(y), r: 4, fill: C.pinLocation, stroke: "#FFFFFF", "stroke-width": 1.5 }, g);
 
       this.OBST.push(rect(pillX, pillY, pillW, pillH + 10));
     }
