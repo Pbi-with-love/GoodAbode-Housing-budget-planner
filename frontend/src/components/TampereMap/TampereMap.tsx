@@ -113,10 +113,8 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
     engine.clearLocationPins();
 
     if (options.length === 0) {
-      // Re-render without location pins
-      engine.renderPins(distRef.current);
-      engine.renderRoadLabels();
-      engine.renderNeighbourhoods();
+      // Re-render overlays without location pins
+      engine.addLocationPins([], distRef.current);
       return;
     }
 
@@ -251,6 +249,8 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
   );
 
   const hoverIdRef = useRef<string | null>(null);
+  const [showHint, setShowHint] = useState(false);
+  const hintTimerRef = useRef(0);
 
   const handleSvgPointerOver = useCallback(
     (e: React.PointerEvent) => {
@@ -259,7 +259,7 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
       const svg = svgRef.current;
       if (!node || !svg?.contains(node)) return;
       const id = (node as HTMLElement).dataset.id!;
-      if (id === hoverIdRef.current) return; // already hovering this
+      if (id === hoverIdRef.current) return;
       hoverIdRef.current = id;
       engineRef.current?.setHighlight(id);
     },
@@ -269,11 +269,121 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
   const handleSvgPointerLeave = useCallback(
     () => {
       hoverIdRef.current = null;
-      // Restore open pin highlight or clear
       engineRef.current?.setHighlight(openPinId);
     },
     [openPinId],
   );
+
+  // ── Zoom: Ctrl+scroll ─────────────────────────────────────────────
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    const engine = engineRef.current;
+    if (!svg || !engine || !mapDataLoaded) return;
+
+    const handler = (e: WheelEvent) => {
+      const pt = engine.svgPoint(e);
+      if (pt.y > 1380) return;
+      if (!(e.ctrlKey || e.metaKey)) {
+        setShowHint(true);
+        clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = window.setTimeout(() => setShowHint(false), 1300);
+        return;
+      }
+      e.preventDefault();
+      setShowHint(false);
+      const unit = e.deltaMode === 1 ? 0.05 : 0.0022;
+      engine.zoomAt(pt.x, pt.y, Math.exp(-e.deltaY * unit));
+    };
+
+    svg.addEventListener("wheel", handler, { passive: false });
+    return () => svg.removeEventListener("wheel", handler);
+  }, [mapDataLoaded]);
+
+  // ── Pan: drag ─────────────────────────────────────────────────────
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    const engine = engineRef.current;
+    if (!svg || !engine || !mapDataLoaded) return;
+
+    let pan: { x: number; y: number; tx: number; ty: number; moved: boolean; id: number } | null = null;
+    let suppressNextClick = false;
+
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if ((e.target as Element)?.closest?.("[data-id]")) return; // don't pan from pins
+      const pt = engine.svgPoint(e);
+      if (pt.y > 1380) return;
+      pan = { x: pt.x, y: pt.y, tx: engine.VIEW.tx, ty: engine.VIEW.ty, moved: false, id: e.pointerId };
+    };
+
+    const onMove = (e: PointerEvent) => {
+      if (!pan || pan.id !== e.pointerId) return;
+      const pt = engine.svgPoint(e);
+      const dx = pt.x - pan.x;
+      const dy = pt.y - pan.y;
+      if (!pan.moved && Math.hypot(dx, dy) > 5) {
+        pan.moved = true;
+        try { svg.setPointerCapture(e.pointerId); } catch {}
+        svg.classList.add("panning");
+      }
+      if (pan.moved) {
+        engine.VIEW.tx = pan.tx + dx;
+        engine.VIEW.ty = pan.ty + dy;
+        engine.applyView();
+      }
+    };
+
+    const onUp = (e: PointerEvent) => {
+      if (!pan || pan.id !== e.pointerId) return;
+      if (pan.moved) {
+        suppressNextClick = true;
+        setTimeout(() => { suppressNextClick = false; }, 300);
+      }
+      pan = null;
+      svg.classList.remove("panning");
+    };
+
+    const onClick = (e: MouseEvent) => {
+      if (suppressNextClick) { e.stopPropagation(); suppressNextClick = false; }
+    };
+
+    svg.addEventListener("pointerdown", onDown);
+    svg.addEventListener("pointermove", onMove);
+    svg.addEventListener("pointerup", onUp);
+    svg.addEventListener("pointercancel", onUp);
+    svg.addEventListener("click", onClick, true); // capture phase
+
+    return () => {
+      svg.removeEventListener("pointerdown", onDown);
+      svg.removeEventListener("pointermove", onMove);
+      svg.removeEventListener("pointerup", onUp);
+      svg.removeEventListener("pointercancel", onUp);
+      svg.removeEventListener("click", onClick, true);
+    };
+  }, [mapDataLoaded]);
+
+  // ── Double-click to zoom in ───────────────────────────────────────
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    const engine = engineRef.current;
+    if (!svg || !engine || !mapDataLoaded) return;
+
+    const handler = (e: MouseEvent) => {
+      if ((e.target as Element)?.closest?.("[data-id]")) return;
+      const pt = engine.svgPoint(e);
+      if (pt.y > 1380) return;
+      e.preventDefault();
+      const k = Math.min(3, engine.VIEW.k * 2);
+      const g = k / engine.VIEW.k;
+      void engine.animateTo(k, pt.x - (pt.x - engine.VIEW.tx) * g, pt.y - (pt.y - engine.VIEW.ty) * g, 300);
+    };
+
+    svg.addEventListener("dblclick", handler);
+    return () => svg.removeEventListener("dblclick", handler);
+  }, [mapDataLoaded]);
 
   // Close card on Escape
   useEffect(() => {
@@ -496,7 +606,8 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
         onKeyDown={handleSvgKeyDown}
         onPointerOver={handleSvgPointerOver}
         onPointerLeave={handleSvgPointerLeave}
-        style={loading ? { display: "none" } : undefined}
+        tabIndex={0}
+        style={loading ? { display: "none" } : { touchAction: "pan-y", cursor: "grab" }}
       >
         <title id="tampereMapTitle">
           Location map of central Tampere
@@ -535,6 +646,19 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
         <rect width="1200" height="1380" fill="#F3EBDD" />
         <g clipPath="url(#mapClip)" />
       </svg>
+      {!loading && (
+        <div className="tampere-zoom" role="group" aria-label="Map view">
+          <button type="button" aria-label="Zoom in" onClick={() => engineRef.current?.zoomIn()}>+</button>
+          <button type="button" aria-label="Zoom out" onClick={() => engineRef.current?.zoomOut()}>&minus;</button>
+          <button type="button" onClick={() => engineRef.current?.zoomToCity()}>Whole city</button>
+          <button type="button" onClick={() => engineRef.current?.resetView()}>Reset view</button>
+        </div>
+      )}
+      {showHint && (
+        <div className="tampere-hint">
+          Hold Ctrl ({navigator.platform?.includes("Mac") ? "⌘" : "Ctrl"}) and scroll to zoom. Drag to move.
+        </div>
+      )}
       {renderCard()}
     </div>
   );

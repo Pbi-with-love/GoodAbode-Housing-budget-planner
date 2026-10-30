@@ -85,12 +85,21 @@ export type Neighbourhood = {
   name: string;
   lat: number;
   lon: number;
+  scope?: "city";
+};
+
+export type AreaBounds = {
+  s: number;
+  w: number;
+  n: number;
+  e: number;
 };
 
 export type MapConfig = {
   project: MapProject;
   sections: MapSection[];
   pins: PinDef[];
+  area: AreaBounds;
   neighbourhoods: Neighbourhood[];
   maxRoadLabels: number;
   colors: MapColors;

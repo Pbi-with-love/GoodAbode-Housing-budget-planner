@@ -27,6 +27,20 @@ beforeAll(() => {
   if (!proto.getPointAtLength) {
     proto.getPointAtLength = (d: number) => ({ x: d, y: 100 });
   }
+
+  // SVGSVGElement stubs
+  const svgSvgProto = SVGSVGElement.prototype as Record<string, unknown>;
+  if (!svgSvgProto.createSVGPoint) {
+    svgSvgProto.createSVGPoint = () => ({
+      x: 0, y: 0,
+      matrixTransform: () => ({ x: 0, y: 0 }),
+    });
+  }
+  if (!svgSvgProto.getScreenCTM) {
+    svgSvgProto.getScreenCTM = () => ({
+      inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    });
+  }
 });
 
 beforeEach(() => {

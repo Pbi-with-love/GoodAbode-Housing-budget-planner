@@ -31,6 +31,63 @@
   color: var(--danger, #c62828);
 }
 
+/* ── Zoom controls ───────────────────────────────────────────────── */
+
+.tampere-zoom {
+  position: absolute;
+  top: 12px;
+  right: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.tampere-zoom button {
+  font: 600 13px/1 Montserrat, Arial, sans-serif;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #C9BFAE;
+  background: rgba(251,248,242,.95);
+  color: #3F372F;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(40,30,20,.12);
+}
+
+.tampere-zoom button[aria-label] {
+  font-size: 20px;
+  padding: 0;
+  width: 40px;
+}
+
+.tampere-zoom button:focus-visible {
+  outline: 3px solid #C62828;
+  outline-offset: 2px;
+}
+
+/* ── Hint overlay ────────────────────────────────────────────────── */
+
+.tampere-hint {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  background: rgba(47,40,34,.85);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  pointer-events: none;
+  font-family: Montserrat, Arial, sans-serif;
+  z-index: 4;
+}
+
+/* ── Panning cursor ──────────────────────────────────────────────── */
+
+.tampere-map__svg.panning { cursor: grabbing !important; }
+
 /* ── SVG interaction ─────────────────────────────────────────────── */
 
 .tampere-map__svg .pin { cursor: pointer; outline: none; }
