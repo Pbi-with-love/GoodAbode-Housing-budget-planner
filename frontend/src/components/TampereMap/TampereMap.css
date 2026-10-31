@@ -239,6 +239,45 @@
     bottom: 8px;
     width: auto;
     max-width: none;
+    padding: 10px 12px;
+    font-size: 13px;
+    border-radius: 10px;
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .tampere-card h3 {
+    font-size: 16px;
+    margin: 4px 0 2px;
+  }
+
+  .tampere-card dl {
+    gap: 2px 10px;
+    margin: 0 0 8px;
+  }
+
+  .tampere-card dt {
+    font-size: 12px;
+  }
+
+  .tampere-card dd {
+    font-size: 13px;
+  }
+
+  .tampere-card__desc {
+    font-size: 12px;
+    margin: 0 0 6px;
+  }
+
+  .tampere-card__actions button,
+  .tampere-card__actions a {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+
+  .tampere-card__close {
+    font-size: 18px;
+    padding: 0 4px;
   }
 }
 

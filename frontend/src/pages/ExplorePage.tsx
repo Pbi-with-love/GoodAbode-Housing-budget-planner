@@ -238,6 +238,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
         <header className="explore-toolbar">
           <div className="explore-toolbar__heading">
             <h1>Compare monthly housing costs</h1>
+            <ExploreBudget signedIn={Boolean(session)} state={budgetState} />
           </div>
 
           <HousingSearchBar
@@ -266,7 +267,6 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
           />
         </header>
 
-        <ExploreBudget signedIn={Boolean(session)} state={budgetState} />
         <p className="comparison-hint">Select 2–3 homes to compare monthly costs side by side.</p>
         <HousingComparison
           options={comparisonOptions}
