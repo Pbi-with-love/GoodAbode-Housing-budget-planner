@@ -902,8 +902,8 @@ function drawPins(dist) {
     const m1 = measure(t1), lw = m1.w, lh = 22;
     const own = PIN_BOX[pos.findIndex(o => o.p === p)];
     const cands = [];
-    const gap = isPoi ? 16 : 24;
-    const step = isPoi ? 18 : 28;
+    const gap = isPoi ? 16 : 14;   // housing price labels sit tight to pin
+    const step = isPoi ? 18 : 16;
     for (const k of [0, 1]) {
       const o = k * step;
       cands.push({ a: "middle", b: rect(x - lw / 2, y + gap + o, lw, lh), k });
@@ -1201,10 +1201,11 @@ function cardHTML(p) {
   const rows = [];
   if (p.source) {
     const L = p.source;
-    if (L.address) rows.push(["Address", L.address]);
+    // Strip "€XXX · " price prefix from address if present
+    const cleanAddr = (L.address || "").replace(/^€\d+\s*·\s*/, "");
+    if (cleanAddr) rows.push(["Address", cleanAddr]);
     if (L.postal_code || L.city) rows.push(["City", [L.postal_code, L.city].filter(Boolean).join(" ")]);
     if (L.country) rows.push(["Country", L.country]);
-    rows.push(["ID", String(L.id)]);
   }
   rows.push(["By road", m.roadM != null ? fmtKm(m.roadM) : (p.distance || "not available offline")]);
   if (m.durS != null) rows.push(["Drive", "about " + mins(m.durS)]);
@@ -1214,8 +1215,9 @@ function cardHTML(p) {
   rows.push(["Coordinates", coords]);
   if (!p.showOnMap) rows.push(["On the map", "Listed only, outside the map area"]);
   const routeBtn = routeFor === p.id ? "Hide route" : "Show route";
+  const displayName = p.category === "location" ? (p.name || "").replace(/^€\d+\s*·\s*/, "") || p.name : p.name;
   return `<div class="top"><span class="chip">${esc(CAT[p.category] || p.category)}</span><button class="x" type="button" data-act="close" aria-label="Close">×</button></div>
-    <h3>${esc(p.name)}</h3>${p.info ? `<p class="desc">${esc(p.info)}</p>` : ""}
+    <h3>${esc(displayName)}</h3>${p.info ? `<p class="desc">${esc(p.info)}</p>` : ""}
     <dl>${rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
     <div class="acts"><button type="button" class="primary" data-act="route">${routeBtn}</button>
     <a href="${gmaps(p)}" target="_blank" rel="noopener">Google Maps</a>
