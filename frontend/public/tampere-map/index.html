@@ -1263,8 +1263,9 @@ function positionCard() {
 card.addEventListener("click", async e => {
   e.stopPropagation();
   const b = e.target.closest("[data-act]"); if (!b) return;
-  const act = b.dataset.act, p = place(openId), msg = card.querySelector(".msg");
+  const act = b.dataset.act, msg = card.querySelector(".msg");
   if (act === "close") { const id = openId; closeCard(); const n = svg.querySelector(`.pin[data-id="${CSS.escape(id)}"]`); if (n) n.focus(); return; }
+  const p = place(openId); if (!p) return;
   if (act === "copy") {
     const t = p.lat.toFixed(6) + ", " + p.lon.toFixed(6);
     try { await navigator.clipboard.writeText(t); msg.textContent = "Copied " + t; } catch (err) { msg.textContent = t; }
