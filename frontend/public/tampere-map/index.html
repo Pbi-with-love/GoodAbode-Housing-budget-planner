@@ -1413,7 +1413,15 @@ let hintTimer = 0;
 svg.addEventListener("wheel", e => {
   const q = svgPoint(e);
   if (q.y > MAP_H) return;
-  if (!(e.ctrlKey || e.metaKey)) { hint.hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => { hint.hidden = true; }, 1300); return; }
+  if (!(e.ctrlKey || e.metaKey)) {
+    // Let the parent page scroll — forward the wheel event
+    if (window.parent !== window) {
+      window.parent.scrollBy(0, e.deltaY);
+      return; // no hint in embedded mode
+    }
+    hint.hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => { hint.hidden = true; }, 1300);
+    return;
+  }
   e.preventDefault(); hint.hidden = true;
   const unit = e.deltaMode === 1 ? 0.05 : 0.0022;
   zoomAt(q.x, q.y, Math.exp(-e.deltaY * unit));
