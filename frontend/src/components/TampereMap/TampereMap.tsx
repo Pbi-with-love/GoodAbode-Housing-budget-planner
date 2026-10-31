@@ -12,6 +12,8 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [mapReady, setMapReady] = useState(false);
   const [showPOI, setShowPOI] = useState(false);
+  // Track if selection originated from the map (skip focus-pin to avoid loop)
+  const fromMapRef = useRef(false);
 
   const optionsKey = useMemo(
     () => options.map((o) => o.id + ":" + o.total).join(","),
@@ -25,8 +27,14 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
       const m = e.data;
       if (!m || typeof m !== "object" || typeof m.type !== "string") return;
       if (m.type === "tampere-map:ready") setMapReady(true);
-      if (m.type === "tampere-map:pin-click" && m.sourceId) onSelectHousing(String(m.sourceId));
-      if (m.type === "tampere-map:card-closed") onSelectHousing("");
+      if (m.type === "tampere-map:pin-click" && m.sourceId) {
+        fromMapRef.current = true; // mark: selection came from map
+        onSelectHousing(String(m.sourceId));
+      }
+      if (m.type === "tampere-map:card-closed") {
+        fromMapRef.current = true;
+        onSelectHousing("");
+      }
     };
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
@@ -65,10 +73,15 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
     w.postMessage({ type: "tampere-map:show-poi", show: showPOI }, "*");
   }, [showPOI, mapReady]);
 
-  // ── Focus selected housing — zoom + pulse ring ─────────────────────
+  // ── Focus selected housing — only when selection comes from housing list ──
 
   useEffect(() => {
     if (!mapReady) return;
+    // If selection came from the map itself, don't send focus-pin back (avoids loop)
+    if (fromMapRef.current) {
+      fromMapRef.current = false;
+      return;
+    }
     const w = iframeRef.current?.contentWindow;
     if (!w) return;
     w.postMessage({

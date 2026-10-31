@@ -1669,11 +1669,11 @@ window.addEventListener("message", async e => {
     else if (m.type === "tampere-map:show-poi") { SHOW_POI = !!m.show; if (DIST) { drawPins(DIST); drawNeighbourhoods(); drawRoadLabels(); restoreHighlight(); } result = { show: SHOW_POI }; }
     else if (m.type === "tampere-map:highlight") { const id = m.id || null; if (id) setHot(id, true); result = true; }
     else if (m.type === "tampere-map:focus-pin") {
-      // Clear all highlights and pulse rings
+      // Clear all highlights and pulse rings — do NOT call closeCard() to avoid message loop
       if (hoverId) setHot(hoverId, false);
       if (openId) setHot(openId, false);
       hoverId = null; openId = null;
-      closeCard();
+      card.hidden = true;  // hide card directly, no parent notification
       svg.querySelectorAll(".focus-ring").forEach(n => n.remove());
       const id = m.id || null;
       if (id) {
