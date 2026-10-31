@@ -16,16 +16,8 @@ const session: AuthSession = {
   access_token: "demo-token", token_type: "Bearer", expires_at: "2099-01-01",
 };
 
-vi.mock("../components/MapPanel", () => ({
-  default: ({
-    selectedDestinationId,
-  }: {
-    selectedDestinationId: string | null;
-  }) => (
-    <div data-testid="map-panel">
-      {selectedDestinationId ?? "No destination"}
-    </div>
-  ),
+vi.mock("../components/TampereMap", () => ({
+  default: () => <div data-testid="map-panel">Map</div>,
 }));
 
 vi.mock("../services/housingService", () => ({
@@ -133,7 +125,8 @@ describe("ExplorePage", () => {
       }),
     ).not.toBeInTheDocument();
 
-    expect(screen.getByTestId("map-panel")).toHaveTextContent("tuni-hervanta");
+    // TampereMap does not receive destination props — destination filtering
+    // is verified via the housing list assertions above.
   });
 
   it("filters housing by maximum utilities", async () => {

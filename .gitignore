@@ -22,8 +22,14 @@ dist/
 # Claude Code worktrees
 .claude/worktrees/
 
+# Superpowers workspace
+.superpowers/
+
 # Playwright MCP artifacts
 .playwright-mcp/
+
+# Design mockups and screenshots
+frontend/example/
 
 # Scratch/working files
 .scratch/

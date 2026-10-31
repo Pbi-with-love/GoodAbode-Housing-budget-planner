@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type SubmitEventHandler } from "react";
 import { useSearchParams } from "react-router-dom";
 import HousingList, { type HousingListStatus } from "../components/HousingList";
 import HousingSearchBar from "../components/HousingSearchBar";
-import MapPanel from "../components/MapPanel";
+import TampereMap from "../components/TampereMap";
 import Navigation from "../components/Navigation";
 import { destinations } from "../data/destinations";
 import { TAMPERE_PLACES } from "../data/tamperePlaces";
@@ -187,7 +187,6 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     ? selectedHousingId
     : (filteredOptions[0]?.id ?? null);
 
-  const selectedDestinationId = appliedFilters.destinationId || null;
   const comparisonOptions = comparedIds.flatMap((id) => {
     const option = options.find((item) => item.id === id);
     return option ? [option] : [];
@@ -239,6 +238,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
         <header className="explore-toolbar">
           <div className="explore-toolbar__heading">
             <h1>Compare monthly housing costs</h1>
+            <ExploreBudget signedIn={Boolean(session)} state={budgetState} />
           </div>
 
           <HousingSearchBar
@@ -267,7 +267,6 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
           />
         </header>
 
-        <ExploreBudget signedIn={Boolean(session)} state={budgetState} />
         <p className="comparison-hint">Select 2–3 homes to compare monthly costs side by side.</p>
         <HousingComparison
           options={comparisonOptions}
@@ -278,11 +277,9 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
 
         <div className="explore-workspace">
           <section className="explore-map" aria-label="Housing map">
-            <MapPanel
+            <TampereMap
               options={filteredOptions}
-              destinations={destinations}
               selectedHousingId={visibleSelectedHousingId}
-              selectedDestinationId={selectedDestinationId}
               onSelectHousing={setSelectedHousingId}
             />
           </section>
