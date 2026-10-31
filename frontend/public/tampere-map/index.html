@@ -41,6 +41,8 @@
   #map.editing .pin { cursor: grab; }
   #map .pin.dragging { cursor: grabbing; }
   #map .route-line { pointer-events: none; }
+  #map .poi-marker { transition: transform 0.12s ease; }
+  #map .poi-marker.hot { filter: brightness(1.15); }
   #lRender { transition: opacity .3s ease; pointer-events: none; }
   #map { touch-action: pan-y; cursor: grab; }
   #map.panning { cursor: grabbing; }
@@ -857,39 +859,44 @@ function drawPins(dist) {
   const [px, py] = SP(pj.lon, pj.lat);
   // pin bodies as obstacles
   for (const { xy: [x, y] } of pos) { const b = rect(x - 18, y - 52, 36, 56); PIN_BOX.push(b); OBST.push(b); }
-  const pjBox = rect(px - 24, py - 68, 48, 72); PIN_BOX.push(pjBox); OBST.push(pjBox);
-  for (const { p, xy: [x, y] } of pos) {
-    const g = el("g", { class: "pin", "data-id": p.id, "data-x": r1(x), "data-y": r1(y), tabindex: 0, role: "button",
-      "aria-label": p.name + ", " + (dist[p.id] || "") + ". Show details" }, pins);
-    const col = p.category === "location" ? C.pinLocation : C.pinPoi;
-    el("ellipse", { cx: r1(x), cy: r1(y), rx: 15, ry: 5, fill: "none", stroke: col, "stroke-width": 1.4, opacity: 0.55 }, g);
-    el("ellipse", { cx: r1(x), cy: r1(y), rx: 7, ry: 2.5, fill: "rgba(0,0,0,0.18)" }, g);
-    el("use", { href: "#pin", x: r1(x - 18), y: r1(y - 52), width: 36, height: 52, style: "color:" + col }, g);
-  }
-  if (SHOW_POI) {
-    const pg = el("g", { class: "pin", "data-id": PROJECT_ID, "data-x": r1(px), "data-y": r1(py), tabindex: 0, role: "button", "aria-label": pj.name + " (project). Show details" }, pins);
-    el("ellipse", { cx: r1(px), cy: r1(py), rx: 20, ry: 6.5, fill: "none", stroke: C.pinProject, "stroke-width": 1.6, opacity: 0.6 }, pg);
-    el("ellipse", { cx: r1(px), cy: r1(py), rx: 9, ry: 3, fill: "rgba(0,0,0,0.2)" }, pg);
-    el("use", { href: "#pin", x: r1(px - 23.4), y: r1(py - 67.6), width: 46.8, height: 67.6, style: "color:" + C.pinProject }, pg);
+  // Category colors for POI landmarks
+  const CAT_COLORS = { connectivity: "#3B82F6", hospital: "#EF4444", landmark: "#D97706" };
+  const CAT_ICONS = { connectivity: "T", hospital: "+", landmark: "\u2605" }; // T=transit, +=medical, ★=landmark
 
-    // project label: above the pin, nudged sideways if needed
-    const pl = el("text", { class: "h halo plabel", "data-id": PROJECT_ID, "font-size": 36, fill: C.pinProject, "text-anchor": "middle", "letter-spacing": 2, text: pj.name.toUpperCase() }, labels);
-    const pm = measure(pl);
-    let bestP = null;
-    for (const dx of [0, -60, 60, -120, 120]) {
-      const b = rect(px + dx - pm.w / 2, py - 80 - pm.h, pm.w, pm.h), c = cost(b, pjBox);
-      if (!bestP || c < bestP.c) bestP = { b, c, dx };
-      if (c === 0) break;
+  for (const { p, xy: [x, y] } of pos) {
+    if (p.category === "location") {
+      // Housing location pin — teal drop pin (unchanged)
+      const g = el("g", { class: "pin", "data-id": p.id, "data-x": r1(x), "data-y": r1(y), tabindex: 0, role: "button",
+        "aria-label": p.name + ", " + (dist[p.id] || "") + ". Show details" }, pins);
+      el("ellipse", { cx: r1(x), cy: r1(y), rx: 15, ry: 5, fill: "none", stroke: C.pinLocation, "stroke-width": 1.4, opacity: 0.55 }, g);
+      el("ellipse", { cx: r1(x), cy: r1(y), rx: 7, ry: 2.5, fill: "rgba(0,0,0,0.18)" }, g);
+      el("use", { href: "#pin", x: r1(x - 18), y: r1(y - 52), width: 36, height: 52, style: "color:" + C.pinLocation }, g);
+    } else {
+      // POI landmark — colored circle with icon letter
+      const col = CAT_COLORS[p.category] || C.pinPoi;
+      const icon = CAT_ICONS[p.category] || "\u2022";
+      const g = el("g", { class: "pin poi-marker", "data-id": p.id, "data-x": r1(x), "data-y": r1(y), tabindex: 0, role: "button",
+        "aria-label": p.name + ", " + (dist[p.id] || "") + ". Show details" }, pins);
+      // Hit area
+      el("circle", { cx: r1(x), cy: r1(y), r: 20, fill: "transparent" }, g);
+      // Shadow
+      el("circle", { cx: r1(x), cy: r1(y + 1.5), r: 13, fill: "rgba(0,0,0,0.15)" }, g);
+      // Circle body
+      el("circle", { cx: r1(x), cy: r1(y), r: 12, fill: col, stroke: "#FFFFFF", "stroke-width": 2.5 }, g);
+      // Icon letter
+      el("text", { x: r1(x), y: r1(y + 1), "font-size": p.category === "hospital" ? 18 : 13, "font-weight": 700,
+        fill: "#FFFFFF", "text-anchor": "middle", "dominant-baseline": "central",
+        class: "b", text: icon }, g);
     }
-    pl.setAttribute("x", r1(px + bestP.dx)); pl.setAttribute("y", r1(bestP.b.y + pm.h * 0.78));
-    OBST.push(bestP.b); LABEL_BOX.push(bestP.b);
   }
+  // Project pin removed — no GOODCODE marker
 
   // POI labels: try positions around each pin, then further out with a leader line
   for (const { p, xy: [x, y] } of pos) {
     const g = el("g", { class: "plabel", "data-id": p.id }, labels);
-    const t1 = el("text", { class: "b halo", "font-size": 19, "font-weight": 700, fill: C.heading, text: p.name }, g);
-    const t2 = el("text", { class: "b halo", "font-size": 17, "font-weight": 500, fill: C.body, text: dist[p.id] || "" }, g);
+    const labelCol = (p.category !== "location" && CAT_COLORS[p.category]) || C.heading;
+    const t1 = el("text", { class: "b halo", "font-size": 17, "font-weight": 700, fill: labelCol, text: p.name }, g);
+    const t2 = el("text", { class: "b halo", "font-size": 15, "font-weight": 500, fill: C.body, text: dist[p.id] || "" }, g);
     const m1 = measure(t1), m2 = measure(t2), lw = Math.max(m1.w, m2.w), lh = 44;
     const own = PIN_BOX[pos.findIndex(o => o.p === p)];
     const cands = [];
