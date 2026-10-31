@@ -1364,8 +1364,7 @@ function applyView() {
   clampView();
   mapView.setAttribute("transform", `matrix(${VIEW.k} 0 0 ${VIEW.k} ${r2(VIEW.tx)} ${r2(VIEW.ty)})`);
   if (Math.abs(VIEW.k - lastK) > 1e-6) { updateStrokes(); updateLOD(); lastK = VIEW.k; }
-  RENDER_ON = Math.abs(VIEW.k - 1) < 0.02 && Math.abs(VIEW.tx) < 3 && Math.abs(VIEW.ty) < 3;
-  $("lRender").style.opacity = RENDER_ON ? 1 : 0;
+  RENDER_ON = false;
   if (!frameReq) frameReq = requestAnimationFrame(() => {
     frameReq = 0;
     if (DIST) { clear("lRoadLabels"); clear("lHoods"); drawPins(DIST); restoreHighlight(); positionCard(); }
