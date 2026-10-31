@@ -212,9 +212,9 @@
   position: sticky;
   top: 0;
   min-width: 0;
-  max-height: calc(100svh - 210px);
+  height: calc(100svh - 140px);
   border-right: 1px solid var(--border);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .map-container,

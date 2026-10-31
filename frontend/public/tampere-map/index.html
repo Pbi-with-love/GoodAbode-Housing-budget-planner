@@ -187,10 +187,7 @@
       <g id="lLabels"></g>
     </g>
 
-    <g id="lLogo"></g>
-    <g id="lPanel"></g>
-    <g id="lRender"></g>
-    <g id="lFooter"></g>
+    <!-- Logo, panel, render, footer removed for embedded mode -->
   </svg>
   <div class="zoomctl" role="group" aria-label="Map view">
     <button id="zIn" type="button" aria-label="Zoom in">+</button>
@@ -641,8 +638,8 @@ const rect = (x, y, w, h) => ({ x, y, w, h });
 const inflate = (r, m) => rect(r.x - m, r.y - m, r.w + 2 * m, r.h + 2 * m);
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 const inBounds = r => r.x >= 12 && r.y >= 12 && r.x + r.w <= W - 12 && r.y + r.h <= MAP_H - 12;
-let RENDER_ON = true;   // the building render belongs to the default poster view only
-const zones = () => RENDER_ON ? [ZONE.logo, ZONE.panel, ZONE.render, ZONE.footer] : [ZONE.logo, ZONE.panel, ZONE.footer];
+let RENDER_ON = false;
+const zones = () => [ZONE.footer];
 function cost(r, ignore) {
   let c = inBounds(r) ? 0 : 1e6;
   for (const z of zones()) c += overlap(r, z) * 4;
@@ -848,10 +845,13 @@ function drawParcel(data) {
   const d = ring ? toPath(simplify(proj(ring), 0.5), true) : `M${x - 22},${y - 16}h44v32h-44Z`;
   el("path", { d, fill: "rgba(198,40,40,0.07)", stroke: C.pinProject, ...SW(2.5, "8 5"), "stroke-linejoin": "round" }, g);
 }
+let SHOW_POI = false;  // POI pins hidden by default; toggled via postMessage
 function drawPins(dist) {
   const pins = clear("lPins"), labels = clear("lLabels"), leaders = clear("lLeaders");
   PIN_BOX = []; LABEL_BOX = []; OBST = [];
-  const pj = MAP_DATA.project, list = MAP_DATA.pins.filter(p => p.showOnMap);
+  const pj = MAP_DATA.project;
+  // Filter: show locations always, show POI/project only when SHOW_POI is true
+  const list = MAP_DATA.pins.filter(p => p.showOnMap && (SHOW_POI || p.category === "location"));
   const onScreen = ([x, y]) => x > -40 && x < W + 40 && y > -10 && y < MAP_H + 70;
   const pos = list.map(p => ({ p, xy: SP(p.lon, p.lat) })).filter(o => onScreen(o.xy));
   const [px, py] = SP(pj.lon, pj.lat);
@@ -866,22 +866,24 @@ function drawPins(dist) {
     el("ellipse", { cx: r1(x), cy: r1(y), rx: 7, ry: 2.5, fill: "rgba(0,0,0,0.18)" }, g);
     el("use", { href: "#pin", x: r1(x - 18), y: r1(y - 52), width: 36, height: 52, style: "color:" + col }, g);
   }
-  const pg = el("g", { class: "pin", "data-id": PROJECT_ID, "data-x": r1(px), "data-y": r1(py), tabindex: 0, role: "button", "aria-label": pj.name + " (project). Show details" }, pins);
-  el("ellipse", { cx: r1(px), cy: r1(py), rx: 20, ry: 6.5, fill: "none", stroke: C.pinProject, "stroke-width": 1.6, opacity: 0.6 }, pg);
-  el("ellipse", { cx: r1(px), cy: r1(py), rx: 9, ry: 3, fill: "rgba(0,0,0,0.2)" }, pg);
-  el("use", { href: "#pin", x: r1(px - 23.4), y: r1(py - 67.6), width: 46.8, height: 67.6, style: "color:" + C.pinProject }, pg);
+  if (SHOW_POI) {
+    const pg = el("g", { class: "pin", "data-id": PROJECT_ID, "data-x": r1(px), "data-y": r1(py), tabindex: 0, role: "button", "aria-label": pj.name + " (project). Show details" }, pins);
+    el("ellipse", { cx: r1(px), cy: r1(py), rx: 20, ry: 6.5, fill: "none", stroke: C.pinProject, "stroke-width": 1.6, opacity: 0.6 }, pg);
+    el("ellipse", { cx: r1(px), cy: r1(py), rx: 9, ry: 3, fill: "rgba(0,0,0,0.2)" }, pg);
+    el("use", { href: "#pin", x: r1(px - 23.4), y: r1(py - 67.6), width: 46.8, height: 67.6, style: "color:" + C.pinProject }, pg);
 
-  // project label: above the pin, nudged sideways if needed
-  const pl = el("text", { class: "h halo plabel", "data-id": PROJECT_ID, "font-size": 36, fill: C.pinProject, "text-anchor": "middle", "letter-spacing": 2, text: pj.name.toUpperCase() }, labels);
-  const pm = measure(pl);
-  let bestP = null;
-  for (const dx of [0, -60, 60, -120, 120]) {
-    const b = rect(px + dx - pm.w / 2, py - 80 - pm.h, pm.w, pm.h), c = cost(b, pjBox);
-    if (!bestP || c < bestP.c) bestP = { b, c, dx };
-    if (c === 0) break;
+    // project label: above the pin, nudged sideways if needed
+    const pl = el("text", { class: "h halo plabel", "data-id": PROJECT_ID, "font-size": 36, fill: C.pinProject, "text-anchor": "middle", "letter-spacing": 2, text: pj.name.toUpperCase() }, labels);
+    const pm = measure(pl);
+    let bestP = null;
+    for (const dx of [0, -60, 60, -120, 120]) {
+      const b = rect(px + dx - pm.w / 2, py - 80 - pm.h, pm.w, pm.h), c = cost(b, pjBox);
+      if (!bestP || c < bestP.c) bestP = { b, c, dx };
+      if (c === 0) break;
+    }
+    pl.setAttribute("x", r1(px + bestP.dx)); pl.setAttribute("y", r1(bestP.b.y + pm.h * 0.78));
+    OBST.push(bestP.b); LABEL_BOX.push(bestP.b);
   }
-  pl.setAttribute("x", r1(px + bestP.dx)); pl.setAttribute("y", r1(bestP.b.y + pm.h * 0.78));
-  OBST.push(bestP.b); LABEL_BOX.push(bestP.b);
 
   // POI labels: try positions around each pin, then further out with a leader line
   for (const { p, xy: [x, y] } of pos) {
@@ -1069,7 +1071,7 @@ $("fileInput").addEventListener("change", async ev => {
     else throw new Error("not an Overpass JSON or GeoJSON file");
     if (!data.roads.length) throw new Error("no streets found in this file");
     data.lakesFound = 2; data.detailBoxes = [canvasBBox()]; data.cityLoaded = true;
-    if (!DIST) { setupProjection(); DIST = await computeDistances(); drawPanel(DIST); }
+    if (!DIST) { setupProjection(); DIST = await computeDistances(); }
     cacheSet(dataKey(), packData(data));
     renderWithData(data, "Imported " + file.name + ". Saved for next time.");
   } catch (e) { setStatus("Import failed: " + e.message + "."); }
@@ -1099,12 +1101,11 @@ async function run(force) {
   try {
     setupProjection(); updateLocationVisibility();
     try { await document.fonts.ready; } catch (e) {}
-    drawLogo(); drawFooter(); drawRender();
+    // Skip logo, panel, footer, render — embedded mode
     setStatus("Calculating distances…");
     const distP = computeDistances();
     const dataP = loadMapData(force).then(d => ({ d }), e => ({ e }));
     const dist = DIST = await distP;
-    drawPanel(dist);
     drawPins(dist); drawParcel(null);
     showNotice("Loading streets and water from OpenStreetMap. This takes a few seconds the first time.");
     const res = await dataP;
@@ -1500,7 +1501,7 @@ async function ensureDetail() {
 
 let distTimer = null;
 function redrawOverlays() {
-  drawPanel(DIST); drawParcel(LAST_DATA); drawPins(DIST);
+  drawParcel(LAST_DATA); drawPins(DIST);
   if (LAST_DATA) { drawNeighbourhoods(); drawRoadLabels(); }
   restoreHighlight();
 }
@@ -1632,6 +1633,8 @@ window.addEventListener("message", async e => {
     else if (m.type === "tampere-map:remove-location") result = await TampereMap.removeLocation(m.id);
     else if (m.type === "tampere-map:clear-locations") result = await TampereMap.clearLocations();
     else if (m.type === "tampere-map:get-locations") result = TampereMap.getLocations();
+    else if (m.type === "tampere-map:show-poi") { SHOW_POI = !!m.show; if (DIST) { drawPins(DIST); drawNeighbourhoods(); drawRoadLabels(); restoreHighlight(); } result = { show: SHOW_POI }; }
+    else if (m.type === "tampere-map:highlight") { const id = m.id || null; if (id) setHot(id, true); result = true; }
     else return;
     reply({ ok: true, result });
   } catch (err) { reply({ ok: false, error: err.message }); }
