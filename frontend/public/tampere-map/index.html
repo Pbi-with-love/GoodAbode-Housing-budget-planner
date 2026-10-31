@@ -1354,7 +1354,14 @@ function inZone(x, y, z) { return x >= z.x && x <= z.x + z.w && y >= z.y && y <=
 function inViewClear(p) { const [x, y] = SP(p.lon, p.lat); return x >= 40 && x <= W - 40 && y >= 90 && y <= MAP_H - 20 && !inZone(x, y, ZONE.panel) && !(RENDER_ON && inZone(x, y, ZONE.render)); }
 function clampView() {
   const k = VIEW.k = Math.max(K_MIN, Math.min(K_MAX, VIEW.k)), A = AREA_PX;
-  const fit = (t, a0, a1, span) => { const w = k * (a1 - a0); return w <= span ? (span - w) / 2 - k * a0 : Math.min(-k * a0, Math.max(span - k * a1, t)); };
+  // Allow free panning within area bounds + generous padding (200px)
+  // When area fits on screen, allow panning up to half the screen past center
+  const pad = 200;
+  const fit = (t, a0, a1, span) => {
+    const lo = Math.min(span / 2 - k * a0, span - k * a1 + pad);
+    const hi = Math.max(span / 2 - k * a1, -k * a0 - pad);
+    return Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), t));
+  };
   VIEW.tx = fit(VIEW.tx, A.x0, A.x1, W); VIEW.ty = fit(VIEW.ty, A.y0, A.y1, MAP_H);
 }
 function updateStrokes() {
