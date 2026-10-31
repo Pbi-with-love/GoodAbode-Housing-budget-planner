@@ -894,29 +894,29 @@ function drawPins(dist) {
   // POI labels: try positions around each pin, then further out with a leader line
   for (const { p, xy: [x, y] } of pos) {
     const g = el("g", { class: "plabel", "data-id": p.id }, labels);
-    const labelCol = (p.category !== "location" && CAT_COLORS[p.category]) || C.heading;
-    const t1 = el("text", { class: "b halo", "font-size": 17, "font-weight": 700, fill: labelCol, text: p.name }, g);
-    const t2 = el("text", { class: "b halo", "font-size": 15, "font-weight": 500, fill: C.body, text: dist[p.id] || "" }, g);
-    const m1 = measure(t1), m2 = measure(t2), lw = Math.max(m1.w, m2.w), lh = 38;
     const isPoi = p.category !== "location";
+    // Short label only: POI → first word of name, housing → price only (from address field "€780 · ...")
+    const shortName = isPoi ? p.name.split(/\s+/)[0] : (p.name || "").replace(/\s·.*/, "");
+    const labelCol = (isPoi && CAT_COLORS[p.category]) || C.heading;
+    const t1 = el("text", { class: "b halo", "font-size": isPoi ? 14 : 15, "font-weight": 700, fill: labelCol, text: shortName }, g);
+    const m1 = measure(t1), lw = m1.w, lh = 22;
     const own = PIN_BOX[pos.findIndex(o => o.p === p)];
     const cands = [];
-    // Tighter offsets for small circle POI markers (12px radius)
-    const gap = isPoi ? 16 : 24;   // distance from pin center to label edge
-    const step = isPoi ? 20 : 34;  // how far each fallback tier pushes labels
+    const gap = isPoi ? 16 : 24;
+    const step = isPoi ? 18 : 28;
     for (const k of [0, 1]) {
       const o = k * step;
-      cands.push({ a: "middle", b: rect(x - lw / 2, y + gap + o, lw, lh), k });       // below
-      cands.push({ a: "start", b: rect(x + gap + o, y - lh / 2, lw, lh), k });         // right
-      cands.push({ a: "end", b: rect(x - gap - o - lw, y - lh / 2, lw, lh), k });      // left
-      cands.push({ a: "middle", b: rect(x - lw / 2, y - gap - lh - o, lw, lh), k });   // above
+      cands.push({ a: "middle", b: rect(x - lw / 2, y + gap + o, lw, lh), k });
+      cands.push({ a: "start", b: rect(x + gap + o, y - lh / 2, lw, lh), k });
+      cands.push({ a: "end", b: rect(x - gap - o - lw, y - lh / 2, lw, lh), k });
+      cands.push({ a: "middle", b: rect(x - lw / 2, y - gap - lh - o, lw, lh), k });
     }
     let best = null;
     for (const c of cands) { const raw = cost(c.b, own), v = raw + c.k * 60; if (!best || v < best.v) best = { ...c, v, raw }; if (v === 0) break; }
-    if (best.raw > 200000) { g.remove(); continue; }   // too much overlap: skip label
+    if (best.raw > 200000) { g.remove(); continue; }
     const b = best.b, tx = best.a === "middle" ? b.x + b.w / 2 : best.a === "start" ? b.x : b.x + b.w;
-    for (const t of [t1, t2]) { t.setAttribute("x", r1(tx)); t.setAttribute("text-anchor", best.a); }
-    t1.setAttribute("y", r1(b.y + 16)); t2.setAttribute("y", r1(b.y + 34));
+    t1.setAttribute("x", r1(tx)); t1.setAttribute("text-anchor", best.a);
+    t1.setAttribute("y", r1(b.y + 16));
     OBST.push(b); LABEL_BOX.push(b);
   }
 }
