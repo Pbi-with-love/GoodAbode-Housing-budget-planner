@@ -43,6 +43,10 @@
   #map .route-line { pointer-events: none; }
   #map .poi-marker { transition: transform 0.12s ease; }
   #map .poi-marker.hot { filter: brightness(1.15); }
+  @keyframes pulse-ring { 0% { r: 18; opacity: 0.7; } 100% { r: 40; opacity: 0; } }
+  #map .focus-ring { fill: none; stroke: #C62828; stroke-width: 3; opacity: 0; pointer-events: none; }
+  #map .focus-ring.active { animation: pulse-ring 1.2s ease-out infinite; }
+  @media (prefers-reduced-motion: reduce) { #map .focus-ring.active { animation: none; r: 28; opacity: 0.4; } }
   #lRender { transition: opacity .3s ease; pointer-events: none; }
   #map { touch-action: pan-y; cursor: grab; }
   #map.panning { cursor: grabbing; }
@@ -1144,7 +1148,7 @@ function nodesFor(id) { return svg.querySelectorAll(`[data-id="${CSS.escape(id)}
 function scalePin(n, on) {
   if (!n.classList.contains("pin") || n.classList.contains("dragging") || n.classList.contains("poi-marker")) return;
   const x = +n.dataset.x, y = +n.dataset.y;
-  if (on) n.setAttribute("transform", `translate(${x} ${y}) scale(1.18) translate(${-x} ${-y})`); else n.removeAttribute("transform");
+  if (on) n.setAttribute("transform", `translate(${x} ${y}) scale(1.3) translate(${-x} ${-y})`); else n.removeAttribute("transform");
 }
 function setHot(id, on) { if (id) nodesFor(id).forEach(n => { n.classList.toggle("hot", on); scalePin(n, on); }); }
 function restoreHighlight() { svg.querySelectorAll(".hot").forEach(n => { n.classList.remove("hot"); scalePin(n, false); }); setHot(openId, true); setHot(hoverId, true); }
@@ -1649,6 +1653,36 @@ window.addEventListener("message", async e => {
     else if (m.type === "tampere-map:get-locations") result = TampereMap.getLocations();
     else if (m.type === "tampere-map:show-poi") { SHOW_POI = !!m.show; if (DIST) { drawPins(DIST); drawNeighbourhoods(); drawRoadLabels(); restoreHighlight(); } result = { show: SHOW_POI }; }
     else if (m.type === "tampere-map:highlight") { const id = m.id || null; if (id) setHot(id, true); result = true; }
+    else if (m.type === "tampere-map:focus-pin") {
+      // Clear all highlights and pulse rings
+      if (hoverId) setHot(hoverId, false);
+      if (openId) setHot(openId, false);
+      hoverId = null; openId = null;
+      closeCard();
+      svg.querySelectorAll(".focus-ring").forEach(n => n.remove());
+      const id = m.id || null;
+      if (id) {
+        const p = place(id);
+        if (p) {
+          // Highlight just this pin
+          setHot(id, true); hoverId = id;
+          // Pan to center on this pin
+          const [mx, my] = P(p.lon, p.lat);
+          const k = Math.max(VIEW.k, 1.3);
+          const [vk, vtx, vty] = viewFor(k, mx, my);
+          await animateTo(vk, vtx, vty, 400);
+          // Add pulsing red ring at pin screen position (re-project after pan)
+          const [sx, sy] = SP(p.lon, p.lat);
+          const ring = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          ring.setAttribute("cx", sx); ring.setAttribute("cy", sy); ring.setAttribute("r", "18");
+          ring.setAttribute("class", "focus-ring active");
+          $("lPins").appendChild(ring);
+          // Remove ring after a few pulses
+          setTimeout(() => ring.remove(), 4000);
+        }
+      }
+      result = true;
+    }
     else return;
     reply({ ok: true, result });
   } catch (err) { reply({ ok: false, error: err.message }); }

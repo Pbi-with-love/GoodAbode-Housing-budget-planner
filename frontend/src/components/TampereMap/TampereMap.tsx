@@ -64,13 +64,16 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
     w.postMessage({ type: "tampere-map:show-poi", show: showPOI }, "*");
   }, [showPOI, mapReady]);
 
-  // ── Highlight selected housing ────────────────────────────────────
+  // ── Focus selected housing — zoom + pulse ring ─────────────────────
 
   useEffect(() => {
     if (!mapReady) return;
     const w = iframeRef.current?.contentWindow;
     if (!w) return;
-    w.postMessage({ type: "tampere-map:highlight", id: selectedHousingId ? "loc:" + selectedHousingId : null }, "*");
+    w.postMessage({
+      type: "tampere-map:focus-pin",
+      id: selectedHousingId ? "loc:" + selectedHousingId : null,
+    }, "*");
   }, [selectedHousingId, mapReady]);
 
   // ── Render ────────────────────────────────────────────────────────
