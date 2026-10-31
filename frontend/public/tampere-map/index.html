@@ -624,12 +624,13 @@ async function fetchLakes() {
 async function loadMapData(force) {
   const key = dataKey();
   if (!force) { const c = cacheGet(key); if (c) return unpackData(c); }
-  setStatus("Loading map data…");
-  // Load pre-processed data (already run through processOverpass)
-  const data = await fetchJSON("/data/tampere-map.json", {}, 30000);
+  setStatus("Loading full city data…");
+  // Load raw Overpass export and process client-side (full 27MB for complete city)
+  const json = await fetchJSON("/tampere-map/export.json", {}, 60000);
+  const data = processOverpass(json);
   data.detailBoxes = [canvasBBox()];
   data.cityLoaded = true;
-  if (data.lakesFound === undefined) data.lakesFound = 0;
+  data.lakesFound = 0;
   cacheSet(key, packData(data));
   return data;
 }
