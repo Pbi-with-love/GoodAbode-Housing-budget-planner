@@ -212,7 +212,7 @@
   position: sticky;
   top: 0;
   min-width: 0;
-  height: calc(100svh - 72px);
+  height: calc(100svh);
   border-right: 1px solid var(--border);
   overflow: hidden;
 }
@@ -238,8 +238,9 @@
 
 .housing-results {
   min-width: 0;
-  height: 100%;
-  max-height: calc(100svh - 210px);
+  height: 100svh;
+  position: sticky;
+  top: 0;
   padding: 20px;
   overflow-y: auto;
   background: var(--bg);
