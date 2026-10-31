@@ -897,28 +897,26 @@ function drawPins(dist) {
     const labelCol = (p.category !== "location" && CAT_COLORS[p.category]) || C.heading;
     const t1 = el("text", { class: "b halo", "font-size": 17, "font-weight": 700, fill: labelCol, text: p.name }, g);
     const t2 = el("text", { class: "b halo", "font-size": 15, "font-weight": 500, fill: C.body, text: dist[p.id] || "" }, g);
-    const m1 = measure(t1), m2 = measure(t2), lw = Math.max(m1.w, m2.w), lh = 44;
+    const m1 = measure(t1), m2 = measure(t2), lw = Math.max(m1.w, m2.w), lh = 38;
+    const isPoi = p.category !== "location";
     const own = PIN_BOX[pos.findIndex(o => o.p === p)];
     const cands = [];
-    for (const k of [0, 1, 2]) {
-      const o = k * 34;
-      cands.push({ a: "middle", b: rect(x - lw / 2, y + 10 + o, lw, lh), k });
-      cands.push({ a: "start", b: rect(x + 24 + o, y - 26 - lh / 2, lw, lh), k });
-      cands.push({ a: "end", b: rect(x - 24 - o - lw, y - 26 - lh / 2, lw, lh), k });
-      cands.push({ a: "middle", b: rect(x - lw / 2, y - 60 - lh - o, lw, lh), k });
-      cands.push({ a: "start", b: rect(x + 14 + o, y + 6 + o / 2, lw, lh), k });
-      cands.push({ a: "end", b: rect(x - 14 - o - lw, y + 6 + o / 2, lw, lh), k });
+    // Tighter offsets for small circle POI markers (12px radius)
+    const gap = isPoi ? 16 : 24;   // distance from pin center to label edge
+    const step = isPoi ? 20 : 34;  // how far each fallback tier pushes labels
+    for (const k of [0, 1]) {
+      const o = k * step;
+      cands.push({ a: "middle", b: rect(x - lw / 2, y + gap + o, lw, lh), k });       // below
+      cands.push({ a: "start", b: rect(x + gap + o, y - lh / 2, lw, lh), k });         // right
+      cands.push({ a: "end", b: rect(x - gap - o - lw, y - lh / 2, lw, lh), k });      // left
+      cands.push({ a: "middle", b: rect(x - lw / 2, y - gap - lh - o, lw, lh), k });   // above
     }
     let best = null;
-    for (const c of cands) { const raw = cost(c.b, own), v = raw + c.k * 40; if (!best || v < best.v) best = { ...c, v, raw }; if (v === 0) break; }
-    if (p.category === "location" && best.raw > 0) { g.remove(); continue; }   // no free spot: pin only, details on click
+    for (const c of cands) { const raw = cost(c.b, own), v = raw + c.k * 60; if (!best || v < best.v) best = { ...c, v, raw }; if (v === 0) break; }
+    if (best.raw > 200000) { g.remove(); continue; }   // too much overlap: skip label
     const b = best.b, tx = best.a === "middle" ? b.x + b.w / 2 : best.a === "start" ? b.x : b.x + b.w;
     for (const t of [t1, t2]) { t.setAttribute("x", r1(tx)); t.setAttribute("text-anchor", best.a); }
-    t1.setAttribute("y", r1(b.y + 18)); t2.setAttribute("y", r1(b.y + 40));
-    if (best.k > 0) {
-      const lx = Math.max(b.x, Math.min(x, b.x + b.w)), ly = b.y > y ? b.y - 2 : b.y + b.h + 2;
-      el("line", { x1: r1(x), y1: r1(y - 26), x2: r1(lx), y2: r1(ly), stroke: C.separator, "stroke-width": 1.3 }, leaders);
-    }
+    t1.setAttribute("y", r1(b.y + 16)); t2.setAttribute("y", r1(b.y + 34));
     OBST.push(b); LABEL_BOX.push(b);
   }
 }
