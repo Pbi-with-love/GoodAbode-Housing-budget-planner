@@ -12,8 +12,8 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const INPUT = resolve(__dirname, "../example/tampere-map/export.json");
-const OUTPUT = resolve(__dirname, "../public/data/tampere-map.json");
+const INPUT = resolve(__dirname, "../public/tampere-map/export.json");
+const OUTPUT = resolve(__dirname, "../public/tampere-map/processed.json");
 
 // --- Classification ---
 
