@@ -1144,7 +1144,7 @@ const routeCache = new Map();
 function place(id) { return id === PROJECT_ID ? { ...MAP_DATA.project, id, isProject: true } : MAP_DATA.pins.find(p => p.id === id); }
 function nodesFor(id) { return svg.querySelectorAll(`[data-id="${CSS.escape(id)}"]`); }
 function scalePin(n, on) {
-  if (!n.classList.contains("pin") || n.classList.contains("dragging")) return;
+  if (!n.classList.contains("pin") || n.classList.contains("dragging") || n.classList.contains("poi-marker")) return;
   const x = +n.dataset.x, y = +n.dataset.y;
   if (on) n.setAttribute("transform", `translate(${x} ${y}) scale(1.18) translate(${-x} ${-y})`); else n.removeAttribute("transform");
 }
