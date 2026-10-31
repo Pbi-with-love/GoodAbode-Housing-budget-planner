@@ -26,6 +26,7 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
       if (!m || typeof m !== "object" || typeof m.type !== "string") return;
       if (m.type === "tampere-map:ready") setMapReady(true);
       if (m.type === "tampere-map:pin-click" && m.sourceId) onSelectHousing(String(m.sourceId));
+      if (m.type === "tampere-map:card-closed") onSelectHousing("");
     };
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
