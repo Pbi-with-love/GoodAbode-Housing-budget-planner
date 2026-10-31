@@ -325,7 +325,7 @@ function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapP
       const dy = pt.y - pan.y;
       if (!pan.moved && Math.hypot(dx, dy) > 5) {
         pan.moved = true;
-        try { svg.setPointerCapture(e.pointerId); } catch {}
+        try { svg.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         svg.classList.add("panning");
       }
       if (pan.moved) {

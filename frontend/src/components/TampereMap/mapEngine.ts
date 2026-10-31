@@ -411,8 +411,6 @@ export default class MapEngine {
   }
 
   private updateStrokes(): void {
-    const k = this.VIEW.k;
-    const inv = 1 / k;
     // Scale road stroke widths inversely so they stay constant screen size
     const roads = this.layers["lRoads"];
     if (roads) {
@@ -770,7 +768,7 @@ export default class MapEngine {
 
   // ── Drawing: pins in screen space (outside mapView) ───────────────
 
-  private drawPins(dist: Record<string, string>): void {
+  private drawPins(_dist: Record<string, string>): void {
     const pins = this.layer("lPins");
     const labels = this.layer("lLabels");
     clear(this.layers["lLeaders"]);

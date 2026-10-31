@@ -187,7 +187,6 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     ? selectedHousingId
     : (filteredOptions[0]?.id ?? null);
 
-  const selectedDestinationId = appliedFilters.destinationId || null;
   const comparisonOptions = comparedIds.flatMap((id) => {
     const option = options.find((item) => item.id === id);
     return option ? [option] : [];
