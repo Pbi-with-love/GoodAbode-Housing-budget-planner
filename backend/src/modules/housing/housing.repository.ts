@@ -92,7 +92,7 @@ export class HousingRepository {
     const rows = await this.sql<ImageRow[]>`
       SELECT id, housing_id, image_url, display_order
       FROM housing_images
-      WHERE housing_id = ANY(${this.sql.array(housingIds)})
+      WHERE housing_id = ANY(${this.sql.array(housingIds)}::uuid[])
       ORDER BY housing_id, display_order, id
     `;
     for (const row of rows) {
@@ -119,7 +119,7 @@ export class HousingRepository {
       SELECT ha.housing_id, a.id, a.name
       FROM amenities a
       JOIN housing_amenities ha ON ha.amenity_id = a.id
-      WHERE ha.housing_id = ANY(${this.sql.array(housingIds)})
+      WHERE ha.housing_id = ANY(${this.sql.array(housingIds)}::uuid[])
       ORDER BY ha.housing_id, a.name
     `;
     for (const row of rows) {
