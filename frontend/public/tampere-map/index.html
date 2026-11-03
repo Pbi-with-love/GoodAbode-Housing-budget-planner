@@ -21,7 +21,7 @@
   .toolbar button:focus-visible { outline: 3px solid #C62828; outline-offset: 2px; }
   .toolbar .status { font-size: 13px; opacity: .8; margin-left: auto; }
   .poster { position: relative; max-width: none; margin: 0; padding: 0; height: 100vh; overflow: hidden; }
-  .poster svg { display: block; width: 100%; height: auto; box-shadow: 0 10px 40px rgba(0,0,0,.18); }
+  .poster svg { display: block; width: 100%; height: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.18); }
   .notice { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%);
     max-width: 80%; background: rgba(243,235,221,.95); color: #4A4038; border: 1px solid #C9BFAE;
     border-radius: 10px; padding: 14px 18px; font-size: 14px; line-height: 1.45; text-align: center; }
@@ -130,7 +130,7 @@
 </div>
 
 <div class="poster">
-  <svg id="map" viewBox="0 0 1200 1500" xmlns="http://www.w3.org/2000/svg"
+  <svg id="map" viewBox="0 0 1200 1380" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"
        xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-labelledby="mapTitle">
     <title id="mapTitle">Location map of the project in central Tampere</title>
     <defs>
@@ -284,7 +284,7 @@ const MAP_DATA = {
 "use strict";
 const NS = "http://www.w3.org/2000/svg", XLINK = "http://www.w3.org/1999/xlink";
 const C = MAP_DATA.colors;
-const W = 1200, H = 1500, MAP_H = 1380;
+const W = 1200, H = 1380, MAP_H = 1380;
 const CACHE_VERSION = "v5";
 const $ = id => document.getElementById(id);
 const statusEl = $("status"), noticeEl = $("notice");
@@ -345,7 +345,8 @@ function setupArea() {
   const a = MAP_DATA.area, [x0, y0] = P(a.w, a.n), [x1, y1] = P(a.e, a.s);
   AREA_PX = { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
   CLIP = { x0: x0 - 60, y0: y0 - 60, x1: x1 + 60, y1: y1 + 60 };
-  K_MIN = Math.min(1, Math.min(W / AREA_PX.w, MAP_H / AREA_PX.h));
+  const viewport = viewportBox();
+  K_MIN = Math.max(viewport.w / AREA_PX.w, viewport.h / AREA_PX.h);
 }
 function canvasBBox(margin = 80) {
   const [w, n] = Pinv(-margin, -margin), [e, s] = Pinv(W + margin, MAP_H + margin);
@@ -1360,17 +1361,23 @@ svg.addEventListener("pointercancel", endDrag);
 const mapView = $("mapView"), hint = $("hint");
 function inZone(x, y, z) { return x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h; }
 function inViewClear(p) { const [x, y] = SP(p.lon, p.lat); return x >= 40 && x <= W - 40 && y >= 90 && y <= MAP_H - 20 && !inZone(x, y, ZONE.panel) && !(RENDER_ON && inZone(x, y, ZONE.render)); }
+// The SVG fills its frame with slice scaling; only this rectangle is visible.
+function viewportBox() {
+  const bounds = svg.getBoundingClientRect();
+  const scale = Math.max(bounds.width / W, bounds.height / MAP_H) || 1;
+  const w = bounds.width / scale || W, h = bounds.height / scale || MAP_H;
+  return { x: (W - w) / 2, y: (MAP_H - h) / 2, w, h };
+}
 function clampView() {
+  const viewport = viewportBox();
+  K_MIN = Math.max(viewport.w / AREA_PX.w, viewport.h / AREA_PX.h);
   const k = VIEW.k = Math.max(K_MIN, Math.min(K_MAX, VIEW.k)), A = AREA_PX;
-  // Allow free panning within area bounds + generous padding (200px)
-  // When area fits on screen, allow panning up to half the screen past center
-  const pad = 200;
-  const fit = (t, a0, a1, span) => {
-    const lo = Math.min(span / 2 - k * a0, span - k * a1 + pad);
-    const hi = Math.max(span / 2 - k * a1, -k * a0 - pad);
-    return Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), t));
+  const fit = (t, a0, a1, start, span) => {
+    const lo = start + span - k * a1, hi = start - k * a0;
+    return Math.max(lo, Math.min(hi, t));
   };
-  VIEW.tx = fit(VIEW.tx, A.x0, A.x1, W); VIEW.ty = fit(VIEW.ty, A.y0, A.y1, MAP_H);
+  VIEW.tx = fit(VIEW.tx, A.x0, A.x1, viewport.x, viewport.w);
+  VIEW.ty = fit(VIEW.ty, A.y0, A.y1, viewport.y, viewport.h);
 }
 function updateStrokes() {
   const f = Math.pow(VIEW.k, 0.6) / VIEW.k;
@@ -1420,19 +1427,21 @@ function animateTo(k, tx, ty, ms = 380) {
     requestAnimationFrame(step);
   });
 }
-function viewFor(k, cx, cy, sx = 760, sy = 430) { return [k, sx - k * cx, sy - k * cy]; }   // put map point (cx,cy) at screen (sx,sy)
+function viewFor(k, cx, cy, sx = W / 2, sy = H / 2) { return [k, sx - k * cx, sy - k * cy]; }
 function centerOn(p) { const [x, y] = P(p.lon, p.lat); const k = Math.max(VIEW.k, 1); return animateTo(...viewFor(k, x, y)); }
 function fitTo(places) {
   const pts = places.map(p => P(p.lon, p.lat)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const box = { x: 90, y: 160, w: 1020, h: 560 };                       // keep clear of panel and render
+  const viewport = viewportBox();
+  const box = { x: viewport.x + 50, y: viewport.y + 70, w: viewport.w - 100, h: viewport.h - 140 };
   const k = Math.max(K_MIN, Math.min(K_MAX, Math.min(box.w / Math.max(x1 - x0, 1), box.h / Math.max(y1 - y0, 1))));
   return animateTo(...viewFor(k, (x0 + x1) / 2, (y0 + y1) / 2, box.x + box.w / 2, box.y + box.h / 2));
 }
-$("zIn").addEventListener("click", () => { const [k, tx, ty] = [Math.min(K_MAX, VIEW.k * 1.6), 0, 0]; const g = k / VIEW.k; animateTo(k, 600 - (600 - VIEW.tx) * g, 560 - (560 - VIEW.ty) * g); });
-$("zOut").addEventListener("click", () => { const k = Math.max(K_MIN, VIEW.k / 1.6), g = k / VIEW.k; animateTo(k, 600 - (600 - VIEW.tx) * g, 560 - (560 - VIEW.ty) * g); });
+$("zIn").addEventListener("click", () => zoomAt(W / 2, MAP_H / 2, 1.6));
+$("zOut").addEventListener("click", () => zoomAt(W / 2, MAP_H / 2, 1 / 1.6));
 $("zCity").addEventListener("click", () => { closeCard(); const A = AREA_PX; animateTo(K_MIN, (W - K_MIN * A.w) / 2 - K_MIN * A.x0, (MAP_H - K_MIN * A.h) / 2 - K_MIN * A.y0, 520); });
-$("zReset").addEventListener("click", () => animateTo(1, 0, 0, 520));
+$("zReset").addEventListener("click", () => { const [x, y] = P(MAP_DATA.project.lon, MAP_DATA.project.lat); animateTo(...viewFor(Math.max(1, K_MIN), x, y), 520); });
+new ResizeObserver(() => { if (AREA_PX) applyView(); }).observe(svg);
 
 let hintTimer = 0;
 svg.addEventListener("wheel", e => {

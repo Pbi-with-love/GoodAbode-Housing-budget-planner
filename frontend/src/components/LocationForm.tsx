@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { FormStatus } from "../lib/housing";
 import type { LocationDraft } from "../lib/location";
+import LocationPicker, { type MapPosition } from "./LocationPicker";
 
 type LocationFormProps = {
   initial?: LocationDraft;
@@ -23,25 +24,26 @@ function LocationForm({
   const [city, setCity] = useState(initial?.city ?? "");
   const [postalCode, setPostalCode] = useState(initial?.postal_code ?? "");
   const [country, setCountry] = useState(initial?.country ?? "");
-  const [latitude, setLatitude] = useState(
-    initial ? String(initial.latitude) : "",
-  );
-  const [longitude, setLongitude] = useState(
-    initial ? String(initial.longitude) : "",
-  );
+  const [position, setPosition] = useState<MapPosition | null>(initial ?? null);
+  const [positionError, setPositionError] = useState("");
 
   const submitting = status === "submitting";
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (!position) {
+      setPositionError("Choose a position on the map before saving.");
+      return;
+    }
+
     onSubmit({
       address: address.trim(),
       city: city.trim(),
       postal_code: postalCode.trim(),
       country: country.trim(),
-      latitude: Number(latitude),
-      longitude: Number(longitude),
+      latitude: position.latitude,
+      longitude: position.longitude,
     });
   }
 
@@ -100,42 +102,12 @@ function LocationForm({
           />
         </div>
 
-        <div className="location-form__field">
-          <label htmlFor="location-latitude">Latitude</label>
-          <input
-            id="location-latitude"
-            name="latitude"
-            type="number"
-            inputMode="decimal"
-            step="any"
-            min="-90"
-            max="90"
-            required
-            value={latitude}
-            onChange={(event) => setLatitude(event.target.value)}
-          />
-        </div>
-
-        <div className="location-form__field">
-          <label htmlFor="location-longitude">Longitude</label>
-          <input
-            id="location-longitude"
-            name="longitude"
-            type="number"
-            inputMode="decimal"
-            step="any"
-            min="-180"
-            max="180"
-            required
-            value={longitude}
-            onChange={(event) => setLongitude(event.target.value)}
-          />
-        </div>
+        <LocationPicker value={position} onChange={(next) => { setPosition(next); setPositionError(""); }} />
       </div>
 
-      {errorMessage && (
+      {(errorMessage || positionError) && (
         <p className="location-form__error" role="alert">
-          {errorMessage}
+          {positionError || errorMessage}
         </p>
       )}
 
