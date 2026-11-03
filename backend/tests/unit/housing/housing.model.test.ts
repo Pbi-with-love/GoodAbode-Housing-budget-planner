@@ -46,6 +46,19 @@ describe('total()', () => {
 });
 
 describe('summarize()', () => {
+  it('reports the monthly cost per square metre', () => {
+    const result = summarize(makeOption());
+
+    expect(result.total).toBe(930);
+    expect(result.cost_per_m2).toBe(17.06);
+  });
+
+  it('does not divide by zero when size is missing', () => {
+    const result = summarize(makeOption({ size_m2: 0 }));
+
+    expect(result.cost_per_m2).toBe(0);
+  });
+
   it('returns status "no_budget" when no budget is provided', () => {
     const option = makeOption();
     const result = summarize(option);

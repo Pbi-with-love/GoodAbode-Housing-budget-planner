@@ -69,6 +69,15 @@ describe('destination routes', () => {
     expect(unknownDestination.body).toEqual({ error: 'Destination was not found.' });
   });
 
+  it('rejects an unknown housing destination before querying the database', async () => {
+    const response = await request(app)
+      .get('/api/housing-option')
+      .query({ destination: 'mars' });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: 'Destination was not found.' });
+  });
+
   it('rejects malformed housing ids before querying the database', async () => {
     const response = await request(app)
       .get('/api/housing-option')

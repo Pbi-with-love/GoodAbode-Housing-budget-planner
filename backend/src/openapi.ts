@@ -79,6 +79,30 @@ const HousingImageSchema = z.object({
   display_order: z.number().int(),
 });
 
+const DestinationSchema = registry.register(
+  'Destination',
+  z.object({
+    id: z.string(),
+    institution: z.string(),
+    campus: z.string(),
+    display_name: z.string(),
+    address: z.string(),
+    latitude: z.number(),
+    longitude: z.number(),
+  }),
+);
+
+const CommuteSchema = registry.register(
+  'Commute',
+  z.object({
+    destination: DestinationSchema,
+    distance_km: z.number(),
+    walking_minutes: z.number().int(),
+    cycling_minutes: z.number().int(),
+    transit_minutes: z.number().int(),
+  }),
+);
+
 const HousingSummarySchema = registry.register(
   'HousingSummary',
   z.object({
@@ -96,9 +120,13 @@ const HousingSummarySchema = registry.register(
     images: z.array(HousingImageSchema),
     amenities: z.array(AmenitySchema),
     total: z.number(),
+    cost_per_m2: z.number(),
     status: z.enum(['no_budget', 'within', 'over']),
     remaining: z.number().optional(),
     over_by: z.number().optional(),
+    commute: CommuteSchema.optional().openapi({
+      description: 'Present when the request includes a destination query parameter',
+    }),
   }),
 );
 
@@ -148,30 +176,6 @@ const GeoPointSchema = registry.register(
   z.object({
     latitude: z.number(),
     longitude: z.number(),
-  }),
-);
-
-const DestinationSchema = registry.register(
-  'Destination',
-  z.object({
-    id: z.string(),
-    institution: z.string(),
-    campus: z.string(),
-    display_name: z.string(),
-    address: z.string(),
-    latitude: z.number(),
-    longitude: z.number(),
-  }),
-);
-
-const CommuteSchema = registry.register(
-  'Commute',
-  z.object({
-    destination: DestinationSchema,
-    distance_km: z.number(),
-    walking_minutes: z.number().int(),
-    cycling_minutes: z.number().int(),
-    transit_minutes: z.number().int(),
   }),
 );
 
@@ -468,11 +472,16 @@ registry.registerPath({
   method: 'get',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'List housing options, or get a single option by ID',
+  description:
+    'List housing options, or get a single option by ID. Add destination to include commute estimates.',
   request: {
     query: z.object({
       id: z.string().uuid().optional().openapi({ description: 'Filter by housing option ID' }),
       user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
+      destination: z
+        .string()
+        .optional()
+        .openapi({ description: 'Add straight-line distance and travel estimates to each option' }),
     }),
   },
   responses: {

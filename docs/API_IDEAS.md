@@ -14,7 +14,7 @@ The backend is an Express + TypeScript service with PostgreSQL and Redis. It alr
 | Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/session` |
 | Budget | `GET` / `PUT` / `DELETE /api/budget` (owner taken from the bearer token) |
 | Locations | `GET` / `POST` / `PUT` / `DELETE /api/locations` |
-| Housing | `GET` / `POST` / `PUT` / `DELETE /api/housing-option` |
+| Housing | `GET` / `POST` / `PUT` / `DELETE /api/housing-option`; summaries include `cost_per_m2` and optional commute |
 | Cost rules | `total = rent + utilities + internet`, compared with the monthly budget |
 | Destinations | `GET /api/destinations` (fixed campus catalogue) |
 | Distance | `GET /api/distance` (straight-line distance and travel-time estimates) |
@@ -76,7 +76,14 @@ Examples:
 GET /api/distance?latitude=61.4938&longitude=23.7799&destination=tamk-main
 GET /api/distance?housing_id=…&destination=tamk-main
 GET /api/distance?latitude=61.4938&longitude=23.7799
+GET /api/housing-option?destination=tamk-main
 ```
+
+Adding `destination` to the housing list puts the same `commute` object on every
+summary, so the UI can show distance and travel times without one request per
+home. Every housing summary also carries `cost_per_m2` (`total / size_m2`,
+rounded to cents), which makes side-by-side comparison possible without the
+frontend repeating the calculation.
 
 ```json
 {
@@ -104,7 +111,7 @@ This is deliberately honest about its limits. Present it as "estimated" and repl
 
 ### A3. Health check — `GET /api/health`
 
-`200 { "status": "ok", "database": "ok" }` when PostgreSQL answers within three seconds; `503 { "status": "degraded", "database": "unavailable" }` otherwise. It never exposes connection strings or SQL errors. The VM deploy script should use this endpoint instead of an authenticated budget request.
+`200 { "status": "ok", "database": "ok" }` when PostgreSQL answers within three seconds; `503 { "status": "degraded", "database": "unavailable" }` otherwise. It never exposes connection strings or SQL errors. The VM deploy script uses this endpoint as its health probe.
 
 ---
 

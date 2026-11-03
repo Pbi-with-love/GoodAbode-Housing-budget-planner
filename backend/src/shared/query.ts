@@ -19,6 +19,18 @@ export function optionalUuidQuery(value: unknown, label: string): string | undef
   return result.data;
 }
 
+/** Trims an optional text query parameter; blank values count as absent. */
+export function optionalTextQuery(value: unknown, label: string): string | undefined {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw AppError.badRequest(`${label} must be a string.`);
+  }
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
 /** Validates a required UUID from a query string or route parameter. */
 export function requiredUuid(value: unknown, label: string): string {
   if (value === undefined || value === null || value === '') {

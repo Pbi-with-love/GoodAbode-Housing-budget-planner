@@ -117,7 +117,7 @@ and login are public; logout and `GET /api/session` also use the bearer header.
 | `GET` | `/api/budget` | — | `200 { "budget": { "id", "user_id", "amount" } }`, or `{ "budget": null }` | `400` / `404 { "error" }` |
 | `PUT` | `/api/budget` | `{ "amount": 1500 }` | `200 { "id", "user_id", "amount" }` | `400` / `404 { "error" }` |
 | `DELETE` | `/api/budget` | — | `204` | `400` / `404 { "error" }` |
-| `GET` | `/api/housing-option?user_id=…` | — | `200 { "options": [ … ] }` | `400 { "error" }` |
+| `GET` | `/api/housing-option?user_id=…&destination=…` | — | `200 { "options": [ … ] }` | `400` / `404 { "error" }` |
 | `POST` | `/api/housing-option?user_id=…` | housing draft | `201 { "options": [ … ] }` | `400 { "error" }` |
 | `PUT` | `/api/housing-option?user_id=…` | housing draft + `id` | `200 { "options": [ … ] }` | `400` / `404 { "error" }` |
 | `DELETE` | `/api/housing-option?id=…` | — | `204` | `400` / `404 { "error" }` |
@@ -152,15 +152,22 @@ A housing draft is:
 accept a number or a numeric string. `utilities` and `internet` may be omitted or
 empty and count as 0; `amenities` and `images` may be omitted, and repeated
 amenities are stored once. Every response that carries an option also carries
-its calculated `total` and `status`, so the frontend never repeats the
-calculation. The optional `user_id` query parameter on the housing routes only
-affects the calculated status; the options themselves are shared.
+its calculated `total`, `cost_per_m2` (total divided by size, rounded to cents)
+and `status`, so the frontend never repeats the calculation. The optional
+`user_id` query parameter on the housing routes only affects the calculated
+status; the options themselves are shared.
+
+Adding `destination=tamk-main` to `GET /api/housing-option` puts the same
+`commute` object as `/api/distance` on every returned option. Without the
+parameter, responses are unchanged.
 
 ### Distance request
 
 `/api/distance` takes exactly one origin: either `latitude` and `longitude`, or
 `housing_id` for a stored option. Add `destination=tamk-main` to return one
-campus; omit it to return the whole catalogue sorted nearest first.
+campus; omit it to return the whole catalogue sorted nearest first. The same
+`destination` parameter on `GET /api/housing-option` enriches each housing
+summary with its commute to that campus.
 
 ```json
 {

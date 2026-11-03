@@ -38,13 +38,13 @@ const budgetRepo = new BudgetRepository(sql);
 const budgetService = new BudgetService(budgetRepo);
 const budgetController = new BudgetController(budgetService);
 
+// --- Destination wiring ---
+const destinationService = new DestinationService();
+
 // --- Housing wiring ---
 const housingRepo = new HousingRepository(sql);
 const housingService = new HousingService(housingRepo);
-const housingController = new HousingController(housingService, budgetService);
-
-// --- Destination wiring ---
-const destinationService = new DestinationService();
+const housingController = new HousingController(housingService, budgetService, destinationService);
 const destinationController = new DestinationController(destinationService, housingService);
 
 // --- Health wiring ---

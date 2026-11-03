@@ -1,5 +1,6 @@
 import type { Location, LocationDraft } from '../location/location.model.js';
 import type { BudgetStatus } from '../budget/budget.model.js';
+import type { Commute } from '../destination/destination.model.js';
 import { roundToCents } from '../../shared/utils.js';
 
 export interface Amenity {
@@ -61,13 +62,17 @@ export function total(option: HousingOption): number {
 
 export interface HousingSummary extends HousingOption {
   total: number;
+  cost_per_m2: number;
   status: BudgetStatus;
   remaining?: number;
   over_by?: number;
+  /** Present only when the request asked for a destination commute. */
+  commute?: Commute;
 }
 
 export function summarize(option: HousingOption, budgetAmount?: number): HousingSummary {
   const totalAmount = total(option);
+  const costPerM2 = option.size_m2 > 0 ? roundToCents(totalAmount / option.size_m2) : 0;
   let status: BudgetStatus;
   let remaining: number | undefined;
   let overBy: number | undefined;
@@ -85,6 +90,7 @@ export function summarize(option: HousingOption, budgetAmount?: number): Housing
   return {
     ...option,
     total: totalAmount,
+    cost_per_m2: costPerM2,
     status,
     ...(remaining !== undefined ? { remaining } : {}),
     ...(overBy !== undefined ? { over_by: overBy } : {}),

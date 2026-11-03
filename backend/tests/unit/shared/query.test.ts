@@ -1,5 +1,5 @@
 import { AppError } from '../../../src/shared/errors.js';
-import { optionalUuidQuery, requiredUuid } from '../../../src/shared/query.js';
+import { optionalTextQuery, optionalUuidQuery, requiredUuid } from '../../../src/shared/query.js';
 
 const ID = '44444444-4444-4444-4444-444444444444';
 
@@ -22,6 +22,24 @@ describe('optionalUuidQuery()', () => {
       expect(error).toBeInstanceOf(AppError);
       expect((error as AppError).statusCode).toBe(400);
       expect((error as AppError).message).toBe('Housing ID must be a valid UUID.');
+    }
+  });
+});
+
+describe('optionalTextQuery()', () => {
+  it('trims a value and treats blank values as absent', () => {
+    expect(optionalTextQuery('  tamk-main  ', 'Destination')).toBe('tamk-main');
+    expect(optionalTextQuery('   ', 'Destination')).toBeUndefined();
+    expect(optionalTextQuery(undefined, 'Destination')).toBeUndefined();
+  });
+
+  it('rejects non-string values', () => {
+    try {
+      optionalTextQuery(['tamk-main'], 'Destination');
+      throw new Error('Expected a validation error.');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).message).toBe('Destination must be a string.');
     }
   });
 });
