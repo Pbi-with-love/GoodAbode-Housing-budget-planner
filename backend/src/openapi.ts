@@ -141,6 +141,56 @@ const ErrorSchema = registry.register(
   }),
 );
 
+// ─── Destination and distance schemas ───────────────────────────────────────
+
+const GeoPointSchema = registry.register(
+  'GeoPoint',
+  z.object({
+    latitude: z.number(),
+    longitude: z.number(),
+  }),
+);
+
+const DestinationSchema = registry.register(
+  'Destination',
+  z.object({
+    id: z.string(),
+    institution: z.string(),
+    campus: z.string(),
+    display_name: z.string(),
+    address: z.string(),
+    latitude: z.number(),
+    longitude: z.number(),
+  }),
+);
+
+const CommuteSchema = registry.register(
+  'Commute',
+  z.object({
+    destination: DestinationSchema,
+    distance_km: z.number(),
+    walking_minutes: z.number().int(),
+    cycling_minutes: z.number().int(),
+    transit_minutes: z.number().int(),
+  }),
+);
+
+const DistanceResponseSchema = registry.register(
+  'DistanceResponse',
+  z.object({
+    origin: GeoPointSchema,
+    distances: z.array(CommuteSchema),
+  }),
+);
+
+const HealthSchema = registry.register(
+  'Health',
+  z.object({
+    status: z.enum(['ok', 'degraded']),
+    database: z.enum(['ok', 'unavailable']),
+  }),
+);
+
 // ─── Authentication endpoints ───────────────────────────────────────────────
 
 registry.registerPath({
@@ -514,6 +564,91 @@ registry.registerPath({
   },
 });
 
+// ─── Health endpoint ────────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/health',
+  tags: ['Health'],
+  description: 'Process and database readiness. Returns 503 when the database is unreachable.',
+  responses: {
+    200: {
+      description: 'Service and database are ready',
+      content: { 'application/json': { schema: HealthSchema } },
+    },
+    503: {
+      description: 'Service is running but the database is unavailable',
+      content: { 'application/json': { schema: HealthSchema } },
+    },
+  },
+});
+
+// ─── Destination endpoints ──────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/destinations',
+  tags: ['Destinations'],
+  description: 'List the fixed campus catalogue used by the distance endpoint',
+  responses: {
+    200: {
+      description: 'Known destinations',
+      content: {
+        'application/json': {
+          schema: z.object({ destinations: z.array(DestinationSchema) }),
+        },
+      },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/distance',
+  tags: ['Destinations'],
+  description:
+    'Estimate the straight-line distance and travel times from a point or a stored housing option. ',
+  request: {
+    query: z.object({
+      latitude: z
+        .number()
+        .min(-90)
+        .max(90)
+        .optional()
+        .openapi({ description: 'Origin latitude; requires longitude' }),
+      longitude: z
+        .number()
+        .min(-180)
+        .max(180)
+        .optional()
+        .openapi({ description: 'Origin longitude; requires latitude' }),
+      housing_id: z
+        .string()
+        .uuid()
+        .optional()
+        .openapi({ description: 'Use the stored location of this housing option as the origin' }),
+      destination: z
+        .string()
+        .optional()
+        .openapi({ description: 'Return one destination; omit for all destinations, nearest first' }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Distance and heuristic travel times',
+      content: { 'application/json': { schema: DistanceResponseSchema } },
+    },
+    400: {
+      description: 'Invalid origin or coordinates',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    404: {
+      description: 'Destination or housing option not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
 // ─── Generate document ──────────────────────────────────────────────────────
 
 const generator = new OpenApiGeneratorV3(registry.definitions);
@@ -523,12 +658,14 @@ export const openApiDocument = generator.generateDocument({
   info: {
     title: 'Housing Budget API',
     version: '1.0.0',
-    description: 'API for housing, locations, budgets, and user sessions',
+    description: 'API for housing, locations, budgets, user sessions, and campus distances',
   },
   tags: [
     { name: 'Authentication', description: 'User registration, login, logout, and session' },
     { name: 'Locations', description: 'Location management' },
     { name: 'Budget', description: 'User budget management' },
     { name: 'Housing', description: 'Housing option management with budget summaries' },
+    { name: 'Destinations', description: 'Campus catalogue and straight-line distance estimates' },
+    { name: 'Health', description: 'Process and database readiness' },
   ],
 });

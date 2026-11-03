@@ -36,6 +36,7 @@ interface ImageRow {
 }
 
 interface AmenityRow {
+  housing_id: string;
   id: string;
   name: string;
 }
@@ -81,30 +82,52 @@ function toHousingOption(
 export class HousingRepository {
   constructor(private readonly sql: postgres.Sql) {}
 
-  private async loadImages(tx: postgres.Sql, housingId: string): Promise<HousingImage[]> {
-    const rows = await tx<ImageRow[]>`
+  /** Loads the images of many options in one query instead of one query per option. */
+  private async loadImagesFor(housingIds: string[]): Promise<Map<string, HousingImage[]>> {
+    const grouped = new Map<string, HousingImage[]>();
+    if (housingIds.length === 0) {
+      return grouped;
+    }
+
+    const rows = await this.sql<ImageRow[]>`
       SELECT id, housing_id, image_url, display_order
       FROM housing_images
-      WHERE housing_id = ${housingId}
-      ORDER BY display_order, id
+      WHERE housing_id = ANY(${this.sql.array(housingIds)})
+      ORDER BY housing_id, display_order, id
     `;
-    return rows.map((r) => ({
-      id: r.id,
-      housing_id: r.housing_id,
-      image_url: r.image_url,
-      display_order: r.display_order,
-    }));
+    for (const row of rows) {
+      const images = grouped.get(row.housing_id) ?? [];
+      images.push({
+        id: row.id,
+        housing_id: row.housing_id,
+        image_url: row.image_url,
+        display_order: row.display_order,
+      });
+      grouped.set(row.housing_id, images);
+    }
+    return grouped;
   }
 
-  private async loadAmenities(tx: postgres.Sql, housingId: string): Promise<Amenity[]> {
-    const rows = await tx<AmenityRow[]>`
-      SELECT a.id, a.name
+  /** Loads the amenities of many options in one query instead of one query per option. */
+  private async loadAmenitiesFor(housingIds: string[]): Promise<Map<string, Amenity[]>> {
+    const grouped = new Map<string, Amenity[]>();
+    if (housingIds.length === 0) {
+      return grouped;
+    }
+
+    const rows = await this.sql<AmenityRow[]>`
+      SELECT ha.housing_id, a.id, a.name
       FROM amenities a
       JOIN housing_amenities ha ON ha.amenity_id = a.id
-      WHERE ha.housing_id = ${housingId}
-      ORDER BY a.name
+      WHERE ha.housing_id = ANY(${this.sql.array(housingIds)})
+      ORDER BY ha.housing_id, a.name
     `;
-    return rows.map((r) => ({ id: r.id, name: r.name }));
+    for (const row of rows) {
+      const amenities = grouped.get(row.housing_id) ?? [];
+      amenities.push({ id: row.id, name: row.name });
+      grouped.set(row.housing_id, amenities);
+    }
+    return grouped;
   }
 
   private async fetchOptions(id?: string): Promise<HousingOption[]> {
@@ -137,13 +160,15 @@ export class HousingRepository {
       `;
     }
 
-    const options: HousingOption[] = [];
-    for (const row of rows) {
-      const images = await this.loadImages(this.sql, row.id);
-      const amenities = await this.loadAmenities(this.sql, row.id);
-      options.push(toHousingOption(row, images, amenities));
-    }
-    return options;
+    const housingIds = rows.map((row) => row.id);
+    const [images, amenities] = await Promise.all([
+      this.loadImagesFor(housingIds),
+      this.loadAmenitiesFor(housingIds),
+    ]);
+
+    return rows.map((row) =>
+      toHousingOption(row, images.get(row.id) ?? [], amenities.get(row.id) ?? []),
+    );
   }
 
   async list(): Promise<HousingOption[]> {
@@ -215,6 +240,7 @@ export class HousingRepository {
         await tx`
           INSERT INTO housing_amenities (housing_id, amenity_id)
           VALUES (${housingId}, ${amenityId})
+          ON CONFLICT DO NOTHING
         `;
       }
     });
@@ -292,6 +318,7 @@ export class HousingRepository {
         await tx`
           INSERT INTO housing_amenities (housing_id, amenity_id)
           VALUES (${housingId}, ${amenityId})
+          ON CONFLICT DO NOTHING
         `;
       }
 
@@ -306,9 +333,20 @@ export class HousingRepository {
   }
 
   async delete(id: string): Promise<boolean> {
-    const result = await this.sql`
-      DELETE FROM housing_options WHERE id = ${id}
-    `;
-    return result.count > 0;
+    return this.sql.begin(async (tx) => {
+      const rows = await tx<{ location_id: string }[]>`
+        SELECT location_id FROM housing_options WHERE id = ${id} FOR UPDATE
+      `;
+      const row = rows[0];
+      if (!row) {
+        return false;
+      }
+
+      await tx`DELETE FROM housing_options WHERE id = ${id}`;
+      // Every option owns the location created with it; leaving the location
+      // behind would leak a row for every deleted option.
+      await tx`DELETE FROM locations WHERE id = ${row.location_id}`;
+      return true;
+    });
   }
 }

@@ -6,6 +6,8 @@ import { AppError } from './shared/errors.js';
 import { LocationRepository, LocationService, LocationController, createLocationRouter } from './modules/location/index.js';
 import { BudgetRepository, BudgetService, BudgetController, createBudgetRouter } from './modules/budget/index.js';
 import { HousingRepository, HousingService, HousingController, createHousingRouter } from './modules/housing/index.js';
+import { DestinationService, DestinationController, createDestinationRouter } from './modules/destination/index.js';
+import { HealthController, createHealthRouter } from './modules/health/index.js';
 import { sql } from './infrastructure/database.js';
 import { UserRepository } from './modules/user/index.js';
 import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
@@ -41,7 +43,16 @@ const housingRepo = new HousingRepository(sql);
 const housingService = new HousingService(housingRepo);
 const housingController = new HousingController(housingService, budgetService);
 
+// --- Destination wiring ---
+const destinationService = new DestinationService();
+const destinationController = new DestinationController(destinationService, housingService);
+
+// --- Health wiring ---
+const healthController = new HealthController(sql);
+
 // --- Routes ---
+app.use(createHealthRouter(healthController));
+app.use(createDestinationRouter(destinationController));
 app.use(createAuthRouter(authController, authenticate));
 app.use(createLocationRouter(locationController, authenticate));
 app.use(createBudgetRouter(budgetController, authenticate));
@@ -55,4 +66,4 @@ app.use((_req, _res, next) => {
 // Error handler must be last
 app.use(errorHandler);
 
-export { app, authService, budgetService, housingService, authenticate };
+export { app, authService, budgetService, housingService, destinationService, authenticate };

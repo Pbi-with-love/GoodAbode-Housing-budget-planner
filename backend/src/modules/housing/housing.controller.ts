@@ -4,6 +4,7 @@ import type { HousingService } from './housing.service.js';
 import type { BudgetService } from '../budget/budget.service.js';
 import type { HousingOption } from './housing.model.js';
 import { summarize } from './housing.model.js';
+import { optionalUuidQuery, requiredUuid } from '../../shared/query.js';
 
 export class HousingController {
   constructor(
@@ -12,15 +13,13 @@ export class HousingController {
   ) {}
 
   private async enrichOptions(options: HousingOption[], req: Request) {
-    const raw = req.query.user_id as string | undefined;
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const userId = raw && UUID_RE.test(raw) ? raw : undefined;
+    const userId = optionalUuidQuery(req.query.user_id, 'User ID');
     const budgetAmount = userId ? await this.budgetService.amountFor(userId) : undefined;
     return options.map((o) => summarize(o, budgetAmount));
   }
 
   getHousingOption = async (req: Request, res: Response): Promise<void> => {
-    const id = req.query.id as string | undefined;
+    const id = optionalUuidQuery(req.query.id, 'Housing ID');
 
     if (id) {
       const option = await this.service.get(id);
@@ -46,10 +45,7 @@ export class HousingController {
   };
 
   deleteHousingOption = async (req: Request, res: Response): Promise<void> => {
-    const id = req.query.id as string | undefined;
-    if (!id) {
-      throw AppError.badRequest('Housing ID is required.');
-    }
+    const id = requiredUuid(req.query.id, 'Housing ID');
     const deleted = await this.service.delete(id);
     if (!deleted) {
       throw AppError.notFound('Housing option was not found.');

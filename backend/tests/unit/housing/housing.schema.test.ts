@@ -130,6 +130,15 @@ describe('CreateHousingInput', () => {
     }
   });
 
+  it('rejects an unrealistically large size', () => {
+    const result = CreateHousingInput.safeParse(validInput({ size_m2: 100_001 }));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const messages = result.error.errors.map((e) => e.message);
+      expect(messages).toContainEqual('Size must be at most 100000.');
+    }
+  });
+
   it('rounds cost values to cents', () => {
     const result = CreateHousingInput.safeParse(
       validInput({ rent: 850.555, utilities: 60.444, internet: 20.999 }),
@@ -170,6 +179,14 @@ describe('toDraft()', () => {
 
   it('converts amenities string array to AmenityDraft[]', () => {
     const input = validInput();
+    const parsed = CreateHousingInput.parse(input);
+    const draft = toDraft(parsed);
+
+    expect(draft.amenities).toEqual([{ name: 'WiFi' }, { name: 'Parking' }]);
+  });
+
+  it('removes repeated amenities so the join table cannot conflict', () => {
+    const input = validInput({ amenities: ['WiFi', 'WiFi', 'Parking', 'WiFi'] });
     const parsed = CreateHousingInput.parse(input);
     const draft = toDraft(parsed);
 

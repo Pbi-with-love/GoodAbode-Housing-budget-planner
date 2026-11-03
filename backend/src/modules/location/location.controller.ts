@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { LocationService } from './location.service.js';
+import { requiredUuid } from '../../shared/query.js';
 
 export class LocationController {
   constructor(private readonly service: LocationService) {}
@@ -10,7 +11,7 @@ export class LocationController {
   };
 
   getLocation = async (req: Request, res: Response): Promise<void> => {
-    const id = req.params.id as string;
+    const id = requiredUuid(req.params.id, 'Location ID');
     const location = await this.service.get(id);
     res.status(200).json(location);
   };
@@ -21,13 +22,13 @@ export class LocationController {
   };
 
   updateLocation = async (req: Request, res: Response): Promise<void> => {
-    const id = req.params.id as string;
+    const id = requiredUuid(req.params.id, 'Location ID');
     const location = await this.service.update(id, req.body);
     res.status(200).json(location);
   };
 
   deleteLocation = async (req: Request, res: Response): Promise<void> => {
-    const id = req.params.id as string;
+    const id = requiredUuid(req.params.id, 'Location ID');
     await this.service.delete(id);
     res.status(204).send();
   };

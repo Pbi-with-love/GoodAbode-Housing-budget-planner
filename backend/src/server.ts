@@ -9,8 +9,13 @@ async function main(): Promise<void> {
   await sql`SELECT 1`;
   console.log('PostgreSQL connected');
 
-  // Connect to Redis
-  await connectRedis();
+  // Redis only caches sessions and housing lists; the services fall back to
+  // PostgreSQL when it is unavailable, so a cache outage must not stop startup.
+  try {
+    await connectRedis();
+  } catch (error) {
+    console.error('Redis unavailable, continuing without cache:', error);
+  }
 
   app.listen(config.port, config.host, () => {
     console.log(`Server listening on http://${config.host}:${config.port}`);

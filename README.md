@@ -55,11 +55,20 @@ requests. The backend validates that token against its session store; budget
 ownership is taken from the authenticated user, never from a client-supplied
 user ID. Logout revokes the current session.
 
-### Sample commute data
+### Distance to campus
+
+The backend serves a fixed catalogue of Tampere campuses and can estimate the
+distance from the user's position, or from a stored housing option, to any of
+them. It returns straight-line distance plus walking, cycling and transit time
+estimates.
+
+The estimates are heuristics, not timetables: walking 4.8 km/h, cycling 15 km/h,
+transit 20 km/h plus five minutes of waiting. `distance_km` is a great-circle
+distance, not a route distance. The UI must label both as estimates until a real
+transit provider is connected.
 
 The commute panel still uses illustrative travel times from
-`frontend/src/mocks/`. The UI labels them as sample data; real transit
-integration is not connected yet.
+`frontend/src/mocks/`; it is not wired to these endpoints yet.
 
 ## Running locally
 
@@ -68,16 +77,15 @@ Start the backend:
 ```bash
 cd backend
 cp .env.example .env
-# Set DATABASE_URL in .env to your PostgreSQL connection string.
-cargo run
+# Set DATABASE_URL and REDIS_URL in .env.
+npm ci
+npm run dev
 # Backend listening on http://127.0.0.1:3000
 ```
 
-The backend runs the SQL migrations in `backend/migrations/` at startup. For
-Supavisor transaction pooling, set `DATABASE_MIGRATION_URL` to the direct or
-session-mode connection string (migrations require a stable session). The app
-connection disables SQLx's prepared-statement cache for pooler compatibility.
-Never commit `.env`; use `.env.example` as the configuration template.
+The schema is created outside this repository (the deployed database already has
+the tables). Never commit `.env`; use `.env.example` as the configuration
+template. `npm run build` compiles to `dist/`, and `npm start` runs it.
 
 In a second terminal, start the frontend:
 
@@ -103,6 +111,9 @@ and login are public; logout and `GET /api/session` also use the bearer header.
 | `POST` | `/api/auth/login` | `{ "email": "…", "password": "…" }` | `200` auth session | `400 { "error" }` |
 | `POST` | `/api/auth/logout` | — | `204` | `400` / `404 { "error" }` |
 | `GET` | `/api/session` | — | `200` authenticated user | `400` / `404 { "error" }` |
+| `GET` | `/api/health` | — | `200 { "status": "ok", "database": "ok" }` | `503 { "status": "degraded", … }` |
+| `GET` | `/api/destinations` | — | `200 { "destinations": [ … ] }` | — |
+| `GET` | `/api/distance?latitude=…&longitude=…&destination=…` | — | `200 { "origin", "distances": [ … ] }` | `400` / `404 { "error" }` |
 | `GET` | `/api/budget` | — | `200 { "budget": { "id", "user_id", "amount" } }`, or `{ "budget": null }` | `400` / `404 { "error" }` |
 | `PUT` | `/api/budget` | `{ "amount": 1500 }` | `200 { "id", "user_id", "amount" }` | `400` / `404 { "error" }` |
 | `DELETE` | `/api/budget` | — | `204` | `400` / `404 { "error" }` |
@@ -139,15 +150,46 @@ A housing draft is:
 
 `amount`, `rent`, `utilities`, `internet`, `bedrooms`, `bathrooms` and `size_m2`
 accept a number or a numeric string. `utilities` and `internet` may be omitted or
-empty and count as 0; `amenities` and `images` may be omitted. Every response that
-carries an option also carries its calculated `total` and `status`, so the
-frontend never repeats the calculation. The optional `user_id` query parameter
-on the housing routes only affects the calculated status; the options themselves
-are shared.
+empty and count as 0; `amenities` and `images` may be omitted, and repeated
+amenities are stored once. Every response that carries an option also carries
+its calculated `total` and `status`, so the frontend never repeats the
+calculation. The optional `user_id` query parameter on the housing routes only
+affects the calculated status; the options themselves are shared.
+
+### Distance request
+
+`/api/distance` takes exactly one origin: either `latitude` and `longitude`, or
+`housing_id` for a stored option. Add `destination=tamk-main` to return one
+campus; omit it to return the whole catalogue sorted nearest first.
+
+```json
+{
+  "origin": { "latitude": 61.4938, "longitude": 23.7799 },
+  "distances": [
+    {
+      "destination": {
+        "id": "tamk-main",
+        "institution": "TAMK",
+        "campus": "Main Campus",
+        "display_name": "TAMK — Main Campus",
+        "address": "Kuntokatu 3, 33520 Tampere",
+        "latitude": 61.5041278,
+        "longitude": 23.8083919
+      },
+      "distance_km": 1.96,
+      "walking_minutes": 25,
+      "cycling_minutes": 8,
+      "transit_minutes": 11
+    }
+  ]
+}
+```
+
+OpenAPI and Swagger UI are served at `/api-doc/openapi.json` and `/swagger-ui`.
 
 ## Checks
 
 ```bash
-cd backend && cargo fmt -- --check && cargo check && cargo test
+cd backend && npm ci && npx tsc --noEmit && npm test -- --run && npm run build
 cd frontend && npm install && npm run lint && npm run test:run && npm run build
 ```

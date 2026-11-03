@@ -64,10 +64,11 @@ function parseCost(label: string, required: boolean) {
   return schema;
 }
 
-function parsePositiveNumber(label: string) {
+function parsePositiveNumber(label: string, max?: number) {
   const requiredMessage = `${label} is required.`;
   const numberMessage = `${label} must be a number.`;
   const positiveMessage = `${label} must be greater than 0.`;
+  const maxMessage = `${label} must be at most ${max}.`;
 
   return z.preprocess(
     (val) => {
@@ -85,6 +86,7 @@ function parsePositiveNumber(label: string) {
       .number({ required_error: requiredMessage, invalid_type_error: numberMessage })
       .refine((n) => Number.isFinite(n), { message: numberMessage })
       .refine((n) => n > 0, { message: positiveMessage })
+      .refine((n) => max === undefined || n <= max, { message: maxMessage })
       .transform(roundToCents),
   );
 }
@@ -172,7 +174,7 @@ const housingBodySchema = z.object({
   internet: parseCost('Internet', false),
   bedrooms: parseInteger('Bedrooms'),
   bathrooms: parseInteger('Bathrooms'),
-  size_m2: parsePositiveNumber('Size'),
+  size_m2: parsePositiveNumber('Size', 100_000),
   description: parseOptionalText(),
   housing_type: z.preprocess(
     (val) => {
@@ -213,9 +215,16 @@ export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): 
     display_order: index,
   }));
 
-  const amenities: AmenityDraft[] = data.amenities.map((name) => ({
-    name,
-  }));
+  // The join table has a composite primary key, so a repeated amenity in the
+  // payload would otherwise violate it and fail the whole request.
+  const amenities: AmenityDraft[] = [];
+  const seenAmenities = new Set<string>();
+  for (const name of data.amenities) {
+    if (!seenAmenities.has(name)) {
+      seenAmenities.add(name);
+      amenities.push({ name });
+    }
+  }
 
   return {
     ...(id !== undefined ? { id } : {}),
