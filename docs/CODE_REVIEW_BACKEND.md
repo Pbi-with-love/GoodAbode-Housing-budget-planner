@@ -10,7 +10,7 @@
 
 The backend has a clean module layout: routes bind controllers, controllers validate and delegate, services own business rules, repositories own SQL, and `AppError` maps consistently to HTTP status codes. Authentication is real (hashed bearer tokens in PostgreSQL, cached in Redis), not a demo placeholder.
 
-The main risks were concrete rather than architectural: a per-housing N+1 query, orphaned location rows after deleting a housing option, duplicate amenities causing a `500`, and UUID query parameters reaching PostgreSQL unvalidated. All of those are fixed in this change and covered by tests or verified against the deployed database. Two issues need a product or operations decision and are left open: unauthenticated housing reads can reveal another user's budget through `user_id`, and the VM deploy script still probes an authenticated endpoint instead of the new health route.
+The main risks were concrete rather than architectural: a per-housing N+1 query, orphaned location rows after deleting a housing option, duplicate amenities causing a `500`, and UUID query parameters reaching PostgreSQL unvalidated. All of those are fixed in this change and covered by tests or verified against the deployed database. One issue still needs a product decision: unauthenticated housing reads can reveal another user's budget through `user_id`. The VM deploy script, which probed an authenticated endpoint and reported healthy deployments as failures, now uses the new health route.
 
 ---
 
@@ -23,7 +23,7 @@ The main risks were concrete rather than architectural: a per-housing N+1 query,
 | 3 | Medium | A payload with the same amenity twice violated the `housing_amenities` primary key and returned `500` | `housing.schema.ts` / repository inserts | **Fixed** — amenities are deduplicated in `toDraft`; the association insert is also `ON CONFLICT DO NOTHING` |
 | 4 | Medium | An invalid `id`/`user_id` query parameter or location route id reached PostgreSQL and produced a `500` (`invalid input syntax for type uuid`) | `housing.controller.ts`, `location.controller.ts` | **Fixed** — shared UUID validation returns `400 { "error": … }` before SQL |
 | 5 | Medium | `GET /api/housing-option?user_id=…` is public and accepts any user id, so anyone who knows a user id can infer that user's budget from `remaining`/`over_by` | `housing.controller.ts::enrichOptions` | **Open** — needs an authentication decision: use the bearer user and ignore the query parameter, or accept a public listing without budget data |
-| 6 | Medium | The VM deploy health check calls `/api/budget?user_id=…`, which now requires a bearer token and returns `401`; every deploy is reported as failed even when the app is healthy | `/home/student/deploy.sh` on the VM (not versioned) | **Open** — the new `GET /api/health` is the correct probe; update the script to use it |
+| 6 | Medium | The VM deploy health check called `/api/budget?user_id=…`, which now requires a bearer token and returned `401`; every deploy was reported as failed even when the app was healthy | `/home/student/deploy.sh` on the VM (not versioned) | **Fixed** — the script now probes `GET /api/health`; the original is backed up as `deploy.sh.bak-20261103` |
 | 7 | Low | `size_m2` had no upper bound; a huge value would overflow `NUMERIC(10, 2)` and surface as `500` | `housing.schema.ts` | **Fixed** — capped at 100,000 m² |
 | 8 | Low | Updating a location through `/api/locations/:id` does not invalidate `housing:list` or `housing:<id>` in Redis, so housing responses can show stale coordinates for up to five minutes | `location.service.ts` / housing cache keys | **Open** — invalidate the housing keys on location update, or stop caching embedded locations |
 | 9 | Low | Starting the server exited when Redis was unavailable, even though every Redis use already falls back to PostgreSQL | `server.ts` | **Fixed** — startup logs the error and continues |
@@ -73,23 +73,34 @@ The branch was built into a separate Docker image on the course VM and run on po
 
 The first VM run exposed a real bug in the new batching query: `ANY($1)` was inferred as `text[]`, so PostgreSQL rejected `uuid = text`. It was corrected to `ANY($1::uuid[])` and the full round was re-run successfully. This is why the database path is verified against a real instance rather than only with unit tests.
 
+After the isolated check, the branch was merged to `main` and the VM deploy timer rolled it out. The live checks at `http://localhost:8080` then returned:
+
+| Check | Result |
+| --- | --- |
+| `GET /api/health` | `200 { "status": "ok", "database": "ok" }` |
+| `GET /api/destinations` | All four IDs |
+| Coordinate distance to `tamk-main` | `1.96 km`, 25 / 8 / 11 minutes |
+| Housing list with Redis cleared | Six options with images and amenities |
+| Distance by housing id | Stored location and `1.11 km` |
+| Frontend | `200` |
+| Deploy log | `HEALTH OK b2006324` |
+
 ### Not verified
 
-- Production traffic was not switched to this branch during the review. The production stack was left running on the current `main`.
 - The frontend was not changed or visually checked; the new endpoints are backend-only.
 - No load or concurrency testing was performed.
+- The database schema is managed outside the repository, so no migration path was exercised (this change needs no schema change).
 
 ---
 
 ## 4. Recommendations, in order
 
-1. **Point the deploy health check at `GET /api/health`.** The current check uses an authenticated endpoint with a fake user and fails every time.
-2. **Close the public budget leak in housing reads.** Either authenticate the read and derive the user from the token, or stop accepting `user_id` from anonymous callers. This changes the frontend contract, so do it deliberately.
-3. **Decide listing ownership.** Shared listings are defensible for a course demo, but then say so in the API documentation and do not present edits as private.
-4. **Invalidate housing cache keys when a location changes**, or stop caching location data inside housing responses.
-5. **Add PostgreSQL-backed tests** (`tests/integration`) for the create/delete transaction and batched loads. The current unit tests protect validation and business rules, not SQL.
-6. **Add rate limiting** to authentication and write endpoints before exposing the app outside the course.
-7. **Keep the OpenAPI document current**; it is the easiest way for the team and the lecturer to see the contract without reading TypeScript.
+1. **Close the public budget leak in housing reads.** Either authenticate the read and derive the user from the token, or stop accepting `user_id` from anonymous callers. This changes the frontend contract, so do it deliberately.
+2. **Decide listing ownership.** Shared listings are defensible for a course demo, but then say so in the API documentation and do not present edits as private.
+3. **Invalidate housing cache keys when a location changes**, or stop caching location data inside housing responses.
+4. **Add PostgreSQL-backed tests** (`tests/integration`) for the create/delete transaction and batched loads. The current unit tests protect validation and business rules, not SQL.
+5. **Add rate limiting** to authentication and write endpoints before exposing the app outside the course.
+6. **Keep the OpenAPI document current**; it is the easiest way for the team and the lecturer to see the contract without reading TypeScript.
 
 ---
 
