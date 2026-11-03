@@ -246,10 +246,10 @@ describe("ExplorePage", () => {
     const table = screen.getByRole("table");
     expect(within(table).getByRole("columnheader", { name: "Kaleva apartment" })).toBeInTheDocument();
     expect(within(table).getByRole("row", { name: /Monthly housing total/ })).toHaveTextContent("€680.00");
-    await user.click(screen.getByRole("button", { name: "Remove Kaleva apartment from comparison" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove Kaleva apartment from comparison" }));
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Compare selected homes" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Clear comparison" }));
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
     expect(screen.queryByRole("region", { name: "Selected housing comparison" })).not.toBeInTheDocument();
   });
 

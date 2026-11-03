@@ -13,6 +13,11 @@ import {
 } from "../services/housingService";
 import HousingPage from "./HousingPage";
 
+vi.mock("../components/LocationPicker", () => ({
+  default: ({ onChange }: { onChange: (point: { latitude: number; longitude: number }) => void }) =>
+    <button type="button" onClick={() => onChange({ latitude: 61.45, longitude: 23.86 })}>Use map centre</button>,
+}));
+
 vi.mock("../services/housingService", () => ({
   listHousingOptions: vi.fn(),
   createHousingOption: vi.fn(),
@@ -116,8 +121,8 @@ describe("HousingPage", () => {
     await user.type(screen.getByLabelText("City"), "Tampere");
     await user.type(screen.getByLabelText("Postal code"), "33720");
     await user.type(screen.getByLabelText("Country"), "Finland");
-    await user.type(screen.getByLabelText("Latitude"), "61.45");
-    await user.type(screen.getByLabelText("Longitude"), "23.86");
+    expect(screen.queryByLabelText("Latitude")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Longitude")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("Rent"), "620");
     await user.type(screen.getByLabelText("Size (m²)"), "35");
     await user.selectOptions(
@@ -127,6 +132,10 @@ describe("HousingPage", () => {
     await user.click(
       screen.getByRole("button", { name: "Add housing option" }),
     );
+    expect(createHousingOption).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a position on the map");
+    await user.click(screen.getByRole("button", { name: "Use map centre" }));
+    await user.click(screen.getByRole("button", { name: "Add housing option" }));
 
     expect(createHousingOption).toHaveBeenCalledWith(
       mockSession,

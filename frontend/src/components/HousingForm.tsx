@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { HOUSING_TYPES, type FormStatus } from "../lib/housing";
 import type { HousingDraft } from "../services/housingService";
+import LocationPicker, { type MapPosition } from "./LocationPicker";
 
 type HousingFormProps = {
   initial?: HousingDraft;
@@ -27,12 +28,8 @@ function HousingForm({
     initial?.location.postal_code ?? "",
   );
   const [country, setCountry] = useState(initial?.location.country ?? "");
-  const [latitude, setLatitude] = useState(
-    initial ? String(initial.location.latitude) : "",
-  );
-  const [longitude, setLongitude] = useState(
-    initial ? String(initial.location.longitude) : "",
-  );
+  const [position, setPosition] = useState<MapPosition | null>(initial?.location ?? null);
+  const [positionError, setPositionError] = useState("");
   const [rent, setRent] = useState(initial ? String(initial.rent) : "");
   const [utilities, setUtilities] = useState(
     initial ? String(initial.utilities) : "0",
@@ -60,14 +57,19 @@ function HousingForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (!position) {
+      setPositionError("Choose a position on the map before saving.");
+      return;
+    }
+
     onSubmit({
       location: {
         address: address.trim(),
         city: city.trim(),
         postal_code: postalCode.trim(),
         country: country.trim(),
-        latitude: Number(latitude),
-        longitude: Number(longitude),
+        latitude: position.latitude,
+        longitude: position.longitude,
       },
       name: name.trim(),
       rent: Number(rent),
@@ -171,37 +173,7 @@ function HousingForm({
           />
         </div>
 
-        <div className="housing-form__field">
-          <label htmlFor="housing-latitude">Latitude</label>
-          <input
-            id="housing-latitude"
-            name="latitude"
-            type="number"
-            inputMode="decimal"
-            step="any"
-            min="-90"
-            max="90"
-            required
-            value={latitude}
-            onChange={(event) => setLatitude(event.target.value)}
-          />
-        </div>
-
-        <div className="housing-form__field">
-          <label htmlFor="housing-longitude">Longitude</label>
-          <input
-            id="housing-longitude"
-            name="longitude"
-            type="number"
-            inputMode="decimal"
-            step="any"
-            min="-180"
-            max="180"
-            required
-            value={longitude}
-            onChange={(event) => setLongitude(event.target.value)}
-          />
-        </div>
+        <LocationPicker value={position} onChange={(next) => { setPosition(next); setPositionError(""); }} />
 
         <div className="housing-form__field">
           <label htmlFor="housing-rent">Rent</label>
@@ -335,9 +307,9 @@ function HousingForm({
         </div>
       </div>
 
-      {errorMessage && (
+      {(errorMessage || positionError) && (
         <p className="housing-form__error" role="alert">
-          {errorMessage}
+          {positionError || errorMessage}
         </p>
       )}
 

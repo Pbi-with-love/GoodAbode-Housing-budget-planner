@@ -218,10 +218,6 @@ function LocationsPage() {
                         .filter(Boolean)
                         .join(", ")}
                     </p>
-                    <p className="location-list__coordinates">
-                      {location.latitude.toFixed(4)},{" "}
-                      {location.longitude.toFixed(4)}
-                    </p>
                   </div>
 
                   <div className="location-list__actions">
