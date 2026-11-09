@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
+import { FavoritesProvider } from "./favorites/FavoritesProvider";
 import PageErrorBoundary from "./components/PageErrorBoundary";
 import ScrollToTop from "./components/ScrollToTop";
 import AccountPage from "./pages/AccountPage";
@@ -18,28 +19,30 @@ const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 function App() {
   return (
     <AuthProvider>
-      <ScrollToTop />
-      <PageErrorBoundary>
-        <Suspense
-          fallback={
-            <p className="route-loading" role="status">
-              Loading…
-            </p>
-          }
-        >
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/explore" element={<ExplorePage />} />
-            <Route path="/locations" element={<LocationsPage />} />
-            <Route path="/housing" element={<HousingPage />} />
-            <Route path="/budget" element={<BudgetPage />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
-      </PageErrorBoundary>
+      <FavoritesProvider>
+        <ScrollToTop />
+        <PageErrorBoundary>
+          <Suspense
+            fallback={
+              <p className="route-loading" role="status">
+                Loading…
+              </p>
+            }
+          >
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/explore" element={<ExplorePage />} />
+              <Route path="/locations" element={<LocationsPage />} />
+              <Route path="/housing" element={<HousingPage />} />
+              <Route path="/budget" element={<BudgetPage />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </PageErrorBoundary>
+      </FavoritesProvider>
     </AuthProvider>
   );
 }

@@ -1,6 +1,7 @@
 import { money, HOUSING_TYPES, type HousingOption } from "../lib/housing";
 import Badge from "./Badge";
 import BudgetStatus from "./BudgetStatus";
+import FavoriteButton from "./FavoriteButton";
 import "./HomeHousingCard.css";
 
 type HomeHousingCardProps = {
@@ -46,6 +47,7 @@ export default function HomeHousingCard({
           )}
           {hasSauna && <Badge variant="amenity" label="Sauna" />}
         </div>
+        <FavoriteButton housingId={option.id} name={option.name} />
       </div>
       <div className="card__body">
         <div className="card__total">

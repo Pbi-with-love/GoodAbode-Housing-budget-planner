@@ -89,7 +89,8 @@ An *Add or edit housing option* interaction:
 
 > Where is the system deployed and how?
 
-- **Live URL:** Deployed on the course VM through Docker Compose
+- **Live URL:** `http://172.16.7.120:8080` (frontend; the VM is reachable only over the course VPN)
+- **VM access:** `student@172.16.7.120`
 - **Environment:** `docker compose up -d --build` builds the Rust backend and the Vite bundle, runs nginx on port 8080 and proxies `/api` to the backend container
 - **Deployment process:** The VM pulls and restarts the stack with its own systemd timer; `DATABASE_URL` is provided by the VM environment, never committed. CI runs lint, tests and builds, and a pipeline must be green before deployment
 

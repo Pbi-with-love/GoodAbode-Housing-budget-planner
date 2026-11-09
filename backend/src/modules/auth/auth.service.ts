@@ -6,7 +6,7 @@ import type { User } from '../user/user.model.js';
 import type { UserRepository } from '../user/user.repository.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { AuthSession } from './auth.model.js';
-import { RegisterInputSchema, LoginInputSchema } from './auth.schema.js';
+import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema } from './auth.schema.js';
 
 const SESSION_TTL = 900; // 15 minutes in seconds
 
@@ -90,6 +90,19 @@ export class AuthService {
       // Best-effort caching — ignore Redis write failures
     }
 
+    return user;
+  }
+
+  async updateName(userId: string, body: unknown): Promise<User> {
+    const parsed = UpdateProfileSchema.safeParse(body);
+    if (!parsed.success) {
+      throw AppError.badRequest(parsed.error.errors[0]!.message);
+    }
+
+    const user = await this.userRepo.updateName(userId, parsed.data.name);
+    if (!user) {
+      throw AppError.notFound('User was not found.');
+    }
     return user;
   }
 

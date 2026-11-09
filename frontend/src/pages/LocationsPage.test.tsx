@@ -39,6 +39,7 @@ const mockAuthValue: AuthContextValue = {
   login: async () => {},
   register: async () => {},
   logout: async () => {},
+  updateProfile: async () => {},
 };
 
 const hervanta: Location = {

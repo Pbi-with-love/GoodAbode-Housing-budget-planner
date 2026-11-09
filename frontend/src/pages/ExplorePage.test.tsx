@@ -69,7 +69,7 @@ const kalevaHousing: HousingOption = {
 function renderExplorePage(initialEntry = "/explore", account: AuthSession | null = null) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <AuthContext.Provider value={{ session: account, user: account?.user ?? null, isAuthenticated: Boolean(account), login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
+      <AuthContext.Provider value={{ session: account, user: account?.user ?? null, isAuthenticated: Boolean(account), login: vi.fn(), register: vi.fn(), logout: vi.fn(), updateProfile: vi.fn() }}>
         <ExplorePage />
       </AuthContext.Provider>
     </MemoryRouter>,
@@ -283,7 +283,7 @@ describe("ExplorePage", () => {
 
   it("clears the previous account's budget and comparison after logout", async () => {
     const user = userEvent.setup();
-    const context = { session, user: session.user, isAuthenticated: true, login: vi.fn(), register: vi.fn(), logout: vi.fn() };
+    const context = { session, user: session.user, isAuthenticated: true, login: vi.fn(), register: vi.fn(), logout: vi.fn(), updateProfile: vi.fn() };
     const view = render(<MemoryRouter><AuthContext.Provider value={context}><ExplorePage /></AuthContext.Provider></MemoryRouter>);
     await screen.findByText("€700.00");
     await user.click(await screen.findByRole("checkbox", { name: "Compare Hervanta apartment" }));

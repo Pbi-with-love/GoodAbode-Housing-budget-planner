@@ -12,5 +12,10 @@ export const LoginInputSchema = z.object({
   password: PasswordSchema,
 });
 
+export const UpdateProfileSchema = z.object({
+  name: NameSchema,
+});
+
 export type RegisterInput = z.infer<typeof RegisterInputSchema>;
 export type LoginInput = z.infer<typeof LoginInputSchema>;
+export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;

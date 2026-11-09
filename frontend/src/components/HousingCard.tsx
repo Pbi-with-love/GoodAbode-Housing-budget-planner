@@ -1,5 +1,6 @@
 import { money, type HousingOption } from "../lib/housing";
 import HousingAffordability from "./HousingAffordability";
+import FavoriteButton from "./FavoriteButton";
 type HousingCardProps = {
   option: HousingOption;
   selected: boolean;
@@ -89,6 +90,7 @@ function HousingCard({ option, selected, onSelect, showAffordability, compared, 
           </div>
         </div>
       </button>
+      <FavoriteButton housingId={option.id} name={option.name} />
       {onToggleComparison && (
         <label className="housing-card__compare">
           <input type="checkbox" checked={compared ?? false} disabled={comparisonDisabled && !compared} onChange={() => onToggleComparison(option.id)} />

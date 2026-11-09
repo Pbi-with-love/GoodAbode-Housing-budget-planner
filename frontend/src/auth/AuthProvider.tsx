@@ -7,6 +7,7 @@ import {
   registerAccount,
   revokeSession,
   storeSession,
+  updateAccountName,
   type LoginDetails,
   type RegisterDetails,
 } from "../services/authService";
@@ -44,6 +45,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   }, [session]);
 
+  const updateProfile = useCallback(
+    async (name: string) => {
+      if (!session) {
+        throw new Error("You must be logged in to update your profile.");
+      }
+      const user = await updateAccountName(session, name);
+      applySession({ ...session, user });
+    },
+    [session, applySession],
+  );
+
   const value = useMemo(
     () => ({
       session,
@@ -52,8 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      updateProfile,
     }),
-    [session, user, login, register, logout],
+    [session, user, login, register, logout, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,9 +1,10 @@
-import { readAuthSession, type AuthSession } from "../lib/auth";
+import { isAuthUser, readAuthSession, type AuthSession, type AuthUser } from "../lib/auth";
 import { readErrorMessage } from "../lib/housing";
 
 const REGISTER_API = "/api/auth/register";
 const LOGIN_API = "/api/auth/login";
 const LOGOUT_API = "/api/auth/logout";
+const ACCOUNT_API = "/api/account";
 
 const STORAGE_KEY = "goodcode.session";
 
@@ -115,4 +116,23 @@ export async function revokeSession(session: AuthSession | null): Promise<void> 
   } catch {
     // Ignore: local logout proceeds regardless.
   }
+}
+
+export async function updateAccountName(
+  session: AuthSession,
+  name: string,
+): Promise<AuthUser> {
+  const response = await authenticatedFetch(session, ACCOUNT_API, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+
+  const payload = await requireSuccess(response);
+
+  if (!isAuthUser(payload)) {
+    throw new Error("The server returned an invalid user.");
+  }
+
+  return payload;
 }

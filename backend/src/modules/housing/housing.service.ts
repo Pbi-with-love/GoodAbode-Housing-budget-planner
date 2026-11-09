@@ -57,6 +57,20 @@ export class HousingService {
     return option;
   }
 
+  /** Loads options for a set of ids, preserving the order of `ids`. */
+  async getMany(ids: string[]): Promise<HousingOption[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const options = await this.repository.listByIds(ids);
+    const byId = new Map(options.map((option) => [option.id, option]));
+    return ids.flatMap((id) => {
+      const option = byId.get(id);
+      return option ? [option] : [];
+    });
+  }
+
   async create(body: unknown): Promise<HousingOption> {
     const result = CreateHousingInput.safeParse(body);
     if (!result.success) {
