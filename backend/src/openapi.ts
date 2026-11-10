@@ -169,6 +169,30 @@ const ErrorSchema = registry.register(
   }),
 );
 
+const CollectionSchema = registry.register(
+  'Collection',
+  z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    created_at: z.string(),
+    item_count: z.number().int(),
+  }),
+);
+
+const CollectionInputSchema = registry.register(
+  'CollectionInput',
+  z.object({
+    name: z.string(),
+  }),
+);
+
+const FavoriteIdsSchema = registry.register(
+  'FavoriteIds',
+  z.object({
+    housing_ids: z.array(z.string().uuid()),
+  }),
+);
+
 // ─── Destination and distance schemas ───────────────────────────────────────
 
 const GeoPointSchema = registry.register(
@@ -658,6 +682,296 @@ registry.registerPath({
   },
 });
 
+// ─── Account endpoint ────────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/account',
+  tags: ['Authentication'],
+  description: 'Update the current user display name',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    body: {
+      content: { 'application/json': { schema: z.object({ name: z.string() }) } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Updated user',
+      content: { 'application/json': { schema: UserSchema } },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+// ─── Favorites endpoints ─────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/favorites',
+  tags: ['Favorites'],
+  description: 'List the current user saved housing options as budget summaries',
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: {
+      description: 'Saved housing options',
+      content: { 'application/json': { schema: housingOptionsResponse } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/favorites/ids',
+  tags: ['Favorites'],
+  description: 'List the ids of the current user saved housing options',
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: {
+      description: 'Saved housing option ids',
+      content: { 'application/json': { schema: FavoriteIdsSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/favorites',
+  tags: ['Favorites'],
+  description: 'Save a housing option for the current user',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({ housing_id: z.string().uuid() }),
+        },
+      },
+    },
+  },
+  responses: {
+    204: { description: 'Saved' },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/favorites/{housingId}',
+  tags: ['Favorites'],
+  description: 'Remove a housing option from the current user saved list',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ housingId: z.string().uuid() }),
+  },
+  responses: {
+    204: { description: 'Removed' },
+    404: {
+      description: 'Not saved',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+// ─── Collections endpoints ───────────────────────────────────────────────────
+
+const collectionOptionsResponse = z.object({ collections: z.array(CollectionSchema) });
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/collections',
+  tags: ['Collections'],
+  description: 'List the current user collections with item counts',
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: {
+      description: 'Collections',
+      content: { 'application/json': { schema: collectionOptionsResponse } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/collections',
+  tags: ['Collections'],
+  description: 'Create a collection',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    body: {
+      content: { 'application/json': { schema: CollectionInputSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Collection created',
+      content: { 'application/json': { schema: CollectionSchema } },
+    },
+    400: {
+      description: 'Validation error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/collections/{id}',
+  tags: ['Collections'],
+  description: 'Rename a collection',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: {
+      content: { 'application/json': { schema: CollectionInputSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Collection renamed',
+      content: { 'application/json': { schema: CollectionSchema } },
+    },
+    404: {
+      description: 'Collection not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/collections/{id}',
+  tags: ['Collections'],
+  description: 'Delete a collection (and its item associations)',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+  },
+  responses: {
+    204: { description: 'Collection deleted' },
+    404: {
+      description: 'Collection not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/collections/{id}/items',
+  tags: ['Collections'],
+  description: 'List the housing options in a collection',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+  },
+  responses: {
+    200: {
+      description: 'Collection housing options',
+      content: { 'application/json': { schema: housingOptionsResponse } },
+    },
+    404: {
+      description: 'Collection not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/collections/{id}/items',
+  tags: ['Collections'],
+  description: 'Add a housing option to a collection',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: {
+      content: {
+        'application/json': { schema: z.object({ housing_id: z.string().uuid() }) },
+      },
+    },
+  },
+  responses: {
+    204: { description: 'Added' },
+    404: {
+      description: 'Collection not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/collections/{id}/items/{housingId}',
+  tags: ['Collections'],
+  description: 'Remove a housing option from a collection',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string().uuid(), housingId: z.string().uuid() }),
+  },
+  responses: {
+    204: { description: 'Removed' },
+    404: {
+      description: 'Collection or item not found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
 // ─── Generate document ──────────────────────────────────────────────────────
 
 const generator = new OpenApiGeneratorV3(registry.definitions);
@@ -674,6 +988,8 @@ export const openApiDocument = generator.generateDocument({
     { name: 'Locations', description: 'Location management' },
     { name: 'Budget', description: 'User budget management' },
     { name: 'Housing', description: 'Housing option management with budget summaries' },
+    { name: 'Favorites', description: 'Saved housing options per user' },
+    { name: 'Collections', description: 'User-defined groups of saved housing options' },
     { name: 'Destinations', description: 'Campus catalogue and straight-line distance estimates' },
     { name: 'Health', description: 'Process and database readiness' },
   ],

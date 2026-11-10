@@ -39,6 +39,7 @@ const mockAuthValue: AuthContextValue = {
   login: async () => {},
   register: async () => {},
   logout: async () => {},
+  updateProfile: async () => {},
 };
 
 const authenticatedAuthValue: AuthContextValue = {
@@ -48,6 +49,7 @@ const authenticatedAuthValue: AuthContextValue = {
   login: async () => {},
   register: async () => {},
   logout: async () => {},
+  updateProfile: async () => {},
 };
 
 function makeOption(overrides: Partial<HousingOption> & { id: string }): HousingOption {

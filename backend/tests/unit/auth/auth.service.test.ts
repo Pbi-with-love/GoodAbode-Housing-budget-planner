@@ -39,6 +39,7 @@ function createMockRepos() {
   const userRepo = {
     createUser: vi.fn().mockResolvedValue(mockUser),
     getUserCredentials: vi.fn().mockResolvedValue(mockCredentials),
+    updateName: vi.fn().mockResolvedValue({ ...mockUser, name: 'Jane' }),
   };
   const authRepo = {
     createSession: vi.fn().mockResolvedValue('2025-02-01T00:00:00.000Z'),
@@ -201,6 +202,38 @@ describe('AuthService', () => {
       const result = await service.logout('nonexistent-token');
 
       expect(result).toBe(false);
+    });
+  });
+
+  describe('updateName()', () => {
+    it('updates and returns the user', async () => {
+      const user = await service.updateName(mockUser.id, { name: 'Jane' });
+
+      expect(user.name).toBe('Jane');
+      expect(userRepo.updateName).toHaveBeenCalledWith(mockUser.id, 'Jane');
+    });
+
+    it('throws 400 AppError for an empty name', async () => {
+      await expect(service.updateName(mockUser.id, { name: '' })).rejects.toSatisfy(
+        (err: AppError) => {
+          expect(err).toBeInstanceOf(AppError);
+          expect(err.statusCode).toBe(400);
+          return true;
+        },
+      );
+      expect(userRepo.updateName).not.toHaveBeenCalled();
+    });
+
+    it('throws 404 AppError when the user no longer exists', async () => {
+      userRepo.updateName.mockResolvedValueOnce(undefined);
+
+      await expect(service.updateName(mockUser.id, { name: 'Jane' })).rejects.toSatisfy(
+        (err: AppError) => {
+          expect(err).toBeInstanceOf(AppError);
+          expect(err.statusCode).toBe(404);
+          return true;
+        },
+      );
     });
   });
 });

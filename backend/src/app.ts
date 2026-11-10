@@ -7,6 +7,8 @@ import { LocationRepository, LocationService, LocationController, createLocation
 import { BudgetRepository, BudgetService, BudgetController, createBudgetRouter } from './modules/budget/index.js';
 import { HousingRepository, HousingService, HousingController, createHousingRouter } from './modules/housing/index.js';
 import { DestinationService, DestinationController, createDestinationRouter } from './modules/destination/index.js';
+import { FavoritesRepository, FavoritesService, FavoritesController, createFavoritesRouter } from './modules/favorites/index.js';
+import { CollectionsRepository, CollectionsService, CollectionsController, createCollectionsRouter } from './modules/collections/index.js';
 import { HealthController, createHealthRouter } from './modules/health/index.js';
 import { sql } from './infrastructure/database.js';
 import { UserRepository } from './modules/user/index.js';
@@ -47,6 +49,15 @@ const housingService = new HousingService(housingRepo);
 const housingController = new HousingController(housingService, budgetService, destinationService);
 const destinationController = new DestinationController(destinationService, housingService);
 
+// --- Favorites + collections wiring (both reuse the housing service) ---
+const favoritesRepo = new FavoritesRepository(sql);
+const favoritesService = new FavoritesService(favoritesRepo, housingService, budgetService);
+const favoritesController = new FavoritesController(favoritesService);
+
+const collectionsRepo = new CollectionsRepository(sql);
+const collectionsService = new CollectionsService(collectionsRepo, housingService, budgetService);
+const collectionsController = new CollectionsController(collectionsService);
+
 // --- Health wiring ---
 const healthController = new HealthController(sql);
 
@@ -57,6 +68,8 @@ app.use(createAuthRouter(authController, authenticate));
 app.use(createLocationRouter(locationController, authenticate));
 app.use(createBudgetRouter(budgetController, authenticate));
 app.use(createHousingRouter(housingController, authenticate));
+app.use(createFavoritesRouter(favoritesController, authenticate));
+app.use(createCollectionsRouter(collectionsController, authenticate));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {

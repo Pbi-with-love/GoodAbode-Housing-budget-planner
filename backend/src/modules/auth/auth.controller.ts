@@ -34,6 +34,12 @@ export class AuthController {
     const user = (req as AuthenticatedRequest).user;
     res.status(200).json(user);
   };
+
+  updateName = async (req: Request, res: Response): Promise<void> => {
+    const { user } = req as AuthenticatedRequest;
+    const updated = await this.authService.updateName(user.id, req.body);
+    res.status(200).json(updated);
+  };
 }
 
 function extractBearerToken(req: Request): string {

@@ -9,6 +9,7 @@ export type AuthContextValue = {
   login: (details: LoginDetails) => Promise<void>;
   register: (details: RegisterDetails) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (name: string) => Promise<void>;
 };
 
 // A safe default so components such as Navigation still render (as signed out)
@@ -24,6 +25,9 @@ export const AuthContext = createContext<AuthContextValue>({
     throw new Error("AuthProvider is missing.");
   },
   logout: async () => {},
+  updateProfile: async () => {
+    throw new Error("AuthProvider is missing.");
+  },
 });
 
 export function useAuth(): AuthContextValue {

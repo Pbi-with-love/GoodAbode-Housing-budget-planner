@@ -21,4 +21,14 @@ export class UserRepository {
     `;
     return rows[0] ?? null;
   }
+
+  async updateName(userId: string, name: string): Promise<User | undefined> {
+    const rows = await this.sql<User[]>`
+      UPDATE users
+      SET name = ${name}, updated_at = NOW()
+      WHERE id = ${userId}
+      RETURNING id, name, email, created_at
+    `;
+    return rows[0];
+  }
 }

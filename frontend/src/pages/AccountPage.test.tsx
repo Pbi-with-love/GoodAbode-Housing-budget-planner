@@ -4,7 +4,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider";
 import type { AuthSession } from "../lib/auth";
-import { readStoredSession } from "../services/authService";
+import type { HousingOption } from "../lib/housing";
+import {
+  readStoredSession,
+  updateAccountName,
+} from "../services/authService";
+import { fetchCollections, fetchFavorites } from "../services/favoritesService";
 import AccountPage from "./AccountPage";
 
 vi.mock("../services/authService", () => ({
@@ -14,6 +19,21 @@ vi.mock("../services/authService", () => ({
   loginAccount: vi.fn(),
   registerAccount: vi.fn(),
   revokeSession: vi.fn(),
+  updateAccountName: vi.fn(),
+}));
+
+vi.mock("../services/favoritesService", () => ({
+  fetchFavoriteIds: vi.fn().mockResolvedValue([]),
+  fetchFavorites: vi.fn().mockResolvedValue([]),
+  fetchCollections: vi.fn().mockResolvedValue([]),
+  addFavorite: vi.fn().mockResolvedValue(undefined),
+  removeFavorite: vi.fn().mockResolvedValue(undefined),
+  fetchCollectionItems: vi.fn().mockResolvedValue([]),
+  createCollection: vi.fn().mockResolvedValue(undefined),
+  renameCollection: vi.fn().mockResolvedValue(undefined),
+  deleteCollection: vi.fn().mockResolvedValue(undefined),
+  addToCollection: vi.fn().mockResolvedValue(undefined),
+  removeFromCollection: vi.fn().mockResolvedValue(undefined),
 }));
 
 const session: AuthSession = {
@@ -44,6 +64,8 @@ function renderAccountPage() {
 describe("AccountPage", () => {
   beforeEach(() => {
     vi.mocked(readStoredSession).mockReturnValue(session);
+    vi.mocked(fetchFavorites).mockResolvedValue([]);
+    vi.mocked(fetchCollections).mockResolvedValue([]);
   });
 
   it("shows the sign-in prompt when logged out", () => {
@@ -60,9 +82,106 @@ describe("AccountPage", () => {
     renderAccountPage();
 
     expect(
-      screen.getByRole("heading", { name: "Your account" }),
+      screen.getByRole("heading", { name: "My Account" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("test@example.com")).toBeInTheDocument();
+    expect(screen.getAllByText("test@example.com").length).toBeGreaterThan(0);
+  });
+
+  it("shows an empty favorites state", async () => {
+    const user = userEvent.setup();
+
+    renderAccountPage();
+
+    await user.click(screen.getByRole("button", { name: "My Favorites" }));
+
+    expect(
+      await screen.findByText("No saved homes yet"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows favorites even when collections fail to load", async () => {
+    const option: HousingOption = {
+      id: "housing-1",
+      location: {
+        id: "location-1",
+        address: "Example street 1",
+        city: "Tampere",
+        postal_code: "33720",
+        country: "Finland",
+        latitude: 61.45,
+        longitude: 23.86,
+      },
+      name: "Hervanta apartment",
+      rent: 620,
+      utilities: 40,
+      internet: 20,
+      bedrooms: 1,
+      bathrooms: 1,
+      size_m2: 35,
+      housing_type: "studio",
+      description: null,
+      images: [],
+      amenities: [],
+      total: 680,
+      status: "within",
+    };
+    vi.mocked(fetchFavorites).mockResolvedValue([option]);
+    vi.mocked(fetchCollections).mockRejectedValue(new Error("collections down"));
+    const user = userEvent.setup();
+
+    renderAccountPage();
+
+    await user.click(screen.getByRole("button", { name: "My Favorites" }));
+
+    expect(await screen.findByText("Hervanta apartment")).toBeInTheDocument();
+  });
+
+  it("shows an empty collections state", async () => {
+    const user = userEvent.setup();
+
+    renderAccountPage();
+
+    await user.click(screen.getByRole("button", { name: "Collections" }));
+
+    expect(await screen.findByText("No collections yet")).toBeInTheDocument();
+  });
+
+  it("lists collections with their item counts", async () => {
+    vi.mocked(fetchCollections).mockResolvedValue([
+      {
+        id: "col-1",
+        name: "Near TAMK",
+        created_at: "2026-01-01T00:00:00Z",
+        item_count: 2,
+      },
+    ]);
+    const user = userEvent.setup();
+
+    renderAccountPage();
+
+    await user.click(screen.getByRole("button", { name: "Collections" }));
+
+    expect(await screen.findByText("Near TAMK")).toBeInTheDocument();
+    expect(screen.getByText("2 homes")).toBeInTheDocument();
+  });
+
+  it("updates the display name from settings", async () => {
+    vi.mocked(updateAccountName).mockResolvedValue({
+      ...session.user,
+      name: "Jane Doe",
+    });
+    const user = userEvent.setup();
+
+    renderAccountPage();
+
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+
+    const nameInput = screen.getByLabelText("Display name");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Jane Doe");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Profile updated.")).toBeInTheDocument();
   });
 
   it("logs out and returns home", async () => {

@@ -180,6 +180,35 @@ export class HousingRepository {
     return options[0];
   }
 
+  /** Loads many options by id in batched queries (used by favorites/collections). */
+  async listByIds(ids: string[]): Promise<HousingOption[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const rows = await this.sql<HousingRow[]>`
+      SELECT h.id, h.location_id, h.name,
+             h.rent, h.utilities, h.internet,
+             h.bedrooms, h.bathrooms, h.size_m2,
+             h.description, h.housing_type,
+             l.address, l.city, l.postal_code, l.country,
+             l.latitude, l.longitude
+      FROM housing_options h
+      JOIN locations l ON l.id = h.location_id
+      WHERE h.id = ANY(${this.sql.array(ids)}::uuid[])
+    `;
+
+    const housingIds = rows.map((row) => row.id);
+    const [images, amenities] = await Promise.all([
+      this.loadImagesFor(housingIds),
+      this.loadAmenitiesFor(housingIds),
+    ]);
+
+    return rows.map((row) =>
+      toHousingOption(row, images.get(row.id) ?? [], amenities.get(row.id) ?? []),
+    );
+  }
+
   async create(draft: HousingDraft): Promise<HousingOption> {
     const housingId = crypto.randomUUID();
 
