@@ -11,15 +11,6 @@ vi.mock('argon2', () => ({
   },
 }));
 
-// Mock redis before importing the service
-vi.mock('../../../src/infrastructure/redis.js', () => ({
-  redisClient: {
-    get: vi.fn().mockResolvedValue(null),
-    set: vi.fn().mockResolvedValue('OK'),
-    del: vi.fn().mockResolvedValue(1),
-  },
-}));
-
 import argon2 from 'argon2';
 import { AuthService } from '../../../src/modules/auth/auth.service.js';
 
@@ -43,8 +34,11 @@ function createMockRepos() {
   };
   const authRepo = {
     createSession: vi.fn().mockResolvedValue('2025-02-01T00:00:00.000Z'),
-    getUserForToken: vi.fn().mockResolvedValue(mockUser),
+    getSessionForToken: vi.fn().mockResolvedValue({ user: mockUser, needsRenewal: false }),
+    renewSession: vi.fn().mockResolvedValue(undefined),
     deleteSession: vi.fn().mockResolvedValue(true),
+    deleteUserSessions: vi.fn().mockResolvedValue(2),
+    deleteExpiredSessions: vi.fn().mockResolvedValue(5),
   };
   return { userRepo, authRepo };
 }
@@ -167,13 +161,13 @@ describe('AuthService', () => {
       const user = await service.authenticate('a'.repeat(128));
 
       expect(user).toEqual(mockUser);
-      expect(authRepo.getUserForToken).toHaveBeenCalledWith(
+      expect(authRepo.getSessionForToken).toHaveBeenCalledWith(
         expect.stringMatching(/^[0-9a-f]{64}$/),
       );
     });
 
     it('throws 401 AppError when token is invalid', async () => {
-      authRepo.getUserForToken.mockResolvedValueOnce(null);
+      authRepo.getSessionForToken.mockResolvedValueOnce(null);
 
       await expect(
         service.authenticate('invalid-token'),
@@ -183,6 +177,50 @@ describe('AuthService', () => {
         expect(err.message).toBe('Session was not found or has expired.');
         return true;
       });
+    });
+
+    it('reads the session from the repository on every call', async () => {
+      authRepo.getSessionForToken
+        .mockResolvedValueOnce({ user: mockUser, needsRenewal: false })
+        .mockResolvedValueOnce({ user: { ...mockUser, name: 'Jane' }, needsRenewal: false });
+
+      await service.authenticate('a'.repeat(128));
+      const second = await service.authenticate('a'.repeat(128));
+
+      expect(authRepo.getSessionForToken).toHaveBeenCalledTimes(2);
+      expect(second.name).toBe('Jane');
+    });
+
+    it('rejects the next request once the session is gone', async () => {
+      authRepo.getSessionForToken
+        .mockResolvedValueOnce({ user: mockUser, needsRenewal: false })
+        .mockResolvedValueOnce(null);
+
+      await service.authenticate('a'.repeat(128));
+      await expect(service.authenticate('a'.repeat(128))).rejects.toSatisfy((err: AppError) => {
+        expect(err).toBeInstanceOf(AppError);
+        expect(err.statusCode).toBe(401);
+        expect(err.message).toBe('Session was not found or has expired.');
+        return true;
+      });
+    });
+
+    it('renews a session with less than 7 days left', async () => {
+      authRepo.getSessionForToken.mockResolvedValueOnce({ user: mockUser, needsRenewal: true });
+
+      const user = await service.authenticate('a'.repeat(128));
+
+      expect(user).toEqual(mockUser);
+      const tokenHash = authRepo.getSessionForToken.mock.calls[0]![0];
+      expect(tokenHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(authRepo.renewSession).toHaveBeenCalledTimes(1);
+      expect(authRepo.renewSession).toHaveBeenCalledWith(tokenHash);
+    });
+
+    it('does not renew a session with 7 or more days left', async () => {
+      await service.authenticate('a'.repeat(128));
+
+      expect(authRepo.renewSession).not.toHaveBeenCalled();
     });
   });
 
@@ -202,6 +240,24 @@ describe('AuthService', () => {
       const result = await service.logout('nonexistent-token');
 
       expect(result).toBe(false);
+    });
+  });
+
+  describe('revokeAllSessions()', () => {
+    it('revokeAllSessions deletes every session of the user', async () => {
+      const count = await service.revokeAllSessions(mockUser.id);
+
+      expect(count).toBe(2);
+      expect(authRepo.deleteUserSessions).toHaveBeenCalledWith(mockUser.id);
+    });
+  });
+
+  describe('cleanupExpiredSessions()', () => {
+    it('cleanupExpiredSessions deletes expired sessions', async () => {
+      const count = await service.cleanupExpiredSessions();
+
+      expect(count).toBe(5);
+      expect(authRepo.deleteExpiredSessions).toHaveBeenCalledTimes(1);
     });
   });
 
