@@ -35,7 +35,6 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
   const [searchParams] = useSearchParams();
   const [budgetState, setBudgetState] = useState<BudgetState>({ status: "loading" });
   const [comparedIds, setComparedIds] = useState<string[]>([]);
-  const userId = session?.user.id;
 
   useEffect(() => {
     if (!session) return;
@@ -83,7 +82,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
   useEffect(() => {
     let cancelled = false;
 
-    listHousingOptions(userId)
+    listHousingOptions(session)
       .then((loadedOptions) => {
         if (cancelled) {
           return;
@@ -111,14 +110,14 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [session]);
 
   async function retryHousingLoad() {
     setStatus("loading");
     setErrorMessage("");
 
     try {
-      const loadedOptions = await listHousingOptions(userId);
+      const loadedOptions = await listHousingOptions(session);
 
       setOptions(loadedOptions);
       setSelectedHousingId(loadedOptions[0]?.id ?? null);
