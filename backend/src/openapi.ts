@@ -370,6 +370,68 @@ registry.registerPath({
   },
 });
 
+const AmenityBodyFields = {
+  name: z.string().min(1).max(100),
+  category: CatalogueAmenitySchema.shape.category,
+  icon: z.string().min(1).max(100).nullable(),
+};
+const AmenityCreateSchema = registry.register(
+  'AmenityInput',
+  z.object({ key: z.string().min(1).max(50).regex(/^[a-z0-9_]+$/), ...AmenityBodyFields, icon: AmenityBodyFields.icon.optional() }),
+);
+const AmenityPatchSchema = registry.register('AmenityPatch', z.object(AmenityBodyFields).partial());
+const amenityIdParams = z.object({ id: z.string().uuid() });
+const err = (description: string) => ({ description, content: { 'application/json': { schema: ErrorSchema } } });
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/amenities',
+  tags: ['Amenities'],
+  description: 'Create an amenity (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { body: { content: { 'application/json': { schema: AmenityCreateSchema } } } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: CatalogueAmenitySchema } } },
+    400: err('Invalid body'),
+    401: err('Unauthorized'),
+    403: err('Forbidden'),
+    409: err('Key or name already taken (amenity_key_taken, amenity_name_taken)'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/amenities/{id}',
+  tags: ['Amenities'],
+  description: 'Update name, category or icon of an amenity (admin only); the key is immutable',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: amenityIdParams, body: { content: { 'application/json': { schema: AmenityPatchSchema } } } },
+  responses: {
+    200: { description: 'Updated', content: { 'application/json': { schema: CatalogueAmenitySchema } } },
+    400: err('Invalid body, empty patch or key_immutable'),
+    401: err('Unauthorized'),
+    403: err('Forbidden'),
+    404: err('amenity_not_found'),
+    409: err('amenity_name_taken'),
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/amenities/{id}',
+  tags: ['Amenities'],
+  description: 'Delete an unused amenity (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: amenityIdParams },
+  responses: {
+    204: { description: 'Deleted' },
+    401: err('Unauthorized'),
+    403: err('Forbidden'),
+    404: err('amenity_not_found'),
+    409: err('amenity_in_use'),
+  },
+});
+
 // ─── Location endpoints ─────────────────────────────────────────────────────
 
 registry.registerPath({
