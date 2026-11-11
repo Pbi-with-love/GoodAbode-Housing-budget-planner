@@ -66,7 +66,7 @@ export class AuthService {
     // No cache: a revoked session or changed user must take effect on the next request.
     const session = await this.authRepo.getSessionForToken(tokenHash);
     if (!session) {
-      throw AppError.unauthorized('Session was not found or has expired.');
+      throw AppError.unauthorized('Session was not found or has expired.', 'session_invalid');
     }
     if (session.needsRenewal) {
       await this.authRepo.renewSession(tokenHash);
