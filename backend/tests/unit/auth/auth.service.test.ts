@@ -214,6 +214,7 @@ describe('AuthService', () => {
       ).rejects.toSatisfy((err: AppError) => {
         expect(err).toBeInstanceOf(AppError);
         expect(err.statusCode).toBe(401);
+        expect(err.code).toBe('session_invalid');
         expect(err.message).toBe('Session was not found or has expired.');
         return true;
       });
