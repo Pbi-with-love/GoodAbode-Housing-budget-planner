@@ -11,6 +11,7 @@ export class AuthController {
       body?.name,
       body?.email,
       body?.password,
+      body?.role,
     );
     res.status(201).json(session);
   };
