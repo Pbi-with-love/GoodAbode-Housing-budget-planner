@@ -29,6 +29,14 @@ export class AppError extends Error {
     return new AppError(message, 409, code);
   }
 
+  static payloadTooLarge(message: string, code = 'payload_too_large'): AppError {
+    return new AppError(message, 413, code);
+  }
+
+  static unsupportedMediaType(message: string, code = 'unsupported_media_type'): AppError {
+    return new AppError(message, 415, code);
+  }
+
   static internal(message: string, code = 'internal_error'): AppError {
     return new AppError(message, 500, code);
   }
