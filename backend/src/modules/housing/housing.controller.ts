@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import type { AuthenticatedRequest } from '../../middleware/authenticate.js';
 import { AppError } from '../../shared/errors.js';
 import type { HousingService } from './housing.service.js';
 import type { BudgetService } from '../budget/budget.service.js';
@@ -21,7 +22,7 @@ export class HousingController {
     req: Request,
     destination?: Destination,
   ) {
-    const userId = optionalUuidQuery(req.query.user_id, 'User ID');
+    const userId = (req as Partial<AuthenticatedRequest>).user?.id;
     const budgetAmount = userId ? await this.budgetService.amountFor(userId) : undefined;
     const summaries = options.map((o) => summarize(o, budgetAmount));
 

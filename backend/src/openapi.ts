@@ -550,11 +550,11 @@ registry.registerPath({
   path: '/api/housing-option',
   tags: ['Housing'],
   description:
-    'List housing options, or get a single option by ID. Add destination to include commute estimates.',
+    'List housing options, or get a single option by ID. Add destination to include commute estimates. With a bearer token, each option includes the caller\'s budget status.',
+  security: [{ [bearerAuth.name]: [] }, {}],
   request: {
     query: z.object({
       id: z.string().uuid().optional().openapi({ description: 'Filter by housing option ID' }),
-      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
       destination: z
         .string()
         .optional()
@@ -565,6 +565,10 @@ registry.registerPath({
     200: {
       description: 'Housing options with budget summary',
       content: { 'application/json': { schema: housingOptionsResponse } },
+    },
+    401: {
+      description: 'Session token invalid or expired',
+      content: { 'application/json': { schema: ErrorSchema } },
     },
     404: {
       description: 'Housing option not found',
@@ -579,9 +583,6 @@ registry.registerPath({
   tags: ['Housing'],
   description: 'Create a new housing option',
   request: {
-    query: z.object({
-      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
-    }),
     body: {
       content: { 'application/json': { schema: HousingInputSchema } },
     },
@@ -604,9 +605,6 @@ registry.registerPath({
   tags: ['Housing'],
   description: 'Update an existing housing option',
   request: {
-    query: z.object({
-      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
-    }),
     body: {
       content: { 'application/json': { schema: HousingUpdateInputSchema } },
     },

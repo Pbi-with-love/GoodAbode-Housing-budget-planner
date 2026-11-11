@@ -23,3 +23,18 @@ describe('openApiDocument HousingSummary', () => {
     );
   });
 });
+
+describe('openApiDocument /api/housing-option', () => {
+  const path = openApiDocument.paths['/api/housing-option'] as Record<string, any>;
+
+  it('has no user_id parameter', () => {
+    for (const m of ['get', 'post', 'put']) {
+      expect((path[m].parameters ?? []).some((p: { name: string }) => p.name === 'user_id')).toBe(false);
+    }
+  });
+
+  it('GET allows optional bearer auth and documents 401', () => {
+    expect(path.get.security).toEqual([{ bearer_auth: [] }, {}]);
+    expect(path.get.responses['401']).toBeDefined();
+  });
+});
