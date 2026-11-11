@@ -3,7 +3,7 @@ import { affordabilityLabel } from "../lib/affordability";
 
 function HousingAffordability({ option }: { option: HousingOption }) {
   return (
-    <p className={`housing-affordability housing-affordability--${option.status}`}>
+    <p className={`housing-affordability housing-affordability--${option.budget_status}`}>
       {affordabilityLabel(option)}
     </p>
   );

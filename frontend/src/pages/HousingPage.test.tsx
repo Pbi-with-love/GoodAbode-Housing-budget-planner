@@ -72,7 +72,7 @@ const hervanta: HousingOption = {
   ],
   amenities: [{ id: "amenity-1", name: "Balcony" }],
   total: 680,
-  status: "within",
+  budget_status: "within",
 };
 
 function renderHousingPage() {

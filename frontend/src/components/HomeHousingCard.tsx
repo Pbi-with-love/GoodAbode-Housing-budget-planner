@@ -39,10 +39,10 @@ export default function HomeHousingCard({
         )}
         <div className="card__badges">
           <Badge variant="type" label={housingTypeLabel(option.housing_type)} />
-          {option.status === "within" && (
+          {option.budget_status === "within" && (
             <Badge variant="within" label="Within budget" />
           )}
-          {option.status === "over" && (
+          {option.budget_status === "over" && (
             <Badge variant="over" label="Over budget" />
           )}
           {hasSauna && <Badge variant="amenity" label="Sauna" />}
@@ -63,11 +63,11 @@ export default function HomeHousingCard({
         </div>
         <div className="card__footer">
           <BudgetStatus
-            status={option.status}
+            status={option.budget_status}
             remaining={option.remaining}
             over_by={option.over_by}
           />
-          {option.status === "no_budget" && <span />}
+          {option.budget_status === "no_budget" && <span />}
           <button
             type="button"
             className="card__action"

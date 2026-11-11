@@ -63,7 +63,8 @@ describe('summarize()', () => {
     const option = makeOption();
     const result = summarize(option);
 
-    expect(result.status).toBe('no_budget');
+    expect(result.budget_status).toBe('no_budget');
+    expect('status' in result).toBe(false);
     expect(result.total).toBe(930);
     expect('remaining' in result).toBe(false);
     expect('over_by' in result).toBe(false);
@@ -73,7 +74,8 @@ describe('summarize()', () => {
     const option = makeOption();
     const result = summarize(option, 1000);
 
-    expect(result.status).toBe('within');
+    expect(result.budget_status).toBe('within');
+    expect('status' in result).toBe(false);
     expect(result.total).toBe(930);
     expect(result.remaining).toBe(70);
     expect('over_by' in result).toBe(false);
@@ -83,7 +85,8 @@ describe('summarize()', () => {
     const option = makeOption();
     const result = summarize(option, 900);
 
-    expect(result.status).toBe('over');
+    expect(result.budget_status).toBe('over');
+    expect('status' in result).toBe(false);
     expect(result.total).toBe(930);
     expect(result.over_by).toBe(30);
     expect('remaining' in result).toBe(false);
@@ -93,7 +96,8 @@ describe('summarize()', () => {
     const option = makeOption();
     const result = summarize(option, 930);
 
-    expect(result.status).toBe('over');
+    expect(result.budget_status).toBe('over');
+    expect('status' in result).toBe(false);
     expect(result.over_by).toBe(0);
     expect('remaining' in result).toBe(false);
   });

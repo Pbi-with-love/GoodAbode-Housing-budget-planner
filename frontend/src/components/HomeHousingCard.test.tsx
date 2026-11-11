@@ -34,7 +34,7 @@ const baseOption: HousingOption = {
   ],
   amenities: [{ id: "amenity-1", name: "Balcony" }],
   total: 680,
-  status: "within",
+  budget_status: "within",
   remaining: 220,
 };
 
@@ -78,7 +78,7 @@ describe("HomeHousingCard", () => {
   it("renders Over budget badge when status is over", () => {
     const overOption: HousingOption = {
       ...baseOption,
-      status: "over",
+      budget_status: "over",
       remaining: undefined,
       over_by: 50,
     };
@@ -89,7 +89,7 @@ describe("HomeHousingCard", () => {
   it("does not render budget badge when status is no_budget", () => {
     const noBudgetOption: HousingOption = {
       ...baseOption,
-      status: "no_budget",
+      budget_status: "no_budget",
       remaining: undefined,
     };
     render(
@@ -125,7 +125,7 @@ describe("HomeHousingCard", () => {
   it("renders red budget status with over_by for over", () => {
     const overOption: HousingOption = {
       ...baseOption,
-      status: "over",
+      budget_status: "over",
       remaining: undefined,
       over_by: 50,
     };
@@ -137,7 +137,7 @@ describe("HomeHousingCard", () => {
   it("hides budget status row for no_budget", () => {
     const noBudgetOption: HousingOption = {
       ...baseOption,
-      status: "no_budget",
+      budget_status: "no_budget",
       remaining: undefined,
     };
     render(
