@@ -63,7 +63,7 @@ export function total(option: HousingOption): number {
 export interface HousingSummary extends HousingOption {
   total: number;
   cost_per_m2: number;
-  status: BudgetStatus;
+  budget_status: BudgetStatus;
   remaining?: number;
   over_by?: number;
   /** Present only when the request asked for a destination commute. */
@@ -73,17 +73,17 @@ export interface HousingSummary extends HousingOption {
 export function summarize(option: HousingOption, budgetAmount?: number): HousingSummary {
   const totalAmount = total(option);
   const costPerM2 = option.size_m2 > 0 ? roundToCents(totalAmount / option.size_m2) : 0;
-  let status: BudgetStatus;
+  let budgetStatus: BudgetStatus;
   let remaining: number | undefined;
   let overBy: number | undefined;
 
   if (budgetAmount === undefined) {
-    status = 'no_budget';
+    budgetStatus = 'no_budget';
   } else if (totalAmount < budgetAmount) {
-    status = 'within';
+    budgetStatus = 'within';
     remaining = roundToCents(budgetAmount - totalAmount);
   } else {
-    status = 'over';
+    budgetStatus = 'over';
     overBy = roundToCents(totalAmount - budgetAmount);
   }
 
@@ -91,7 +91,7 @@ export function summarize(option: HousingOption, budgetAmount?: number): Housing
     ...option,
     total: totalAmount,
     cost_per_m2: costPerM2,
-    status,
+    budget_status: budgetStatus,
     ...(remaining !== undefined ? { remaining } : {}),
     ...(overBy !== undefined ? { over_by: overBy } : {}),
   };

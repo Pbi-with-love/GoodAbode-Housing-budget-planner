@@ -121,7 +121,7 @@ const HousingSummarySchema = registry.register(
     amenities: z.array(AmenitySchema),
     total: z.number(),
     cost_per_m2: z.number(),
-    status: z.enum(['no_budget', 'within', 'over']),
+    budget_status: z.enum(['no_budget', 'within', 'over']),
     remaining: z.number().optional(),
     over_by: z.number().optional(),
     commute: CommuteSchema.optional().openapi({

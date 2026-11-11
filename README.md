@@ -153,9 +153,9 @@ accept a number or a numeric string. `utilities` and `internet` may be omitted o
 empty and count as 0; `amenities` and `images` may be omitted, and repeated
 amenities are stored once. Every response that carries an option also carries
 its calculated `total`, `cost_per_m2` (total divided by size, rounded to cents)
-and `status`, so the frontend never repeats the calculation. The optional
+and `budget_status`, so the frontend never repeats the calculation. The optional
 `user_id` query parameter on the housing routes only affects the calculated
-status; the options themselves are shared.
+budget status; the options themselves are shared.
 
 Adding `destination=tamk-main` to `GET /api/housing-option` puts the same
 `commute` object as `/api/distance` on every returned option. Without the

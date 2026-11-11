@@ -80,7 +80,7 @@ describe('FavoritesService', () => {
       expect(mockHousingService.getMany).toHaveBeenCalledWith([housingId]);
       expect(result).toHaveLength(1);
       expect(result[0]!.total).toBe(575);
-      expect(result[0]!.status).toBe('no_budget');
+      expect(result[0]!.budget_status).toBe('no_budget');
     });
   });
 
