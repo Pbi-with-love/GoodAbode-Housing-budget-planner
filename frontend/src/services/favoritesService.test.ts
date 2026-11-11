@@ -58,7 +58,7 @@ const option: HousingOption = {
   images: [],
   amenities: [],
   total: 680,
-  status: "within",
+  budget_status: "within",
   remaining: 220,
 };
 

@@ -47,7 +47,7 @@ const hervantaHousing: HousingOption = {
   images: [],
   amenities: [],
   total: 680,
-  status: "within",
+  budget_status: "within",
 };
 
 const kalevaHousing: HousingOption = {
@@ -211,7 +211,7 @@ describe("ExplorePage", () => {
   it("loads the saved budget and displays backend differences without recalculating totals", async () => {
     vi.mocked(listHousingOptions).mockResolvedValue([
       { ...hervantaHousing, remaining: 20 },
-      { ...kalevaHousing, status: "over", over_by: 80 },
+      { ...kalevaHousing, budget_status: "over", over_by: 80 },
     ]);
     renderExplorePage("/explore", session);
     expect(await screen.findByText("€20.00 below housing budget")).toBeInTheDocument();

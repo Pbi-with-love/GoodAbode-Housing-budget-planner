@@ -118,7 +118,7 @@ function HomePage() {
       .filter((option) => budget.amount - option.total >= 0)
       .map((option): WithinBudgetOption => ({
         ...option,
-        status: "within" as const,
+        budget_status: "within" as const,
         remaining: budget.amount - option.total,
       }))
       .sort((a, b) => b.remaining - a.remaining)

@@ -35,7 +35,7 @@ function makeOption(id: string, name: string): HousingOption {
     ],
     amenities: [],
     total: 680,
-    status: "no_budget",
+    budget_status: "no_budget",
   };
 }
 
