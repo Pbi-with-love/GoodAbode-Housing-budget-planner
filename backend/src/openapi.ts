@@ -19,6 +19,7 @@ const UserSchema = registry.register(
     id: z.string().uuid(),
     name: z.string(),
     email: z.string().email(),
+    role: z.enum(['tenant', 'landlord', 'admin']),
     created_at: z.string(),
   }),
 );
@@ -252,6 +253,7 @@ registry.registerPath({
             name: z.string(),
             email: z.string().email(),
             password: z.string().min(8).max(128),
+            role: z.enum(['tenant', 'landlord']).optional(),
           }),
         },
       },
