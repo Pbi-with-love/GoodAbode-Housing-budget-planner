@@ -1,7 +1,7 @@
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { errorHandler } from './middleware/error-handler.js';
-import { createAuthMiddleware } from './middleware/authenticate.js';
+import { createAuthMiddleware, createOptionalAuthMiddleware } from './middleware/authenticate.js';
 import { AppError } from './shared/errors.js';
 import { LocationRepository, LocationService, LocationController, createLocationRouter } from './modules/location/index.js';
 import { BudgetRepository, BudgetService, BudgetController, createBudgetRouter } from './modules/budget/index.js';
@@ -30,6 +30,7 @@ const authRepo = new AuthRepository(sql);
 const authService = new AuthService(userRepo, authRepo);
 const authController = new AuthController(authService);
 const authenticate = createAuthMiddleware(authService);
+const optionalAuth = createOptionalAuthMiddleware(authService);
 
 // --- Location wiring ---
 const locationRepo = new LocationRepository(sql);
@@ -73,7 +74,7 @@ app.use(createDestinationRouter(destinationController));
 app.use(createAuthRouter(authController, authenticate));
 app.use(createLocationRouter(locationController, authenticate));
 app.use(createBudgetRouter(budgetController, authenticate));
-app.use(createHousingRouter(housingController, authenticate));
+app.use(createHousingRouter(housingController, authenticate, optionalAuth));
 app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
 app.use(createAmenitiesRouter(amenitiesController, authenticate));

@@ -217,7 +217,7 @@ describe("ExplorePage", () => {
     expect(await screen.findByText("€20.00 below housing budget")).toBeInTheDocument();
     expect(screen.getByText("€80.00 over housing budget")).toBeInTheDocument();
     expect(fetchBudget).toHaveBeenCalledWith(session);
-    expect(listHousingOptions).toHaveBeenCalledWith("user-1");
+    expect(listHousingOptions).toHaveBeenCalledWith(session);
   });
 
   it("keeps housing available when the budget fails to load", async () => {
@@ -292,6 +292,6 @@ describe("ExplorePage", () => {
     expect(screen.queryByText("1 of 3 homes selected")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Log in to set budget" })).toBeInTheDocument();
     await screen.findByRole("heading", { name: "Hervanta apartment" });
-    expect(listHousingOptions).toHaveBeenLastCalledWith(undefined);
+    expect(listHousingOptions).toHaveBeenLastCalledWith(null);
   });
 });
