@@ -41,4 +41,18 @@ describe("readOptions", () => {
       "The server returned an invalid housing option.",
     );
   });
+
+  it("accepts the listing lifecycle and owner fields", () => {
+    const listing = {
+      ...option,
+      status: "published",
+      owner: { id: "u1", name: "Aino", avatar_url: null, listing_count: 1 },
+      deposit: 650,
+      available_from: "2027-01-01",
+      published_at: "2026-01-03T00:00:00.000Z",
+      created_at: "2026-01-02T03:04:05.000Z",
+      updated_at: "2026-01-02T03:04:05.000Z",
+    };
+    expect(readOptions({ options: [listing] })).toEqual([listing]);
+  });
 });

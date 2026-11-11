@@ -103,15 +103,29 @@ const CommuteSchema = registry.register(
   }),
 );
 
+const PublicUserSchema = registry.register(
+  'PublicUser',
+  z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    avatar_url: z.string().nullable(),
+    listing_count: z.number().int(),
+  }),
+);
+
 const HousingSummarySchema = registry.register(
   'HousingSummary',
   z.object({
     id: z.string().uuid(),
     name: z.string(),
+    owner: PublicUserSchema.nullable(),
+    status: z.enum(['draft', 'published', 'rented', 'archived']),
     location: LocationSchema,
     rent: z.number(),
     utilities: z.number(),
     internet: z.number(),
+    deposit: z.number().nullable(),
+    available_from: z.string().nullable().openapi({ description: 'YYYY-MM-DD' }),
     bedrooms: z.number().int(),
     bathrooms: z.number().int(),
     size_m2: z.number(),
@@ -119,6 +133,9 @@ const HousingSummarySchema = registry.register(
     housing_type: z.enum(['studio', 'private_apartment', 'shared_apartment', 'family_apartment']),
     images: z.array(HousingImageSchema),
     amenities: z.array(AmenitySchema),
+    published_at: z.string().nullable(),
+    created_at: z.string(),
+    updated_at: z.string(),
     total: z.number(),
     cost_per_m2: z.number(),
     budget_status: z.enum(['no_budget', 'within', 'over']),

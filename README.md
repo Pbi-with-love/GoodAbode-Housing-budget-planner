@@ -155,7 +155,10 @@ amenities are stored once. Every response that carries an option also carries
 its calculated `total`, `cost_per_m2` (total divided by size, rounded to cents)
 and `budget_status`, so the frontend never repeats the calculation. The optional
 `user_id` query parameter on the housing routes only affects the calculated
-budget status; the options themselves are shared.
+budget status; the options themselves are shared. Every option also carries
+`owner` (public profile `id`, `name`, `avatar_url`, `listing_count`, or `null`),
+the lifecycle `status`, `deposit`, `available_from` (YYYY-MM-DD), `published_at`,
+`created_at` and `updated_at`.
 
 Adding `destination=tamk-main` to `GET /api/housing-option` puts the same
 `commute` object as `/api/distance` on every returned option. Without the
