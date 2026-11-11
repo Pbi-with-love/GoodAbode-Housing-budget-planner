@@ -5,6 +5,7 @@ import type {
   HousingDraft,
   HousingImage,
   Amenity,
+  ListingStatus,
 } from './housing.model.js';
 import type { Location } from '../location/location.model.js';
 
@@ -26,6 +27,15 @@ interface HousingRow {
   country: string;
   latitude: string | number;
   longitude: string | number;
+  status: ListingStatus;
+  deposit: string | number | null;
+  available_from: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  owner_id: string | null;
+  owner_name: string | null;
+  owner_listing_count: number;
 }
 
 interface ImageRow {
@@ -66,9 +76,22 @@ function toHousingOption(
     id: row.id,
     location: toLocation(row),
     name: row.name,
+    owner:
+      row.owner_id === null
+        ? null
+        : {
+            id: row.owner_id,
+            name: row.owner_name!,
+            // shortcut: avatar_url is null until the phase-4 media pipeline adds MEDIA_BASE_URL
+            avatar_url: null,
+            listing_count: row.owner_listing_count,
+          },
+    status: row.status,
     rent: pf(row.rent),
     utilities: pf(row.utilities),
     internet: pf(row.internet),
+    deposit: row.deposit === null ? null : pf(row.deposit),
+    available_from: row.available_from,
     bedrooms: row.bedrooms,
     bathrooms: row.bathrooms,
     size_m2: pf(row.size_m2),
@@ -76,6 +99,9 @@ function toHousingOption(
     housing_type: row.housing_type,
     images,
     amenities,
+    published_at: row.published_at,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
   };
 }
 
@@ -140,9 +166,15 @@ export class HousingRepository {
                h.bedrooms, h.bathrooms, h.size_m2,
                h.description, h.housing_type,
                l.address, l.city, l.postal_code, l.country,
-               l.latitude, l.longitude
+               l.latitude, l.longitude,
+               h.status, h.deposit, to_char(h.available_from, 'YYYY-MM-DD') AS available_from,
+               h.published_at, h.created_at, h.updated_at,
+               h.owner_id, u.name AS owner_name,
+               (SELECT COUNT(*)::int FROM housing_options o
+                WHERE o.owner_id = h.owner_id AND o.status = 'published') AS owner_listing_count
         FROM housing_options h
         JOIN locations l ON l.id = h.location_id
+        LEFT JOIN users u ON u.id = h.owner_id
         WHERE h.id = ${id}
         ORDER BY h.created_at DESC
       `;
@@ -153,9 +185,15 @@ export class HousingRepository {
                h.bedrooms, h.bathrooms, h.size_m2,
                h.description, h.housing_type,
                l.address, l.city, l.postal_code, l.country,
-               l.latitude, l.longitude
+               l.latitude, l.longitude,
+               h.status, h.deposit, to_char(h.available_from, 'YYYY-MM-DD') AS available_from,
+               h.published_at, h.created_at, h.updated_at,
+               h.owner_id, u.name AS owner_name,
+               (SELECT COUNT(*)::int FROM housing_options o
+                WHERE o.owner_id = h.owner_id AND o.status = 'published') AS owner_listing_count
         FROM housing_options h
         JOIN locations l ON l.id = h.location_id
+        LEFT JOIN users u ON u.id = h.owner_id
         ORDER BY h.created_at DESC
       `;
     }
@@ -192,9 +230,15 @@ export class HousingRepository {
              h.bedrooms, h.bathrooms, h.size_m2,
              h.description, h.housing_type,
              l.address, l.city, l.postal_code, l.country,
-             l.latitude, l.longitude
+             l.latitude, l.longitude,
+             h.status, h.deposit, to_char(h.available_from, 'YYYY-MM-DD') AS available_from,
+             h.published_at, h.created_at, h.updated_at,
+             h.owner_id, u.name AS owner_name,
+             (SELECT COUNT(*)::int FROM housing_options o
+              WHERE o.owner_id = h.owner_id AND o.status = 'published') AS owner_listing_count
       FROM housing_options h
       JOIN locations l ON l.id = h.location_id
+      LEFT JOIN users u ON u.id = h.owner_id
       WHERE h.id = ANY(${this.sql.array(ids)}::uuid[])
     `;
 

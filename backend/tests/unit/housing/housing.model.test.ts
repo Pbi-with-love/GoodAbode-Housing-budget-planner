@@ -22,8 +22,15 @@ function makeOption(overrides: Partial<HousingOption> = {}): HousingOption {
     size_m2: 54.5,
     description: null,
     housing_type: 'private_apartment',
+    owner: null,
+    status: 'published',
+    deposit: null,
+    available_from: null,
+    published_at: null,
     images: [],
     amenities: [],
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
     ...overrides,
   };
 }
@@ -64,7 +71,7 @@ describe('summarize()', () => {
     const result = summarize(option);
 
     expect(result.budget_status).toBe('no_budget');
-    expect('status' in result).toBe(false);
+    expect(result.status).toBe('published');
     expect(result.total).toBe(930);
     expect('remaining' in result).toBe(false);
     expect('over_by' in result).toBe(false);
@@ -75,7 +82,7 @@ describe('summarize()', () => {
     const result = summarize(option, 1000);
 
     expect(result.budget_status).toBe('within');
-    expect('status' in result).toBe(false);
+    expect(result.status).toBe('published');
     expect(result.total).toBe(930);
     expect(result.remaining).toBe(70);
     expect('over_by' in result).toBe(false);
@@ -86,7 +93,7 @@ describe('summarize()', () => {
     const result = summarize(option, 900);
 
     expect(result.budget_status).toBe('over');
-    expect('status' in result).toBe(false);
+    expect(result.status).toBe('published');
     expect(result.total).toBe(930);
     expect(result.over_by).toBe(30);
     expect('remaining' in result).toBe(false);
@@ -97,9 +104,15 @@ describe('summarize()', () => {
     const result = summarize(option, 930);
 
     expect(result.budget_status).toBe('over');
-    expect('status' in result).toBe(false);
+    expect(result.status).toBe('published');
     expect(result.over_by).toBe(0);
     expect('remaining' in result).toBe(false);
+  });
+
+  it('keeps the lifecycle status next to budget_status', () => {
+    const result = summarize(makeOption({ status: 'published' }), 1000);
+    expect(result.status).toBe('published');
+    expect(result.budget_status).toBe('within');
   });
 
   it('does not include remaining or over_by keys when not applicable', () => {

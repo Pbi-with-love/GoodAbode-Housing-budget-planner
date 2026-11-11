@@ -24,13 +24,26 @@ export interface HousingImageDraft {
   display_order: number;
 }
 
+export type ListingStatus = 'draft' | 'published' | 'rented' | 'archived';
+
+export interface PublicUser {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  listing_count: number;
+}
+
 export interface HousingOption {
   id: string;
   location: Location;
   name: string;
+  owner: PublicUser | null;
+  status: ListingStatus;
   rent: number;
   utilities: number;
   internet: number;
+  deposit: number | null;
+  available_from: string | null;
   bedrooms: number;
   bathrooms: number;
   size_m2: number;
@@ -38,6 +51,9 @@ export interface HousingOption {
   housing_type: string;
   images: HousingImage[];
   amenities: Amenity[];
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface HousingDraft {
