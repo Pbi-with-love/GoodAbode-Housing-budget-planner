@@ -16,4 +16,6 @@ export const config = {
   redisUrl: optionalEnv('REDIS_URL', 'redis://localhost:6379'),
   port: parseInt(optionalEnv('PORT', '3000'), 10),
   host: optionalEnv('HOST', '127.0.0.1'),
+  mediaRoot: optionalEnv('MEDIA_ROOT', '/srv/media'),
+  mediaBaseUrl: optionalEnv('MEDIA_BASE_URL', '/media'),
 } as const;
