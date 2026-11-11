@@ -72,6 +72,17 @@ const AmenitySchema = z.object({
   name: z.string(),
 });
 
+const CatalogueAmenitySchema = registry.register(
+  'CatalogueAmenity',
+  z.object({
+    id: z.string().uuid(),
+    key: z.string(),
+    name: z.string(),
+    category: z.enum(['basic', 'kitchen', 'building', 'outdoor', 'safety']),
+    icon: z.string().nullable(),
+  }),
+);
+
 const HousingImageSchema = z.object({
   id: z.string().uuid(),
   housing_id: z.string().uuid(),
@@ -330,6 +341,26 @@ registry.registerPath({
     },
     401: {
       description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+// ─── Amenity endpoints ──────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/amenities',
+  tags: ['Amenities'],
+  description: 'Public amenity catalogue, ordered by category then name',
+  responses: {
+    200: {
+      description: 'List of amenities',
+      headers: { 'Cache-Control': { description: 'max-age=3600', schema: { type: 'string' } } },
+      content: { 'application/json': { schema: z.array(CatalogueAmenitySchema) } },
+    },
+    500: {
+      description: 'Server error',
       content: { 'application/json': { schema: ErrorSchema } },
     },
   },
