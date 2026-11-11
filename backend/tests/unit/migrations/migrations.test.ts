@@ -60,3 +60,38 @@ describe('0003_user_roles_listing_lifecycle.sql', () => {
     expect(code(read(FILE))).not.toMatch(/\bamenities\b|\bhousing_images\b/);
   });
 });
+
+describe('0004_amenity_catalogue.sql', () => {
+  const FILE = '0004_amenity_catalogue.sql';
+  it('follows the idempotent migration style', () => expectMigrationStyle(FILE));
+  it('warns that it waits for phase 3', () => expect(read(FILE)).toContain('Do not apply'));
+
+  it('adds key, category and icon to amenities only', () => {
+    const sql = code(read(FILE));
+    expect(sql).toMatch(/ALTER TABLE amenities/);
+    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS key text UNIQUE/);
+    expect(sql).not.toMatch(/key text[^,;]*NOT NULL/); // v1 inserts amenities without a key
+    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS category text/);
+    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS icon text/);
+    expect(sql).not.toMatch(/\busers\b|\bhousing_options\b|\bhousing_images\b/);
+  });
+});
+
+describe('0005_housing_image_metadata.sql', () => {
+  const FILE = '0005_housing_image_metadata.sql';
+  it('follows the idempotent migration style', () => expectMigrationStyle(FILE));
+  it('warns that it waits for phase 4', () => expect(read(FILE)).toContain('Do not apply'));
+
+  it('renames image_url to storage_key only while image_url exists', () => {
+    const sql = code(read(FILE));
+    expect(sql).toMatch(/IF EXISTS \(\s*SELECT 1 FROM information_schema\.columns\s+WHERE table_schema = 'public' AND table_name = 'housing_images' AND column_name = 'image_url'\s*\) THEN\s+ALTER TABLE housing_images RENAME COLUMN image_url TO storage_key;/);
+  });
+
+  it('adds width, height and size_bytes to housing_images only', () => {
+    const sql = code(read(FILE));
+    for (const column of ['width', 'height', 'size_bytes']) {
+      expect(sql).toMatch(new RegExp(`ADD COLUMN IF NOT EXISTS ${column} int`));
+    }
+    expect(sql).not.toMatch(/\busers\b|\bhousing_options\b|\bamenities\b/);
+  });
+});
