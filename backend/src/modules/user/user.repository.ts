@@ -23,10 +23,13 @@ export class UserRepository {
     return rows[0] ?? null;
   }
 
-  async updateName(userId: string, name: string): Promise<User | undefined> {
+  async updateAccount(
+    userId: string,
+    fields: { name?: string; phone?: string | null },
+  ): Promise<User | undefined> {
     const rows = await this.sql<User[]>`
       UPDATE users
-      SET name = ${name}, updated_at = NOW()
+      SET ${this.sql(fields)}, updated_at = NOW()
       WHERE id = ${userId}
       RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at
     `;

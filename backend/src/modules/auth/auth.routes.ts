@@ -12,7 +12,7 @@ export function createAuthRouter(
   router.post('/api/auth/login', controller.login);
   router.post('/api/auth/logout', authenticate, controller.logout);
   router.get('/api/session', authenticate, controller.getSession);
-  router.patch('/api/account', authenticate, controller.updateName);
+  router.patch('/api/account', authenticate, controller.updateAccount);
 
   return router;
 }

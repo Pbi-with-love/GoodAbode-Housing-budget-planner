@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NameSchema, EmailSchema, PasswordSchema } from '../user/user.schema.js';
+import { NameSchema, EmailSchema, PasswordSchema, PhoneSchema } from '../user/user.schema.js';
 
 export const RegisterInputSchema = z.object({
   name: NameSchema,
@@ -13,9 +13,12 @@ export const LoginInputSchema = z.object({
   password: PasswordSchema,
 });
 
-export const UpdateProfileSchema = z.object({
-  name: NameSchema,
-});
+export const UpdateProfileSchema = z
+  .object({
+    name: NameSchema.optional(),
+    phone: PhoneSchema.optional(),
+  })
+  .refine((v) => v.name !== undefined || v.phone !== undefined, 'Provide name or phone to update.');
 
 export type RegisterInput = z.infer<typeof RegisterInputSchema>;
 export type LoginInput = z.infer<typeof LoginInputSchema>;

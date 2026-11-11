@@ -741,11 +741,11 @@ registry.registerPath({
   method: 'patch',
   path: '/api/account',
   tags: ['Authentication'],
-  description: 'Update the current user display name',
+  description: "Update the current user's name and/or phone",
   security: [{ [bearerAuth.name]: [] }],
   request: {
     body: {
-      content: { 'application/json': { schema: z.object({ name: z.string() }) } },
+      content: { 'application/json': { schema: z.object({ name: z.string().optional(), phone: z.string().nullable().optional() }) } },
     },
   },
   responses: {

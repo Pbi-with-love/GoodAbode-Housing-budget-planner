@@ -38,12 +38,20 @@ describe('UserRepository', () => {
     expect(creds?.role).toBe('landlord');
   });
 
-  it('updateName returns the role', async () => {
-    const sql = fakeSql([row]);
+  it('updateAccount sets only the given columns and returns phone', async () => {
+    const sql = vi.fn((...args: unknown[]) =>
+      Array.isArray(args[0]) && 'raw' in args[0] ? Promise.resolve([row]) : 'SET_FIELDS',
+    ) as unknown as postgres.Sql;
 
-    const user = await new UserRepository(sql).updateName('u1', 'Jane');
+    const user = await new UserRepository(sql).updateAccount('u1', { phone: null });
 
-    expect(text(sql)).toContain('RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at');
-    expect(user?.role).toBe('landlord');
+    const calls = (sql as unknown as SqlMock).mock.calls;
+    expect(calls[0]![0]).toEqual({ phone: null });
+    const query = calls[1]!;
+    const t = (query[0] as string[]).join('?').replace(/\s+/g, ' ');
+    expect(t).toContain('UPDATE users SET ?, updated_at = NOW() WHERE id = ?');
+    expect(t).toContain('RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at');
+    expect(query.slice(1)).toEqual(['SET_FIELDS', 'u1']);
+    expect(user?.phone).toBeNull();
   });
 });
