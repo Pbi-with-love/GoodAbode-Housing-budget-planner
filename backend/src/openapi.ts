@@ -166,6 +166,7 @@ const ErrorSchema = registry.register(
   'Error',
   z.object({
     error: z.string(),
+    code: z.string(),
   }),
 );
 
