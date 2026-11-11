@@ -27,3 +27,14 @@ export function createAuthMiddleware(authService: AuthService) {
     return optional(req, res, next);
   };
 }
+
+export function requireRole(...roles: AuthenticatedRequest['user']['role'][]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const user = (req as Partial<AuthenticatedRequest>).user;
+    if (!user) throw AppError.unauthorized(SESSION_MSG);
+    if (!roles.includes(user.role)) {
+      throw AppError.forbidden('You do not have permission to do this.');
+    }
+    next();
+  };
+}

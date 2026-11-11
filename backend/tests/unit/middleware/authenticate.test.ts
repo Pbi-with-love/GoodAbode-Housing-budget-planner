@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import {
   createAuthMiddleware,
   createOptionalAuthMiddleware,
+  requireRole,
   type AuthenticatedRequest,
 } from '../../../src/middleware/authenticate.js';
 import { AppError } from '../../../src/shared/errors.js';
@@ -86,6 +87,39 @@ describe('createAuthMiddleware (requireAuth)', () => {
       statusCode: 401,
       code: 'session_invalid',
     });
+    expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('requireRole', () => {
+  const mw = requireRole('landlord', 'admin');
+  const withRole = (role: string) =>
+    ({ headers: {}, user: { ...user, role } }) as unknown as Request;
+  const catchErr = (r: Request) => {
+    try {
+      mw(r, res, next);
+    } catch (e) {
+      return e;
+    }
+  };
+
+  it.each(['landlord', 'admin'])('passes role %s', (role) => {
+    mw(withRole(role), res, next);
+    expect(next).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledWith();
+  });
+
+  it('forbids a tenant', () => {
+    expect(catchErr(withRole('tenant'))).toMatchObject({
+      statusCode: 403,
+      code: 'forbidden',
+      message: 'You do not have permission to do this.',
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('returns 401 without req.user', () => {
+    expect(catchErr(req())).toMatchObject({ statusCode: 401, code: 'unauthorized' });
     expect(next).not.toHaveBeenCalled();
   });
 });
