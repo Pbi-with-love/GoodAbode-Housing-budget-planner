@@ -7,3 +7,6 @@ export interface Amenity {
   category: (typeof AMENITY_CATEGORIES)[number];
   icon: string | null;
 }
+
+export type AmenityInput = Omit<Amenity, 'id'>;
+export type AmenityFields = Pick<Amenity, 'name' | 'category' | 'icon'>;
