@@ -8,26 +8,30 @@ export class UserRepository {
     const rows = await this.sql<User[]>`
       INSERT INTO users (id, name, email, password_hash, role)
       VALUES (gen_random_uuid(), ${name}, ${email}, ${passwordHash}, ${role})
-      RETURNING id, name, email, role, created_at
+      RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at
     `;
     return rows[0]!;
   }
 
   async getUserCredentials(email: string): Promise<UserCredentials | null> {
     const rows = await this.sql<UserCredentials[]>`
-      SELECT id, name, email, role, password_hash, created_at
+      -- shortcut: avatar_url is NULL until P4-3 builds it from avatar_key
+      SELECT id, name, email, role, phone, NULL AS avatar_url, password_hash, created_at
       FROM users
       WHERE email = ${email}
     `;
     return rows[0] ?? null;
   }
 
-  async updateName(userId: string, name: string): Promise<User | undefined> {
+  async updateAccount(
+    userId: string,
+    fields: { name?: string; phone?: string | null },
+  ): Promise<User | undefined> {
     const rows = await this.sql<User[]>`
       UPDATE users
-      SET name = ${name}, updated_at = NOW()
+      SET ${this.sql(fields)}, updated_at = NOW()
       WHERE id = ${userId}
-      RETURNING id, name, email, role, created_at
+      RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at
     `;
     return rows[0];
   }

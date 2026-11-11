@@ -1,5 +1,5 @@
-import { RegisterInputSchema, LoginInputSchema } from '../../../src/modules/auth/auth.schema.js';
-import { NameSchema, EmailSchema, PasswordSchema } from '../../../src/modules/user/user.schema.js';
+import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema } from '../../../src/modules/auth/auth.schema.js';
+import { NameSchema, EmailSchema, PasswordSchema, PhoneSchema } from '../../../src/modules/user/user.schema.js';
 
 describe('NameSchema', () => {
   it('accepts a valid name', () => {
@@ -221,3 +221,66 @@ describe('LoginInputSchema', () => {
     }
   });
 });
+
+describe('PhoneSchema', () => {
+  it.each([
+    [null, null],
+    ['', null],
+    ['   ', null],
+    [' +358 40 123 4567 ', '+358 40 123 4567'],
+    ['(040) 123-4567', '(040) 123-4567'],
+  ])('accepts %j as %j', (input, expected) => {
+    const result = PhoneSchema.safeParse(input);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data).toBe(expected);
+  });
+
+  it.each([
+    '12345',
+    '1234567890123456',
+    'abc123456',
+    '+-------',
+    '1+23456789',
+    '040' + ' '.repeat(25) + '1234', // 32 chars, over the 30 limit
+  ])('rejects %j', (input) => {
+    const result = PhoneSchema.safeParse(input);
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.errors[0]!.message).toBe('Phone number is invalid.');
+  });
+
+  it('rejects a number without coercing it', () => {
+    expect(PhoneSchema.safeParse(4012345678).success).toBe(false);
+  });
+});
+
+describe('UpdateProfileSchema', () => {
+  it('keeps only the provided name', () => {
+    const result = UpdateProfileSchema.safeParse({ name: 'Jane' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toEqual({ name: 'Jane' });
+      expect('phone' in result.data).toBe(false);
+    }
+  });
+
+  it('accepts phone: null', () => {
+    const result = UpdateProfileSchema.safeParse({ phone: null });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data).toEqual({ phone: null });
+  });
+
+  it('accepts name and phone together', () => {
+    expect(UpdateProfileSchema.safeParse({ name: 'Jane', phone: '0401234567' }).success).toBe(true);
+  });
+
+  it.each([{}, { email: 'x@y.z' }])('rejects %j with no updatable field', (input) => {
+    const result = UpdateProfileSchema.safeParse(input);
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.errors[0]!.message).toBe('Provide name or phone to update.');
+  });
+
+  it.each([{ name: null }, { name: '' }, { name: '  ', phone: '0401234567' }])('rejects %j', (input) => {
+    expect(UpdateProfileSchema.safeParse(input).success).toBe(false);
+  });
+});
+

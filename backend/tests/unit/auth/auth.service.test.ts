@@ -19,6 +19,8 @@ const mockUser: User = {
   name: 'John',
   email: 'john@example.com',
   role: 'tenant',
+  phone: '+358401234567',
+  avatar_url: null,
   created_at: '2025-01-01T00:00:00.000Z',
 };
 
@@ -31,7 +33,7 @@ function createMockRepos() {
   const userRepo = {
     createUser: vi.fn().mockResolvedValue(mockUser),
     getUserCredentials: vi.fn().mockResolvedValue(mockCredentials),
-    updateName: vi.fn().mockResolvedValue({ ...mockUser, name: 'Jane' }),
+    updateAccount: vi.fn().mockResolvedValue({ ...mockUser, name: 'Jane' }),
   };
   const authRepo = {
     createSession: vi.fn().mockResolvedValue('2025-02-01T00:00:00.000Z'),
@@ -302,29 +304,32 @@ describe('AuthService', () => {
     });
   });
 
-  describe('updateName()', () => {
-    it('updates and returns the user', async () => {
-      const user = await service.updateName(mockUser.id, { name: 'Jane' });
+  describe('updateAccount()', () => {
+    it.each([
+      [{ name: 'Jane' }, { name: 'Jane' }],
+      [{ phone: null }, { phone: null }],
+      [{ phone: ' +358401234567 ' }, { phone: '+358401234567' }],
+    ])('passes only the provided fields: %j', async (body, fields) => {
+      const user = await service.updateAccount(mockUser.id, body);
 
-      expect(user.name).toBe('Jane');
-      expect(userRepo.updateName).toHaveBeenCalledWith(mockUser.id, 'Jane');
+      expect(userRepo.updateAccount).toHaveBeenCalledWith(mockUser.id, fields);
+      expect(user).toEqual({ ...mockUser, name: 'Jane' });
     });
 
-    it('throws 400 AppError for an empty name', async () => {
-      await expect(service.updateName(mockUser.id, { name: '' })).rejects.toSatisfy(
-        (err: AppError) => {
-          expect(err).toBeInstanceOf(AppError);
-          expect(err.statusCode).toBe(400);
-          return true;
-        },
-      );
-      expect(userRepo.updateName).not.toHaveBeenCalled();
+    it('throws 400 AppError with the first message and does not write', async () => {
+      await expect(service.updateAccount(mockUser.id, {})).rejects.toSatisfy((err: AppError) => {
+        expect(err).toBeInstanceOf(AppError);
+        expect(err.statusCode).toBe(400);
+        expect(err.message).toBe('Provide name or phone to update.');
+        return true;
+      });
+      expect(userRepo.updateAccount).not.toHaveBeenCalled();
     });
 
     it('throws 404 AppError when the user no longer exists', async () => {
-      userRepo.updateName.mockResolvedValueOnce(undefined);
+      userRepo.updateAccount.mockResolvedValueOnce(undefined);
 
-      await expect(service.updateName(mockUser.id, { name: 'Jane' })).rejects.toSatisfy(
+      await expect(service.updateAccount(mockUser.id, { name: 'Jane' })).rejects.toSatisfy(
         (err: AppError) => {
           expect(err).toBeInstanceOf(AppError);
           expect(err.statusCode).toBe(404);

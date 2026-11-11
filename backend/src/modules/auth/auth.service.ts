@@ -55,6 +55,8 @@ export class AuthService {
       name: credentials.name,
       email: credentials.email,
       role: credentials.role,
+      phone: credentials.phone,
+      avatar_url: credentials.avatar_url,
       created_at: credentials.created_at,
     };
 
@@ -74,13 +76,13 @@ export class AuthService {
     return session.user;
   }
 
-  async updateName(userId: string, body: unknown): Promise<User> {
+  async updateAccount(userId: string, body: unknown): Promise<User> {
     const parsed = UpdateProfileSchema.safeParse(body);
     if (!parsed.success) {
       throw AppError.badRequest(parsed.error.errors[0]!.message);
     }
 
-    const user = await this.userRepo.updateName(userId, parsed.data.name);
+    const user = await this.userRepo.updateAccount(userId, parsed.data);
     if (!user) {
       throw AppError.notFound('User was not found.');
     }

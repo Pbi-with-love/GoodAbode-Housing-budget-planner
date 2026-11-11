@@ -26,3 +26,17 @@ export const PasswordSchema = z
   .string()
   .min(8, 'Password must contain between 8 and 128 characters.')
   .max(128, 'Password must contain between 8 and 128 characters.');
+
+const PHONE_INVALID = 'Phone number is invalid.';
+
+// '' becomes null; stored trimmed, not normalised.
+export const PhoneSchema = z
+  .string()
+  .trim()
+  .transform((s) => s || null)
+  .refine((s) => {
+    if (s === null) return true;
+    const digits = s.replace(/\D/g, '').length;
+    return /^\+?[0-9 ()-]+$/.test(s) && s.length <= 30 && digits >= 6 && digits <= 15;
+  }, PHONE_INVALID)
+  .nullable();
