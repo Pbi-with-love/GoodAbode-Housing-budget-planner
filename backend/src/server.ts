@@ -9,7 +9,7 @@ async function main(): Promise<void> {
   await sql`SELECT 1`;
   console.log('PostgreSQL connected');
 
-  // Redis only caches sessions and housing lists; the services fall back to
+  // Redis only caches housing lists; the housing service falls back to
   // PostgreSQL when it is unavailable, so a cache outage must not stop startup.
   try {
     await connectRedis();
