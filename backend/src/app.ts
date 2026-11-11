@@ -76,7 +76,7 @@ app.use(createBudgetRouter(budgetController, authenticate));
 app.use(createHousingRouter(housingController, authenticate));
 app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
-app.use(createAmenitiesRouter(amenitiesController));
+app.use(createAmenitiesRouter(amenitiesController, authenticate));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {
