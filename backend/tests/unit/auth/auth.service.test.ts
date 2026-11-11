@@ -18,6 +18,7 @@ const mockUser: User = {
   id: '550e8400-e29b-41d4-a716-446655440000',
   name: 'John',
   email: 'john@example.com',
+  role: 'tenant',
   created_at: '2025-01-01T00:00:00.000Z',
 };
 
@@ -68,11 +69,31 @@ describe('AuthService', () => {
         'John',
         'john@example.com',
         '$argon2id$hashed',
+        'tenant',
       );
       expect(authRepo.createSession).toHaveBeenCalledWith(
         mockUser.id,
         expect.stringMatching(/^[0-9a-f]{64}$/),
       );
+    });
+
+    it('passes landlord and explicit tenant roles to createUser', async () => {
+      await service.register('John', 'john@example.com', 'MyPass123!', 'landlord');
+      await service.register('John', 'john@example.com', 'MyPass123!', 'tenant');
+
+      expect(userRepo.createUser.mock.calls[0]![3]).toBe('landlord');
+      expect(userRepo.createUser.mock.calls[1]![3]).toBe('tenant');
+    });
+
+    it.each(['admin', '', null, 5, 'Landlord'])('rejects role %j with 400', async (role) => {
+      await expect(
+        service.register('John', 'john@example.com', 'MyPass123!', role),
+      ).rejects.toSatisfy((err: AppError) => {
+        expect(err.statusCode).toBe(400);
+        expect(err.message).toBe('Role must be tenant or landlord.');
+        return true;
+      });
+      expect(userRepo.createUser).not.toHaveBeenCalled();
     });
 
     it('throws 409 AppError when email already exists', async () => {
@@ -117,6 +138,14 @@ describe('AuthService', () => {
       expect(session.token_type).toBe('Bearer');
       expect(session.expires_at).toBe('2025-02-01T00:00:00.000Z');
       expect(userRepo.getUserCredentials).toHaveBeenCalledWith('john@example.com');
+    });
+
+    it('returns the stored role', async () => {
+      userRepo.getUserCredentials.mockResolvedValueOnce({ ...mockCredentials, role: 'landlord' });
+
+      const session = await service.login('john@example.com', 'MyPass123!');
+
+      expect(session.user.role).toBe('landlord');
     });
 
     it('throws 400 AppError when email is not found', async () => {
@@ -164,6 +193,17 @@ describe('AuthService', () => {
       expect(authRepo.getSessionForToken).toHaveBeenCalledWith(
         expect.stringMatching(/^[0-9a-f]{64}$/),
       );
+    });
+
+    it('returns the role from the session lookup', async () => {
+      authRepo.getSessionForToken.mockResolvedValueOnce({
+        user: { ...mockUser, role: 'admin' },
+        needsRenewal: false,
+      });
+
+      const user = await service.authenticate('a'.repeat(128));
+
+      expect(user.role).toBe('admin');
     });
 
     it('throws 401 AppError when token is invalid', async () => {

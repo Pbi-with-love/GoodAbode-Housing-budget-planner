@@ -5,6 +5,7 @@ export const RegisterInputSchema = z.object({
   name: NameSchema,
   email: EmailSchema,
   password: PasswordSchema,
+  role: z.enum(['tenant', 'landlord'], { message: 'Role must be tenant or landlord.' }).optional(),
 });
 
 export const LoginInputSchema = z.object({

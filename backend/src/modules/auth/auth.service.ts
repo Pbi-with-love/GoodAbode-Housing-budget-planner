@@ -13,8 +13,8 @@ export class AuthService {
     private readonly authRepo: AuthRepository,
   ) {}
 
-  async register(name: unknown, email: unknown, password: unknown): Promise<AuthSession> {
-    const parsed = RegisterInputSchema.safeParse({ name, email, password });
+  async register(name: unknown, email: unknown, password: unknown, role?: unknown): Promise<AuthSession> {
+    const parsed = RegisterInputSchema.safeParse({ name, email, password, role });
     if (!parsed.success) {
       throw AppError.badRequest(parsed.error.errors[0]!.message);
     }
@@ -23,7 +23,7 @@ export class AuthService {
 
     let user: User;
     try {
-      user = await this.userRepo.createUser(parsed.data.name, parsed.data.email, passwordHash);
+      user = await this.userRepo.createUser(parsed.data.name, parsed.data.email, passwordHash, parsed.data.role ?? 'tenant');
     } catch (err: unknown) {
       if (isPostgresError(err) && err.code === '23505') {
         throw AppError.conflict('A user with this email already exists.');
@@ -54,6 +54,7 @@ export class AuthService {
       id: credentials.id,
       name: credentials.name,
       email: credentials.email,
+      role: credentials.role,
       created_at: credentials.created_at,
     };
 
