@@ -54,4 +54,20 @@ describe('UserRepository', () => {
     expect(query.slice(1)).toEqual(['SET_FIELDS', 'u1']);
     expect(user?.phone).toBeNull();
   });
+
+  it('updateRole updates the role and returns the user', async () => {
+    const sql = fakeSql([row]);
+
+    const user = await new UserRepository(sql).updateRole('u1', 'landlord');
+
+    expect(sql).toHaveBeenCalledTimes(1);
+    expect(text(sql)).toContain('UPDATE users SET role = ?, updated_at = NOW() WHERE id = ?');
+    expect(text(sql)).toContain('RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at');
+    expect(values(sql)).toEqual(['landlord', 'u1']);
+    expect(user).toBe(row);
+  });
+
+  it('updateRole returns undefined when no row matches', async () => {
+    expect(await new UserRepository(fakeSql([])).updateRole('u1', 'admin')).toBeUndefined();
+  });
 });

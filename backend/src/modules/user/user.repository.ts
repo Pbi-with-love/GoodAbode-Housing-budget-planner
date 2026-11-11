@@ -35,4 +35,12 @@ export class UserRepository {
     `;
     return rows[0];
   }
+
+  async updateRole(userId: string, role: Role): Promise<User | undefined> {
+    const rows = await this.sql<User[]>`
+      UPDATE users SET role = ${role}, updated_at = NOW() WHERE id = ${userId}
+      RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at
+    `;
+    return rows[0];
+  }
 }
