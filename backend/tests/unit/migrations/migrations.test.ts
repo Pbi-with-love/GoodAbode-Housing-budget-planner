@@ -64,16 +64,43 @@ describe('0003_user_roles_listing_lifecycle.sql', () => {
 describe('0004_amenity_catalogue.sql', () => {
   const FILE = '0004_amenity_catalogue.sql';
   it('follows the idempotent migration style', () => expectMigrationStyle(FILE));
-  it('warns that it waits for phase 3', () => expect(read(FILE)).toContain('Do not apply'));
+  it('no longer carries the do-not-apply header', () => expect(read(FILE)).not.toContain('Do not apply'));
 
   it('adds key, category and icon to amenities only', () => {
     const sql = code(read(FILE));
-    expect(sql).toMatch(/ALTER TABLE amenities/);
-    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS key text UNIQUE/);
-    expect(sql).not.toMatch(/key text[^,;]*NOT NULL/); // v1 inserts amenities without a key
-    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS category text/);
-    expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS icon text/);
+    expect(sql).toMatch(/ALTER TABLE amenities\s+ADD COLUMN IF NOT EXISTS key text,\s+ADD COLUMN IF NOT EXISTS category text,\s+ADD COLUMN IF NOT EXISTS icon text;/);
     expect(sql).not.toMatch(/\busers\b|\bhousing_options\b|\bhousing_images\b/);
+  });
+
+  it('backfills key and category before setting NOT NULL', () => {
+    const sql = code(read(FILE));
+    const backfillKey = sql.search(/UPDATE amenities a\s+SET key =/);
+    const backfillCat = sql.search(/UPDATE amenities SET category = 'basic' WHERE category IS NULL;/);
+    const notNullKey = sql.search(/ALTER COLUMN key SET NOT NULL/);
+    const notNullCat = sql.search(/ALTER COLUMN category SET NOT NULL/);
+    expect(backfillKey).toBeGreaterThan(-1);
+    expect(notNullKey).toBeGreaterThan(backfillKey);
+    expect(notNullCat).toBeGreaterThan(backfillCat);
+    expect(sql).toMatch(/row_number\(\) OVER \(PARTITION BY base ORDER BY created_at, id\)/);
+    expect(sql).toMatch(/coalesce\(nullif\(s\.base, ''\), 'amenity'\) \|\| '_' \|\| left\(replace\(s\.id::text, '-', ''\), 8\)/);
+    expect(sql).toMatch(/ALTER COLUMN category SET DEFAULT 'basic'/);
+  });
+
+  it('adds UNIQUE and CHECK constraints, each preceded by DROP IF EXISTS', () => {
+    const sql = code(read(FILE));
+    expect(sql).toMatch(/ADD CONSTRAINT amenities_key_key UNIQUE \(key\)/);
+    expect(sql).toMatch(/ADD CONSTRAINT amenities_key_format CHECK \(key ~ '\^\[a-z0-9_\]\+\$'\)/);
+    expect(sql).toMatch(/ADD CONSTRAINT amenities_category_check CHECK \(category IN \('basic', 'kitchen', 'building', 'outdoor', 'safety'\)\)/);
+    expect(count(sql, /ADD CONSTRAINT/g)).toBe(3);
+    expect(count(sql, /DROP CONSTRAINT IF EXISTS/g)).toBe(3);
+  });
+
+  it('installs a rerun-safe BEFORE INSERT trigger that fills key', () => {
+    const sql = code(read(FILE));
+    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION amenity_key_from_name\(p_name text, p_id uuid\)/);
+    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION amenities_set_key\(\)/);
+    expect(sql).toMatch(/IF NEW\.key IS NULL THEN\s+NEW\.key := amenity_key_from_name\(NEW\.name, NEW\.id\);/);
+    expect(sql).toMatch(/DROP TRIGGER IF EXISTS amenities_set_key ON amenities;\s+CREATE TRIGGER amenities_set_key\s+BEFORE INSERT ON amenities/);
   });
 });
 

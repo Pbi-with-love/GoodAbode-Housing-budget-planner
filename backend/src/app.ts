@@ -7,6 +7,7 @@ import { LocationRepository, LocationService, LocationController, createLocation
 import { BudgetRepository, BudgetService, BudgetController, createBudgetRouter } from './modules/budget/index.js';
 import { HousingRepository, HousingService, HousingController, createHousingRouter } from './modules/housing/index.js';
 import { DestinationService, DestinationController, createDestinationRouter } from './modules/destination/index.js';
+import { AmenitiesRepository, AmenitiesService, AmenitiesController, createAmenitiesRouter } from './modules/amenities/index.js';
 import { FavoritesRepository, FavoritesService, FavoritesController, createFavoritesRouter } from './modules/favorites/index.js';
 import { CollectionsRepository, CollectionsService, CollectionsController, createCollectionsRouter } from './modules/collections/index.js';
 import { HealthController, createHealthRouter } from './modules/health/index.js';
@@ -49,6 +50,11 @@ const housingService = new HousingService(housingRepo);
 const housingController = new HousingController(housingService, budgetService, destinationService);
 const destinationController = new DestinationController(destinationService, housingService);
 
+// --- Amenities wiring ---
+const amenitiesRepo = new AmenitiesRepository(sql);
+const amenitiesService = new AmenitiesService(amenitiesRepo);
+const amenitiesController = new AmenitiesController(amenitiesService);
+
 // --- Favorites + collections wiring (both reuse the housing service) ---
 const favoritesRepo = new FavoritesRepository(sql);
 const favoritesService = new FavoritesService(favoritesRepo, housingService, budgetService);
@@ -70,6 +76,7 @@ app.use(createBudgetRouter(budgetController, authenticate));
 app.use(createHousingRouter(housingController, authenticate));
 app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
+app.use(createAmenitiesRouter(amenitiesController));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {
