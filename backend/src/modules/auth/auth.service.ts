@@ -90,6 +90,14 @@ export class AuthService {
     return this.authRepo.deleteSession(hashToken(token));
   }
 
+  async revokeAllSessions(userId: string): Promise<number> {
+    return this.authRepo.deleteUserSessions(userId);
+  }
+
+  async cleanupExpiredSessions(): Promise<number> {
+    return this.authRepo.deleteExpiredSessions();
+  }
+
   private async issueSession(user: User): Promise<AuthSession> {
     const rawToken = crypto.randomBytes(64).toString('hex');
     const tokenHash = hashToken(rawToken);

@@ -40,4 +40,18 @@ export class AuthRepository {
     `;
     return result.count > 0;
   }
+
+  async deleteUserSessions(userId: string): Promise<number> {
+    const result = await this.sql`
+      DELETE FROM auth_sessions WHERE user_id = ${userId}
+    `;
+    return result.count;
+  }
+
+  async deleteExpiredSessions(): Promise<number> {
+    const result = await this.sql`
+      DELETE FROM auth_sessions WHERE expires_at < NOW()
+    `;
+    return result.count;
+  }
 }

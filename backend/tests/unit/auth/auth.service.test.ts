@@ -37,6 +37,8 @@ function createMockRepos() {
     getSessionForToken: vi.fn().mockResolvedValue({ user: mockUser, needsRenewal: false }),
     renewSession: vi.fn().mockResolvedValue(undefined),
     deleteSession: vi.fn().mockResolvedValue(true),
+    deleteUserSessions: vi.fn().mockResolvedValue(2),
+    deleteExpiredSessions: vi.fn().mockResolvedValue(5),
   };
   return { userRepo, authRepo };
 }
@@ -238,6 +240,24 @@ describe('AuthService', () => {
       const result = await service.logout('nonexistent-token');
 
       expect(result).toBe(false);
+    });
+  });
+
+  describe('revokeAllSessions()', () => {
+    it('revokeAllSessions deletes every session of the user', async () => {
+      const count = await service.revokeAllSessions(mockUser.id);
+
+      expect(count).toBe(2);
+      expect(authRepo.deleteUserSessions).toHaveBeenCalledWith(mockUser.id);
+    });
+  });
+
+  describe('cleanupExpiredSessions()', () => {
+    it('cleanupExpiredSessions deletes expired sessions', async () => {
+      const count = await service.cleanupExpiredSessions();
+
+      expect(count).toBe(5);
+      expect(authRepo.deleteExpiredSessions).toHaveBeenCalledTimes(1);
     });
   });
 

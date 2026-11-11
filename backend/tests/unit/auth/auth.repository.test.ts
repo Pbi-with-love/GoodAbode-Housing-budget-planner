@@ -50,4 +50,25 @@ describe('AuthRepository', () => {
     expect(text(sql)).toContain('WHERE token_hash = ? AND expires_at > NOW()');
     expect(values(sql)).toEqual([hash]);
   });
+
+  it("deleteUserSessions deletes only that user's sessions", async () => {
+    const userId = '550e8400-e29b-41d4-a716-446655440000';
+    const sql = fakeSql(Object.assign([], { count: 3 }));
+
+    const result = await new AuthRepository(sql).deleteUserSessions(userId);
+
+    expect(text(sql)).toContain('DELETE FROM auth_sessions WHERE user_id = ?');
+    expect(values(sql)).toEqual([userId]);
+    expect(result).toBe(3);
+  });
+
+  it('deleteExpiredSessions deletes sessions past expiry', async () => {
+    const sql = fakeSql(Object.assign([], { count: 3 }));
+
+    const result = await new AuthRepository(sql).deleteExpiredSessions();
+
+    expect(text(sql)).toContain('DELETE FROM auth_sessions WHERE expires_at < NOW()');
+    expect(values(sql)).toEqual([]);
+    expect(result).toBe(3);
+  });
 });
