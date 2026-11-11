@@ -20,6 +20,8 @@ const UserSchema = registry.register(
     name: z.string(),
     email: z.string().email(),
     role: z.enum(['tenant', 'landlord', 'admin']),
+    phone: z.string().nullable(),
+    avatar_url: z.string().nullable(),
     created_at: z.string(),
   }),
 );

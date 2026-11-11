@@ -19,6 +19,8 @@ const mockUser: User = {
   name: 'John',
   email: 'john@example.com',
   role: 'tenant',
+  phone: '+358401234567',
+  avatar_url: null,
   created_at: '2025-01-01T00:00:00.000Z',
 };
 

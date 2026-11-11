@@ -55,6 +55,8 @@ export class AuthService {
       name: credentials.name,
       email: credentials.email,
       role: credentials.role,
+      phone: credentials.phone,
+      avatar_url: credentials.avatar_url,
       created_at: credentials.created_at,
     };
 

@@ -17,7 +17,7 @@ export class AuthRepository {
     tokenHash: string,
   ): Promise<{ user: User; needsRenewal: boolean } | null> {
     const rows = await this.sql<(User & { needs_renewal: boolean })[]>`
-      SELECT u.id, u.name, u.email, u.role, u.created_at,
+      SELECT u.id, u.name, u.email, u.role, u.phone, NULL AS avatar_url, u.created_at,
         s.expires_at < NOW() + INTERVAL '7 days' AS needs_renewal
       FROM auth_sessions s
       JOIN users u ON u.id = s.user_id
