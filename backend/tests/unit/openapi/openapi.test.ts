@@ -38,3 +38,12 @@ describe('openApiDocument /api/housing-option', () => {
     expect(path.get.responses['401']).toBeDefined();
   });
 });
+
+describe('openApiDocument /api/account/avatar', () => {
+  const put = (openApiDocument.paths['/api/account/avatar'] as Record<string, any>)?.put;
+
+  it('documents a multipart binary file and the error responses', () => {
+    expect(put.requestBody.content['multipart/form-data'].schema.properties.file).toMatchObject({ type: 'string', format: 'binary' });
+    expect(Object.keys(put.responses)).toEqual(['200', '400', '401', '413', '415']);
+  });
+});

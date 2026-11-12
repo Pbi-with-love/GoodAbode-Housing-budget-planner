@@ -824,6 +824,30 @@ registry.registerPath({
   },
 });
 
+registry.registerPath({
+  method: 'put',
+  path: '/api/account/avatar',
+  tags: ['Authentication'],
+  description: "Upload or replace the current user's avatar",
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        'multipart/form-data': {
+          schema: z.object({ file: z.any().openapi({ type: 'string', format: 'binary' }) }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: { description: 'Updated user', content: { 'application/json': { schema: UserSchema } } },
+    400: { description: 'Missing file or invalid multipart body', content: { 'application/json': { schema: ErrorSchema } } },
+    401: { description: 'Unauthorized', content: { 'application/json': { schema: ErrorSchema } } },
+    413: { description: 'Image too large', content: { 'application/json': { schema: ErrorSchema } } },
+    415: { description: 'Unsupported image type', content: { 'application/json': { schema: ErrorSchema } } },
+  },
+});
+
 // ─── Admin endpoints ─────────────────────────────────────────────────────────
 
 registry.registerPath({
