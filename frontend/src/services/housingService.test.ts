@@ -189,3 +189,101 @@ describe("listing requests", () => {
     );
   });
 });
+
+describe("listing lifecycle requests", () => {
+  it.each(["publish", "mark-rented", "archive"] as const)(
+    "posts %s to the listing's transition endpoint",
+    async (action) => {
+      const updated: HousingOption = { ...listing, status: "published" };
+      const fetchMock = vi.fn().mockResolvedValue(json(updated));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(
+        service.transitionListing(session, "housing-1", action),
+      ).resolves.toEqual(updated);
+
+      const [url, init] = fetchMock.mock.calls[0]!;
+      expect(url).toBe(`/api/listings/housing-1/${action}`);
+      expect(init.method).toBe("POST");
+      expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok");
+    },
+  );
+
+  it("surfaces a listing without images as text with its 409 status", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        json(
+          { error: "Add at least one image before publishing.", code: "listing_has_no_images" },
+          409,
+        ),
+      ),
+    );
+
+    await expect(
+      service.transitionListing(session, "housing-1", "publish"),
+    ).rejects.toMatchObject({
+      message: "Add at least one image before publishing.",
+      status: 409,
+    });
+  });
+
+  it("surfaces an invalid status transition as text with its 409 status", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        json(
+          { error: "Listing cannot go from archived to published.", code: "invalid_status_transition" },
+          409,
+        ),
+      ),
+    );
+
+    await expect(
+      service.transitionListing(session, "housing-1", "publish"),
+    ).rejects.toMatchObject({
+      message: "Listing cannot go from archived to published.",
+      status: 409,
+    });
+  });
+
+  it("reads the caller's own listings page by page", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(page([listing, listing], 3, 1))
+      .mockResolvedValueOnce(page([listing], 3, 2));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(service.fetchMyListings(session)).resolves.toHaveLength(3);
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "/api/me/listings?page=1&page_size=100",
+      "/api/me/listings?page=2&page_size=100",
+    ]);
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok");
+  });
+
+  it("filters the caller's listings by status", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(page([], 0));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(service.fetchMyListings(session, "draft")).resolves.toEqual([]);
+
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      "/api/me/listings?page=1&page_size=100&status=draft",
+    );
+  });
+
+  it("keeps the 403 status so the page can fall back to the public search", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json({ error: "Not a landlord or admin.", code: "forbidden" }, 403)),
+    );
+
+    await expect(service.fetchMyListings(session)).rejects.toMatchObject({
+      message: "Not a landlord or admin.",
+      status: 403,
+    });
+  });
+});

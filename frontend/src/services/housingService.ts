@@ -7,10 +7,13 @@ import {
   type CatalogueAmenity,
   type HousingOption,
   type HousingType,
+  type ListingAction,
+  type ListingStatus,
 } from "../lib/housing";
 import { authenticatedFetch } from "./authService";
 
 const LISTINGS_API = "/api/listings";
+const ME_LISTINGS_API = "/api/me/listings";
 const AMENITIES_API = "/api/amenities";
 const PAGE_SIZE = 100;
 
@@ -44,11 +47,18 @@ async function readPayload(response: Response): Promise<unknown> {
   return response.json().catch(() => null);
 }
 
+/** An error the API answered with; `status` lets callers react to 403. */
+export type HousingRequestError = Error & { status: number };
+
+function requestError(message: string, status: number): HousingRequestError {
+  return Object.assign(new Error(message), { status });
+}
+
 async function requireSuccess(response: Response): Promise<unknown> {
   const payload = await readPayload(response);
 
   if (!response.ok) {
-    throw new Error(readErrorMessage(payload));
+    throw requestError(readErrorMessage(payload), response.status);
   }
 
   return payload;
@@ -85,6 +95,47 @@ export async function listHousingOptions(session?: AuthSession | null): Promise<
       return all;
     }
   }
+}
+
+function myListingsUrl(page: number, status?: ListingStatus): string {
+  const filter = status ? `&status=${encodeURIComponent(status)}` : "";
+  return `${ME_LISTINGS_API}?page=${page}&page_size=${PAGE_SIZE}${filter}`;
+}
+
+/**
+ * The caller's own listings in every status (landlord or admin). Like the public
+ * search, every page is read so callers get the full list.
+ */
+export async function fetchMyListings(
+  session: AuthSession,
+  status?: ListingStatus,
+): Promise<HousingOption[]> {
+  const all: HousingOption[] = [];
+
+  for (let page = 1; ; page++) {
+    const response = await authenticatedFetch(session, myListingsUrl(page, status));
+    const result = readOptionPage(await requireSuccess(response));
+    all.push(...result.items);
+
+    if (all.length >= result.total || result.items.length === 0) {
+      return all;
+    }
+  }
+}
+
+/** Moves a listing through the lifecycle; the API answers the updated listing. */
+export async function transitionListing(
+  session: AuthSession,
+  id: string,
+  action: ListingAction,
+): Promise<HousingOption> {
+  const response = await authenticatedFetch(
+    session,
+    `${LISTINGS_API}/${encodeURIComponent(id)}/${action}`,
+    { method: "POST" },
+  );
+
+  return requireOneListing(await requireSuccess(response));
 }
 
 let catalogue: Promise<CatalogueAmenity[]> | null = null;
