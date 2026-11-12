@@ -2,11 +2,20 @@
 // bearer-token session on registration and login; the token is stored locally
 // and sent back with authenticated requests.
 
+export const USER_ROLES = ["tenant", "landlord", "admin"] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
+// The v2 identity fields are optional so a session stored before they existed
+// still parses; `userRole` supplies the tenant default for those sessions.
 export type AuthUser = {
   id: string;
   name: string;
   email: string;
   created_at: string;
+  role?: UserRole;
+  phone?: string | null;
+  avatar_url?: string | null;
 };
 
 export type AuthSession = {
@@ -20,6 +29,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+export function isUserRole(value: unknown): value is UserRole {
+  return USER_ROLES.some((role) => role === value);
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
 export function isAuthUser(value: unknown): value is AuthUser {
   if (!isRecord(value)) {
     return false;
@@ -29,8 +46,16 @@ export function isAuthUser(value: unknown): value is AuthUser {
     typeof value.id === "string" &&
     typeof value.name === "string" &&
     typeof value.email === "string" &&
-    typeof value.created_at === "string"
+    typeof value.created_at === "string" &&
+    (value.role === undefined || isUserRole(value.role)) &&
+    isOptionalString(value.phone) &&
+    isOptionalString(value.avatar_url)
   );
+}
+
+/** The session role, treating a session stored before roles existed as a tenant. */
+export function userRole(user: AuthUser | null | undefined): UserRole {
+  return user?.role ?? "tenant";
 }
 
 export function isAuthSession(value: unknown): value is AuthSession {

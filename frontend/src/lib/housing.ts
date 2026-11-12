@@ -61,6 +61,8 @@ const AMENITY_CATEGORIES = ["basic", "kitchen", "building", "outdoor", "safety"]
 
 export type ListingStatus = "draft" | "published" | "rented" | "archived";
 
+export type ListingAction = "publish" | "mark-rented" | "archive";
+
 const LISTING_STATUSES = ["draft", "published", "rented", "archived"] as const;
 
 export type PublicUser = {
