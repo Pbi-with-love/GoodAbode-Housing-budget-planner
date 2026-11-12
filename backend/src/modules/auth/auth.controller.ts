@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { AuthService } from './auth.service.js';
 import type { AuthenticatedRequest } from '../../middleware/authenticate.js';
+import { readFormFile } from '../../middleware/upload.js';
 
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -39,6 +40,12 @@ export class AuthController {
   updateAccount = async (req: Request, res: Response): Promise<void> => {
     const { user } = req as AuthenticatedRequest;
     const updated = await this.authService.updateAccount(user.id, req.body);
+    res.status(200).json(updated);
+  };
+
+  updateAvatar = async (req: Request, res: Response): Promise<void> => {
+    const { user } = req as AuthenticatedRequest;
+    const updated = await this.authService.updateAvatar(user.id, await readFormFile(req, 'file'));
     res.status(200).json(updated);
   };
 

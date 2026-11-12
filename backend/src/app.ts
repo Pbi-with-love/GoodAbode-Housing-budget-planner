@@ -14,6 +14,8 @@ import { HealthController, createHealthRouter } from './modules/health/index.js'
 import { sql } from './infrastructure/database.js';
 import { UserRepository } from './modules/user/index.js';
 import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
+import { LocalDiskStorage } from './modules/media/index.js';
+import { config } from './config.js';
 import { openApiDocument } from './openapi.js';
 
 const app = express();
@@ -25,9 +27,10 @@ app.use('/swagger-ui', swaggerUi.serve, swaggerUi.setup(openApiDocument));
 app.get('/api-doc/openapi.json', (_req, res) => { res.json(openApiDocument); });
 
 // --- Dependency wiring ---
-const userRepo = new UserRepository(sql);
-const authRepo = new AuthRepository(sql);
-const authService = new AuthService(userRepo, authRepo);
+const storage = new LocalDiskStorage(config.mediaRoot, config.mediaBaseUrl);
+const userRepo = new UserRepository(sql, storage);
+const authRepo = new AuthRepository(sql, storage);
+const authService = new AuthService(userRepo, authRepo, storage);
 const authController = new AuthController(authService);
 const authenticate = createAuthMiddleware(authService);
 const optionalAuth = createOptionalAuthMiddleware(authService);
