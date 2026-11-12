@@ -62,16 +62,25 @@ describe('UserRepository', () => {
     expect(user?.phone).toBeNull();
   });
 
-  it('updateRole updates the role and returns the user', async () => {
-    const sql = fakeSql([row]);
+  it('updateRole updates the role and builds avatar_url', async () => {
+    const { avatar_url: _a, ...base } = row;
+    const sql = fakeSql([{ ...base, avatar_key: 'avatars/u1/a' }]);
 
     const user = await new UserRepository(sql, storage).updateRole('u1', 'landlord');
 
     expect(sql).toHaveBeenCalledTimes(1);
     expect(text(sql)).toContain('UPDATE users SET role = ?, updated_at = NOW() WHERE id = ?');
-    expect(text(sql)).toContain('RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at');
+    expect(text(sql)).toContain('RETURNING id, name, email, role, phone, avatar_key, created_at');
+    expect(text(sql)).not.toContain('NULL AS avatar_url');
     expect(values(sql)).toEqual(['landlord', 'u1']);
-    expect(user).toBe(row);
+    expect(user?.avatar_url).toBe('https://m.test/avatars/u1/a-thumb.webp');
+    expect('avatar_key' in user!).toBe(false);
+  });
+
+  it('updateRole gives avatar_url null when the user has no avatar', async () => {
+    const { avatar_url: _a, ...base } = row;
+    const user = await new UserRepository(fakeSql([{ ...base, avatar_key: null }]), storage).updateRole('u1', 'admin');
+    expect(user?.avatar_url).toBeNull();
   });
 
   it('updateRole returns undefined when no row matches', async () => {
