@@ -27,8 +27,13 @@ const baseOption: HousingOption = {
   images: [
     {
       id: "image-1",
-      housing_id: "housing-1",
-      image_url: "https://example.com/1.jpg",
+      urls: {
+        thumb: "https://example.com/1-thumb.webp",
+        medium: "https://example.com/1-medium.webp",
+        large: "https://example.com/1-large.webp",
+      },
+      width: 1920,
+      height: 1080,
       display_order: 0,
     },
   ],
@@ -61,7 +66,7 @@ describe("HomeHousingCard", () => {
   it("renders image with lazy loading and correct attributes", () => {
     render(<HomeHousingCard option={baseOption} onExplore={() => {}} />);
     const img = screen.getByRole("img");
-    expect(img).toHaveAttribute("src", "https://example.com/1.jpg");
+    expect(img).toHaveAttribute("src", "https://example.com/1-medium.webp");
     expect(img).toHaveAttribute("loading", "lazy");
   });
 

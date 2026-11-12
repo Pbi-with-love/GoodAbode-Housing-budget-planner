@@ -65,8 +65,13 @@ const hervanta: HousingOption = {
   images: [
     {
       id: "image-1",
-      housing_id: "housing-1",
-      image_url: "https://example.com/1.jpg",
+      urls: {
+        thumb: "https://example.com/1-thumb.webp",
+        medium: "https://example.com/1-medium.webp",
+        large: "https://example.com/1-large.webp",
+      },
+      width: 1920,
+      height: 1080,
       display_order: 0,
     },
   ],
@@ -116,6 +121,7 @@ describe("HousingPage", () => {
     await screen.findByText(
       "No housing options yet. Add the first one above.",
     );
+    expect(screen.queryByLabelText(/Image URLs/)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Name"), "Hervanta apartment");
     await user.type(screen.getByLabelText("Address"), "Insinoorkatu 1");
@@ -149,7 +155,6 @@ describe("HousingPage", () => {
         bathrooms: 0,
         size_m2: 35,
         housing_type: "shared_apartment",
-        images: [],
         amenities: [],
         location: expect.objectContaining({
           address: "Insinoorkatu 1",
@@ -183,9 +188,7 @@ describe("HousingPage", () => {
 
     const nameInput = screen.getByLabelText("Name");
     expect(nameInput).toHaveValue("Hervanta apartment");
-    expect(screen.getByLabelText("Image URLs (one per line)")).toHaveValue(
-      "https://example.com/1.jpg",
-    );
+    expect(screen.queryByLabelText(/Image URLs/)).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Housing type" })).toHaveValue(
       "studio",
     );
@@ -200,9 +203,11 @@ describe("HousingPage", () => {
         id: "housing-1",
         name: "Hervanta penthouse",
         housing_type: "studio",
-        images: ["https://example.com/1.jpg"],
         amenities: ["Balcony"],
       }),
+    );
+    expect(vi.mocked(updateHousingOption).mock.calls[0][1]).not.toHaveProperty(
+      "images",
     );
   });
 

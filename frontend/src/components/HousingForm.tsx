@@ -47,7 +47,6 @@ function HousingForm({
   const [housingType, setHousingType] = useState(
     initial?.housing_type ?? "studio",
   );
-  const [images, setImages] = useState(initial ? initial.images.join("\n") : "");
   const [amenities, setAmenities] = useState(
     initial ? initial.amenities.join("\n") : "",
   );
@@ -80,10 +79,6 @@ function HousingForm({
       size_m2: Number(sizeM2),
       housing_type: housingType,
       description: description.trim() || undefined,
-      images: images
-        .split("\n")
-        .map((image) => image.trim())
-        .filter(Boolean),
       amenities: amenities
         .split("\n")
         .map((amenity) => amenity.trim())
@@ -282,17 +277,6 @@ function HousingForm({
               </option>
             ))}
           </select>
-        </div>
-
-        <div className="housing-form__field housing-form__field--full">
-          <label htmlFor="housing-images">Image URLs (one per line)</label>
-          <textarea
-            id="housing-images"
-            name="images"
-            rows={3}
-            value={images}
-            onChange={(event) => setImages(event.target.value)}
-          />
         </div>
 
         <div className="housing-form__field housing-form__field--full">

@@ -20,7 +20,7 @@ export default function HomeHousingCard({
   onExplore,
   extraFact,
 }: HomeHousingCardProps) {
-  const imageUrl = option.images[0]?.image_url;
+  const imageUrl = option.images[0]?.urls.medium;
   const hasSauna = option.amenities.some((a) => a.name === "Sauna");
 
   return (

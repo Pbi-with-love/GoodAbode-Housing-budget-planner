@@ -33,7 +33,6 @@ function optionToDraft(option: HousingOption): HousingDraft {
     size_m2: option.size_m2,
     housing_type: option.housing_type,
     description: option.description ?? undefined,
-    images: option.images.map((image) => image.image_url),
     amenities: option.amenities.map((amenity) => amenity.name),
   };
 }

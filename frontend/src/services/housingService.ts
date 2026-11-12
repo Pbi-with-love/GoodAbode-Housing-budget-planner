@@ -27,7 +27,6 @@ export type HousingDraft = {
   size_m2: number;
   housing_type: HousingType;
   description?: string;
-  images: string[];
   amenities: string[];
 };
 

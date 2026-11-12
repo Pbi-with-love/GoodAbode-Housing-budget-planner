@@ -28,7 +28,7 @@ export default function SavedHousingCard({
   onAddToCollection,
 }: SavedHousingCardProps) {
   const [collectionId, setCollectionId] = useState("");
-  const imageUrl = option.images[0]?.image_url;
+  const imageUrl = option.images[0]?.urls.medium;
   const hasSauna = option.amenities.some((amenity) => amenity.name === "Sauna");
 
   const showCollectionPicker =

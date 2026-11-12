@@ -57,6 +57,51 @@ describe("readOptions", () => {
   });
 });
 
+describe("readOptions images", () => {
+  const image = {
+    id: "image-1",
+    urls: {
+      thumb: "https://example.com/1-thumb.webp",
+      medium: "https://example.com/1-medium.webp",
+      large: "https://example.com/1-large.webp",
+    },
+    width: 1920,
+    height: 1080,
+    display_order: 0,
+  };
+  const message = "The server returned an invalid housing option.";
+
+  it("accepts an option with one new-shape image", () => {
+    const withImage = { ...option, images: [image] };
+    expect(readOptions({ options: [withImage] })).toEqual([withImage]);
+  });
+
+  it("rejects an image without urls.medium", () => {
+    const bad = {
+      ...option,
+      images: [
+        { ...image, urls: { thumb: image.urls.thumb, large: image.urls.large } },
+      ],
+    };
+    expect(() => readOptions({ options: [bad] })).toThrow(message);
+  });
+
+  it("rejects the legacy image_url-only shape", () => {
+    const legacy = {
+      ...option,
+      images: [
+        {
+          id: "image-1",
+          housing_id: "h1",
+          image_url: "https://example.com/1.jpg",
+          display_order: 0,
+        },
+      ],
+    };
+    expect(() => readOptions({ options: [legacy] })).toThrow(message);
+  });
+});
+
 describe("readOptionPage", () => {
   const pageBody = { items: [option], page: 1, page_size: 100, total: 1 };
 

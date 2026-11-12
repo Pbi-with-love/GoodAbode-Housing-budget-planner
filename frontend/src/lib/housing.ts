@@ -29,10 +29,17 @@ export type HousingLocation = {
   longitude: number;
 };
 
+export type HousingImageUrls = {
+  thumb: string;
+  medium: string;
+  large: string;
+};
+
 export type HousingImage = {
   id: string;
-  housing_id: string;
-  image_url: string;
+  urls: HousingImageUrls;
+  width: number;
+  height: number;
   display_order: number;
 };
 
@@ -100,8 +107,12 @@ function isHousingImage(value: unknown): value is HousingImage {
 
   return (
     typeof value.id === "string" &&
-    typeof value.housing_id === "string" &&
-    typeof value.image_url === "string" &&
+    isRecord(value.urls) &&
+    typeof value.urls.thumb === "string" &&
+    typeof value.urls.medium === "string" &&
+    typeof value.urls.large === "string" &&
+    typeof value.width === "number" &&
+    typeof value.height === "number" &&
     typeof value.display_order === "number"
   );
 }

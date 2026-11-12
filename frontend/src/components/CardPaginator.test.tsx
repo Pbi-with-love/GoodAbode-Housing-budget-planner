@@ -28,8 +28,13 @@ function makeOption(id: string, name: string): HousingOption {
     images: [
       {
         id: `img-${id}`,
-        housing_id: id,
-        image_url: `https://example.com/${id}.jpg`,
+        urls: {
+          thumb: `https://example.com/${id}-thumb.webp`,
+          medium: `https://example.com/${id}-medium.webp`,
+          large: `https://example.com/${id}-large.webp`,
+        },
+        width: 1920,
+        height: 1080,
         display_order: 0,
       },
     ],

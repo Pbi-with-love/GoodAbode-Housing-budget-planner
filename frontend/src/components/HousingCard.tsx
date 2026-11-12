@@ -12,7 +12,7 @@ type HousingCardProps = {
 };
 
 function HousingCard({ option, selected, onSelect, showAffordability, compared, comparisonDisabled, onToggleComparison }: HousingCardProps) {
-  const imageUrl = option.images[0]?.image_url;
+  const imageUrl = option.images[0]?.urls.medium;
   return (
     <article
       className={`housing-card${selected ? " housing-card--selected" : ""}`}
