@@ -22,6 +22,13 @@ const app = express();
 
 app.use(express.json());
 
+// Images are stored as keys and turned into URLs at read time, so whatever
+// origin the API runs on has to serve MEDIA_ROOT at MEDIA_BASE_URL. In the
+// container nginx proxies /media/ to this server.
+if (config.mediaBaseUrl.startsWith('/')) {
+  app.use(config.mediaBaseUrl, express.static(config.mediaRoot, { maxAge: '7d' }));
+}
+
 // --- OpenAPI / Swagger UI ---
 app.use('/swagger-ui', swaggerUi.serve, swaggerUi.setup(openApiDocument));
 app.get('/api-doc/openapi.json', (_req, res) => { res.json(openApiDocument); });

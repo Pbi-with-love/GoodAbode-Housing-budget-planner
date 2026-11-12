@@ -1,3 +1,5 @@
+import { basename, isAbsolute } from 'node:path';
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
@@ -10,7 +12,8 @@ describe('config', () => {
     vi.stubEnv('MEDIA_BASE_URL', undefined);
     const { config } = await import('../../src/config.js');
 
-    expect(config.mediaRoot).toBe('/srv/media');
+    expect(isAbsolute(config.mediaRoot)).toBe(true);
+    expect(basename(config.mediaRoot)).toBe('media');
     expect(config.mediaBaseUrl).toBe('/media');
   });
 

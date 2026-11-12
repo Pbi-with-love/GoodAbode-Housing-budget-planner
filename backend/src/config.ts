@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -16,6 +18,8 @@ export const config = {
   redisUrl: optionalEnv('REDIS_URL', 'redis://localhost:6379'),
   port: parseInt(optionalEnv('PORT', '3000'), 10),
   host: optionalEnv('HOST', '127.0.0.1'),
-  mediaRoot: optionalEnv('MEDIA_ROOT', '/srv/media'),
+  // Bundled demo photos live here; uploads are written to the same folder.
+  // Resolved from this file so it works from src (tsx) and dist alike.
+  mediaRoot: optionalEnv('MEDIA_ROOT', join(import.meta.dirname, '..', 'media')),
   mediaBaseUrl: optionalEnv('MEDIA_BASE_URL', '/media'),
 } as const;
