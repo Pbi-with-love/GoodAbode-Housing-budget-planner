@@ -11,6 +11,7 @@ const mockRepo = {
 
 const mockHousingService = {
   getMany: vi.fn(),
+  getSavable: vi.fn(),
 };
 
 const mockBudgetService = {
@@ -88,7 +89,15 @@ describe('FavoritesService', () => {
     it('validates input and delegates to the repository', async () => {
       await service.add(userId, { housing_id: housingId });
 
+      expect(mockHousingService.getSavable).toHaveBeenCalledWith(housingId, userId);
       expect(mockRepo.add).toHaveBeenCalledWith(userId, housingId);
+    });
+
+    it('rejects 404 and saves nothing when the listing is not savable', async () => {
+      mockHousingService.getSavable.mockRejectedValue(AppError.notFound('Housing option was not found.'));
+
+      await expect(service.add(userId, { housing_id: housingId })).rejects.toMatchObject({ statusCode: 404 });
+      expect(mockRepo.add).not.toHaveBeenCalled();
     });
 
     it('throws 400 AppError for invalid input', async () => {
@@ -97,6 +106,7 @@ describe('FavoritesService', () => {
         expect(err.statusCode).toBe(400);
         return true;
       });
+      expect(mockHousingService.getSavable).not.toHaveBeenCalled();
       expect(mockRepo.add).not.toHaveBeenCalled();
     });
   });

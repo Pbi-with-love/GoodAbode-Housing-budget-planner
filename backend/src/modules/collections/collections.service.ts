@@ -63,6 +63,7 @@ export class CollectionsService {
     if (!parsed.success) {
       throw AppError.badRequest(parsed.error.errors[0]!.message);
     }
+    await this.housingService.getSavable(parsed.data.housing_id, userId);
     await this.repository.addItem(id, parsed.data.housing_id);
   }
 

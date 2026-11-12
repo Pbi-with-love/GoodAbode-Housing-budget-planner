@@ -83,6 +83,11 @@ export function canView(option: HousingOption, viewer?: Viewer): boolean {
   return viewer !== undefined && option.owner !== null && option.owner.id === viewer.id;
 }
 
+/** Saved lists show published and rented listings; owners can save their own in any status. */
+export function canSave(option: HousingOption, userId: string): boolean {
+  return option.status === 'published' || option.status === 'rented' || option.owner?.id === userId;
+}
+
 export function total(option: HousingOption): number {
   return roundToCents(option.rent + option.utilities + option.internet);
 }

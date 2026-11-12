@@ -17,6 +17,7 @@ const mockRepo = {
 
 const mockHousingService = {
   getMany: vi.fn(),
+  getSavable: vi.fn(),
 };
 
 const mockBudgetService = {
@@ -177,7 +178,22 @@ describe('CollectionsService', () => {
       await service.addItem(userId, collectionId, { housing_id: housingId });
 
       expect(mockRepo.get).toHaveBeenCalledWith(userId, collectionId);
+      expect(mockHousingService.getSavable).toHaveBeenCalledWith(housingId, userId);
       expect(mockRepo.addItem).toHaveBeenCalledWith(collectionId, housingId);
+    });
+
+    it('rejects 404 and adds nothing when the listing is not savable', async () => {
+      mockHousingService.getSavable.mockRejectedValue(AppError.notFound('Housing option was not found.'));
+
+      await expect(
+        service.addItem(userId, collectionId, { housing_id: housingId }),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      expect(mockRepo.addItem).not.toHaveBeenCalled();
+    });
+
+    it('rejects 400 for invalid input without checking the listing', async () => {
+      await expect(service.addItem(userId, collectionId, {})).rejects.toMatchObject({ statusCode: 400 });
+      expect(mockHousingService.getSavable).not.toHaveBeenCalled();
     });
 
     it('throws 404 AppError when the collection is not owned', async () => {
@@ -190,6 +206,7 @@ describe('CollectionsService', () => {
         expect(err.statusCode).toBe(404);
         return true;
       });
+      expect(mockHousingService.getSavable).not.toHaveBeenCalled();
     });
   });
 
