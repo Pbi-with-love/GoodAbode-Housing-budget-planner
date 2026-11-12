@@ -128,8 +128,8 @@ describe('openApiDocument GET /api/listings', () => {
     expect(get.security).toContainEqual({});
     const params = get.parameters as { name: string; schema: { enum?: string[] } }[];
     expect(params.map((p) => p.name)).toEqual(expect.arrayContaining(['page', 'page_size', 'sort']));
-    expect(params.find((p) => p.name === 'sort')!.schema.enum).toEqual(['newest', 'price_asc', 'price_desc', 'size_desc']);
-    for (const code of ['200', '400', '401']) expect(get.responses[code]).toBeDefined();
+    expect(params.find((p) => p.name === 'sort')!.schema.enum).toEqual(['newest', 'price_asc', 'price_desc', 'size_desc', 'commute']);
+    for (const code of ['200', '400', '401', '404']) expect(get.responses[code]).toBeDefined();
     expect(path.post).toBeDefined();
   });
 
@@ -137,6 +137,7 @@ describe('openApiDocument GET /api/listings', () => {
     const params = path.get.parameters as { name: string; in: string; required?: boolean; schema: { type?: string } }[];
     const types: Record<string, string> = {
       city: 'string', housing_type: 'string', available_by: 'string', bbox: 'string', bedrooms_min: 'integer',
+      destination: 'string', max_commute_min: 'integer', within_budget: 'boolean',
       min_rent: 'number', max_rent: 'number', max_total: 'number', min_size_m2: 'number',
     };
     for (const [name, type] of Object.entries(types)) {

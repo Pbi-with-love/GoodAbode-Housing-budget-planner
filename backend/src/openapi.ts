@@ -772,7 +772,8 @@ registry.registerPath({
   method: 'get',
   path: '/api/listings',
   tags: ['Housing'],
-  description: 'Search published listings only (for every caller), paginated and sorted.',
+  description:
+    'Search published listings only (for every caller), paginated and sorted. With destination, each item gets a commute estimate; sort=commute and max_commute_min need it.',
   security: [{ [bearerAuth.name]: [] }, {}],
   request: {
     query: z.object({
@@ -792,12 +793,22 @@ registry.registerPath({
         description: 'YYYY-MM-DD; listings without available_from also match',
       }),
       bbox: z.string().optional().openapi({ description: 'minLng,minLat,maxLng,maxLat' }),
+      destination: z.string().max(100).optional().openapi({
+        description: 'Destination id from GET /api/destinations; adds commute to every item',
+      }),
+      max_commute_min: z.number().int().min(1).max(300).optional().openapi({
+        description: 'Max transit minutes to the destination; needs destination',
+      }),
+      within_budget: z.boolean().optional().openapi({
+        description: 'true keeps listings whose total is below the session budget; needs login',
+      }),
     }),
   },
   responses: {
     200: { description: 'A page of published listings', content: { 'application/json': { schema: ListingPageSchema } } },
     400: err('Invalid page, page_size, sort or filter'),
-    401: err('Session token invalid or expired'),
+    401: err('Session token invalid or expired, or within_budget without login'),
+    404: err('Destination not found'),
   },
 });
 
