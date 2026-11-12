@@ -123,17 +123,17 @@ describe('HousingService', () => {
       const option = makeSampleOption();
       mockRepo.create.mockResolvedValue(option);
 
-      const result = await service.create(validBody());
+      const result = await service.create(validBody(), 'owner-1');
 
-      expect(mockRepo.create).toHaveBeenCalledOnce();
+      expect(mockRepo.create).toHaveBeenCalledWith(expect.any(Object), 'owner-1');
       expect(result).toEqual(option);
     });
 
     it('throws AppError 400 for invalid input', async () => {
-      await expect(service.create({})).rejects.toThrow(AppError);
+      await expect(service.create({}, 'owner-1')).rejects.toThrow(AppError);
 
       try {
-        await service.create({});
+        await service.create({}, 'owner-1');
       } catch (err) {
         expect(err).toBeInstanceOf(AppError);
         expect((err as AppError).statusCode).toBe(400);

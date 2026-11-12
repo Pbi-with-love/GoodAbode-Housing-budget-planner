@@ -253,7 +253,7 @@ export class HousingRepository {
     );
   }
 
-  async create(draft: HousingDraft): Promise<HousingOption> {
+  async create(draft: HousingDraft, ownerId: string): Promise<HousingOption> {
     const housingId = crypto.randomUUID();
 
     await this.sql.begin(async (tx) => {
@@ -276,7 +276,7 @@ export class HousingRepository {
       // 2. Insert housing option
       await tx`
         INSERT INTO housing_options
-          (id, location_id, name, rent, utilities, internet, bedrooms, bathrooms, size_m2, description, housing_type)
+          (id, location_id, name, rent, utilities, internet, bedrooms, bathrooms, size_m2, description, housing_type, owner_id, status)
         VALUES (
           ${housingId},
           ${locationId},
@@ -288,7 +288,9 @@ export class HousingRepository {
           ${draft.bathrooms},
           ${draft.size_m2}::numeric,
           ${draft.description},
-          ${draft.housing_type}
+          ${draft.housing_type},
+          ${ownerId},
+          ${'draft'}
         )
       `;
 

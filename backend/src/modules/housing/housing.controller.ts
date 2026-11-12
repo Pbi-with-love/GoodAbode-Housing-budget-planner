@@ -63,7 +63,7 @@ export class HousingController {
   };
 
   createHousingOption = async (req: Request, res: Response): Promise<void> => {
-    const option = await this.service.create(req.body);
+    const option = await this.service.create(req.body, (req as AuthenticatedRequest).user.id);
     const enriched = await this.enrichOptions([option], req);
     res.status(201).json({ options: enriched });
   };

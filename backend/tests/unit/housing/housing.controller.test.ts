@@ -182,3 +182,14 @@ describe('HousingController session budget', () => {
     expect(budgetService.amountFor).toHaveBeenCalledWith('u1');
   });
 });
+
+describe('HousingController create owner', () => {
+  const U = { id: 'u1', role: 'landlord' };
+  it('create passes the session user as owner', async () => {
+    const { controller, service } = createController();
+    service.create.mockResolvedValue(makeOption());
+    const req = { query: {}, body: {}, user: U } as unknown as Request;
+    await controller.createHousingOption(req, mockResponse() as unknown as Response);
+    expect(service.create).toHaveBeenCalledWith({}, 'u1');
+  });
+});
