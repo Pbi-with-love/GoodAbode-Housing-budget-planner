@@ -1,5 +1,6 @@
 import { money, type HousingOption } from "../lib/housing";
 import HousingAffordability from "./HousingAffordability";
+import CardImage from "./CardImage";
 import FavoriteButton from "./FavoriteButton";
 type HousingCardProps = {
   option: HousingOption;
@@ -12,7 +13,6 @@ type HousingCardProps = {
 };
 
 function HousingCard({ option, selected, onSelect, showAffordability, compared, comparisonDisabled, onToggleComparison }: HousingCardProps) {
-  const imageUrl = option.images[0]?.image_url;
   return (
     <article
       className={`housing-card${selected ? " housing-card--selected" : ""}`}
@@ -25,16 +25,12 @@ function HousingCard({ option, selected, onSelect, showAffordability, compared, 
         aria-label={`Select ${option.name}`}
       >
         <div className="housing-card__media">
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={`${option.name} in ${option.location.city}`}
-            />
-          ) : (
-            <div className="housing-card__image-placeholder">
-              No image available
-            </div>
-          )}
+          <CardImage
+            images={option.images}
+            alt={`${option.name} in ${option.location.city}`}
+            placeholderClassName="housing-card__image-placeholder"
+            placeholderText="No image available"
+          />
         </div>
 
         <div className="housing-card__content">
