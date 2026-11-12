@@ -73,9 +73,9 @@ describe('destination routes', () => {
     });
   });
 
-  it('rejects an unknown housing destination before querying the database', async () => {
+  it('rejects an unknown destination before querying the database', async () => {
     const response = await request(app)
-      .get('/api/housing-option')
+      .get('/api/listings')
       .query({ destination: 'mars' });
 
     expect(response.status).toBe(404);
@@ -85,10 +85,8 @@ describe('destination routes', () => {
     });
   });
 
-  it('rejects malformed housing ids before querying the database', async () => {
-    const response = await request(app)
-      .get('/api/housing-option')
-      .query({ id: 'not-a-uuid' });
+  it('rejects malformed listing ids before querying the database', async () => {
+    const response = await request(app).get('/api/listings/not-a-uuid');
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({
