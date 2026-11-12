@@ -3,6 +3,7 @@ import { HOUSING_TYPES, money, type HousingOption } from "../lib/housing";
 import type { Collection } from "../lib/favorites";
 import Badge from "./Badge";
 import BudgetStatus from "./BudgetStatus";
+import CardImage from "./CardImage";
 import "./SavedHousingCard.css";
 
 function housingTypeLabel(type: string): string {
@@ -28,7 +29,6 @@ export default function SavedHousingCard({
   onAddToCollection,
 }: SavedHousingCardProps) {
   const [collectionId, setCollectionId] = useState("");
-  const imageUrl = option.images[0]?.urls.medium;
   const hasSauna = option.amenities.some((amenity) => amenity.name === "Sauna");
 
   const showCollectionPicker =
@@ -45,11 +45,12 @@ export default function SavedHousingCard({
   return (
     <article className="saved-card">
       <div className="saved-card__media">
-        {imageUrl ? (
-          <img src={imageUrl} alt={option.name} loading="lazy" />
-        ) : (
-          <div className="saved-card__placeholder" />
-        )}
+        <CardImage
+          images={option.images}
+          alt={option.name}
+          placeholderClassName="saved-card__placeholder"
+          loading="lazy"
+        />
         <div className="saved-card__badges">
           <Badge variant="type" label={housingTypeLabel(option.housing_type)} />
           {hasSauna && <Badge variant="amenity" label="Sauna" />}

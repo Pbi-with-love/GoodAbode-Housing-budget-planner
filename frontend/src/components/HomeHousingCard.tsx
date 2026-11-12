@@ -1,6 +1,7 @@
 import { money, HOUSING_TYPES, type HousingOption } from "../lib/housing";
 import Badge from "./Badge";
 import BudgetStatus from "./BudgetStatus";
+import CardImage from "./CardImage";
 import FavoriteButton from "./FavoriteButton";
 import "./HomeHousingCard.css";
 
@@ -20,23 +21,19 @@ export default function HomeHousingCard({
   onExplore,
   extraFact,
 }: HomeHousingCardProps) {
-  const imageUrl = option.images[0]?.urls.medium;
   const hasSauna = option.amenities.some((a) => a.name === "Sauna");
 
   return (
     <article className="card">
       <div className="card__media">
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={option.name}
-            width="720"
-            height="480"
-            loading="lazy"
-          />
-        ) : (
-          <div className="card__image-placeholder" />
-        )}
+        <CardImage
+          images={option.images}
+          alt={option.name}
+          placeholderClassName="card__image-placeholder"
+          width="720"
+          height="480"
+          loading="lazy"
+        />
         <div className="card__badges">
           <Badge variant="type" label={housingTypeLabel(option.housing_type)} />
           {option.budget_status === "within" && (
