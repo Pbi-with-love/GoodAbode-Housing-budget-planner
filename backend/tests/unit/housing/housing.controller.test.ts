@@ -27,6 +27,8 @@ function makeOption(overrides: Partial<HousingOption> = {}): HousingOption {
     housing_type: 'private_apartment',
     images: [],
     amenities: [],
+    status: 'published',
+    owner: null,
     ...overrides,
   };
 }
@@ -44,7 +46,7 @@ function mockResponse() {
 function createController() {
   const service = {
     list: vi.fn().mockResolvedValue([makeOption()]),
-    get: vi.fn().mockResolvedValue(makeOption()),
+    getVisible: vi.fn().mockResolvedValue(makeOption()),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),

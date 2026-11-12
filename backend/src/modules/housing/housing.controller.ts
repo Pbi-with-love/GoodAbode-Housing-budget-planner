@@ -4,7 +4,7 @@ import { AppError } from '../../shared/errors.js';
 import type { HousingService } from './housing.service.js';
 import type { BudgetService } from '../budget/budget.service.js';
 import type { HousingOption } from './housing.model.js';
-import { summarize } from './housing.model.js';
+import { canView, summarize } from './housing.model.js';
 import type { Destination } from '../destination/destination.model.js';
 import { estimate } from '../destination/destination.model.js';
 import type { DestinationService } from '../destination/destination.service.js';
@@ -51,12 +51,13 @@ export class HousingController {
       throw AppError.notFound('Destination was not found.');
     }
 
+    const viewer = (req as Partial<AuthenticatedRequest>).user;
     if (id) {
-      const option = await this.service.get(id);
+      const option = await this.service.getVisible(id, viewer);
       const enriched = await this.enrichOptions([option], req, destination);
       res.status(200).json({ options: enriched });
     } else {
-      const options = await this.service.list();
+      const options = (await this.service.list()).filter((o) => canView(o, viewer));
       const enriched = await this.enrichOptions(options, req, destination);
       res.status(200).json({ options: enriched });
     }
@@ -72,6 +73,33 @@ export class HousingController {
     const option = await this.service.update(req.body);
     const enriched = await this.enrichOptions([option], req);
     res.status(200).json({ options: enriched });
+  };
+
+  private async one(option: HousingOption, req: Request) {
+    return (await this.enrichOptions([option], req))[0];
+  }
+
+  getListing = async (req: Request, res: Response): Promise<void> => {
+    const id = requiredUuid(req.params.id, 'Housing ID');
+    const option = await this.service.getVisible(id, (req as Partial<AuthenticatedRequest>).user);
+    res.status(200).json(await this.one(option, req));
+  };
+
+  createListing = async (req: Request, res: Response): Promise<void> => {
+    const option = await this.service.createListing(req.body, (req as AuthenticatedRequest).user.id);
+    res.status(201).json(await this.one(option, req));
+  };
+
+  patchListing = async (req: Request, res: Response): Promise<void> => {
+    const option = await this.service.patch(req.params.id as string, req.body);
+    res.status(200).json(await this.one(option, req));
+  };
+
+  deleteListing = async (req: Request, res: Response): Promise<void> => {
+    if (!(await this.service.delete(req.params.id as string))) {
+      throw AppError.notFound('Housing option was not found.');
+    }
+    res.status(204).send();
   };
 
   deleteHousingOption = async (req: Request, res: Response): Promise<void> => {

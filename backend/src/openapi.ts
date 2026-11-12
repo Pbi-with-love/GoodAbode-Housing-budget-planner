@@ -193,6 +193,16 @@ const HousingUpdateInputSchema = registry.register(
   }),
 );
 
+const ListingInputSchema = registry.register(
+  'ListingInput',
+  HousingInputSchema.omit({ images: true, amenities: true }).extend({
+    deposit: z.number().min(0).nullable().optional(),
+    available_from: z.string().nullable().optional().openapi({ description: 'YYYY-MM-DD' }),
+  }),
+);
+
+const ListingPatchSchema = registry.register('ListingPatch', ListingInputSchema.partial());
+
 const ErrorSchema = registry.register(
   'Error',
   z.object({
@@ -729,6 +739,78 @@ registry.registerPath({
   },
 });
 
+const listingBody = (schema: typeof ListingInputSchema | typeof ListingPatchSchema) => ({
+  content: { 'application/json': { schema } },
+});
+const listingResponse = (description: string) => ({
+  description,
+  content: { 'application/json': { schema: HousingSummarySchema } },
+});
+const listingParams = z.object({ id: z.string().uuid() });
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/listings/{id}',
+  tags: ['Housing'],
+  description:
+    'Get one listing. Non-published listings are visible to the owner and admins only (404 otherwise).',
+  security: [{ [bearerAuth.name]: [] }, {}],
+  request: { params: listingParams },
+  responses: {
+    200: listingResponse('The listing'),
+    400: err('Invalid listing ID'),
+    401: err('Session token invalid or expired'),
+    404: err('Housing option not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/listings',
+  tags: ['Housing'],
+  description: 'Create a listing (landlord or admin; created as a draft owned by the caller).',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { body: listingBody(ListingInputSchema) },
+  responses: {
+    201: listingResponse('Listing created'),
+    400: err('Validation error'),
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/listings/{id}',
+  tags: ['Housing'],
+  description: 'Partially update a listing (owner or admin).',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: listingParams, body: listingBody(ListingPatchSchema) },
+  responses: {
+    200: listingResponse('Listing updated'),
+    400: err('Validation error'),
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
+    404: err('Housing option not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/listings/{id}',
+  tags: ['Housing'],
+  description: 'Delete a listing (owner or admin).',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: listingParams },
+  responses: {
+    204: { description: 'Listing deleted' },
+    400: err('Invalid listing ID'),
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
+    404: err('Housing option not found'),
+  },
+});
+
 // ─── Health endpoint ────────────────────────────────────────────────────────
 
 registry.registerPath({
@@ -772,7 +854,8 @@ registry.registerPath({
   path: '/api/distance',
   tags: ['Destinations'],
   description:
-    'Estimate the straight-line distance and travel times from a point or a stored housing option. ',
+    'Estimate the straight-line distance and travel times from a point or a stored housing option. Non-published listings are visible to the owner and admins only.',
+  security: [{ [bearerAuth.name]: [] }, {}],
   request: {
     query: z.object({
       latitude: z
@@ -807,6 +890,7 @@ registry.registerPath({
       description: 'Invalid origin or coordinates',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Session token invalid or expired'),
     404: {
       description: 'Destination or housing option not found',
       content: { 'application/json': { schema: ErrorSchema } },

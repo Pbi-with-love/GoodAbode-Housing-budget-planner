@@ -3,12 +3,13 @@ import { AppError } from '../../shared/errors.js';
 import type { GeoPoint } from './destination.model.js';
 import { parseDistanceQuery } from './destination.schema.js';
 import type { DestinationService } from './destination.service.js';
+import type { AuthenticatedRequest } from '../../middleware/authenticate.js';
 import type { HousingService } from '../housing/housing.service.js';
 
 export class DestinationController {
   constructor(
     private readonly destinations: DestinationService,
-    private readonly housingService: HousingService,
+    private readonly housingService: Pick<HousingService, 'getVisible'>,
   ) {}
 
   listDestinations = (_req: Request, res: Response): void => {
@@ -27,7 +28,10 @@ export class DestinationController {
 
     let origin: GeoPoint;
     if (query.housing_id !== undefined) {
-      const option = await this.housingService.get(query.housing_id);
+      const option = await this.housingService.getVisible(
+        query.housing_id,
+        (req as Partial<AuthenticatedRequest>).user,
+      );
       origin = {
         latitude: option.location.latitude,
         longitude: option.location.longitude,

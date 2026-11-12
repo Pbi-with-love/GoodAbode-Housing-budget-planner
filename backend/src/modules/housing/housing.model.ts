@@ -1,6 +1,7 @@
 import type { Location, LocationDraft } from '../location/location.model.js';
 import type { BudgetStatus } from '../budget/budget.model.js';
 import type { Commute } from '../destination/destination.model.js';
+import type { User } from '../user/user.model.js';
 import { roundToCents } from '../../shared/utils.js';
 
 export interface Amenity {
@@ -70,6 +71,16 @@ export interface HousingDraft {
   housing_type: string;
   images: HousingImageDraft[];
   amenities: AmenityDraft[];
+  deposit?: number | null;
+  available_from?: string | null;
+}
+
+export type Viewer = Pick<User, 'id' | 'role'>;
+
+/** Published listings are public; the rest only to their owner and admins. */
+export function canView(option: HousingOption, viewer?: Viewer): boolean {
+  if (option.status === 'published' || viewer?.role === 'admin') return true;
+  return viewer !== undefined && option.owner !== null && option.owner.id === viewer.id;
 }
 
 export function total(option: HousingOption): number {

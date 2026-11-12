@@ -73,3 +73,49 @@ describe('openApiDocument housing writes', () => {
     }
   });
 });
+
+describe('openApiDocument listings paths', () => {
+  const paths = openApiDocument.paths as Record<string, Record<string, any>>;
+  const schemas = openApiDocument.components?.schemas as Record<string, any>;
+  const ops = {
+    post: paths['/api/listings']?.post,
+    get: paths['/api/listings/{id}']?.get,
+    patch: paths['/api/listings/{id}']?.patch,
+    delete: paths['/api/listings/{id}']?.delete,
+  };
+
+  it('defines the four operations', () => {
+    for (const op of Object.values(ops)) expect(op).toBeDefined();
+  });
+
+  it.each(['post', 'patch', 'delete'] as const)('%s needs a bearer token and a role', (m) => {
+    expect(ops[m].security).toEqual([{ bearer_auth: [] }]);
+    expect(ops[m].responses[401]).toBeDefined();
+    expect(ops[m].responses[403]).toBeDefined();
+  });
+
+  it('get and patch document 404', () => {
+    expect(ops.get.responses[404]).toBeDefined();
+    expect(ops.patch.responses[404]).toBeDefined();
+  });
+
+  it.each([['get', 200], ['post', 201], ['patch', 200]] as const)('%s returns a bare HousingSummary', (m, code) => {
+    const json = JSON.stringify(ops[m].responses[code].content['application/json'].schema);
+    expect(json).toContain('#/components/schemas/HousingSummary');
+    expect(json).not.toContain('"options"');
+  });
+
+  it('ListingInput and ListingPatch', () => {
+    const props = Object.keys(schemas.ListingInput.properties);
+    expect(props).toEqual(expect.arrayContaining(['deposit', 'available_from']));
+    expect(props).not.toContain('images');
+    expect(props).not.toContain('amenities');
+    expect(schemas.ListingPatch.required).toBeUndefined();
+  });
+
+  it('/api/distance allows optional auth and documents 401', () => {
+    const get = paths['/api/distance']!.get;
+    expect(get.responses[401]).toBeDefined();
+    expect(get.security).toContainEqual({});
+  });
+});

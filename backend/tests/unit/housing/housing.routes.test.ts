@@ -5,6 +5,7 @@ import { errorHandler } from '../../../src/middleware/error-handler.js';
 import { createAuthMiddleware, createOptionalAuthMiddleware } from '../../../src/middleware/authenticate.js';
 import { HousingController } from '../../../src/modules/housing/housing.controller.js';
 import { createHousingRouter } from '../../../src/modules/housing/housing.routes.js';
+import { canView } from '../../../src/modules/housing/housing.model.js';
 import { DestinationService } from '../../../src/modules/destination/destination.service.js';
 
 const option = {
@@ -12,6 +13,7 @@ const option = {
   location: { id: 'l', address: 'a', city: 'Tampere', postal_code: '1', country: 'FI', latitude: 61.5, longitude: 23.7 },
   name: 'x', rent: 850, utilities: 60, internet: 20, bedrooms: 1, bathrooms: 1, size_m2: 40,
   description: null, housing_type: 'private_apartment', images: [], amenities: [],
+  status: 'published', owner: null,
 };
 
 function setup() {
@@ -31,6 +33,9 @@ function setup() {
     create: vi.fn().mockResolvedValue(option),
     update: vi.fn().mockResolvedValue(option),
     delete: vi.fn().mockResolvedValue(true),
+    getVisible: vi.fn().mockResolvedValue(option),
+    createListing: vi.fn().mockResolvedValue(option),
+    patch: vi.fn().mockResolvedValue(option),
   };
   const housing = { get: vi.fn() };
   const controller = new HousingController(
@@ -72,6 +77,33 @@ describe('GET /api/housing-option optional auth', () => {
     const res = await request(app).get('/api/housing-option?user_id=22222222-2222-4222-8222-222222222222');
     expect(res.status).toBe(200);
     expect(amountFor).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/housing-option visibility', () => {
+  const owner = (id: string) => ({ id, name: 'n', avatar_url: null, listing_count: 1 });
+  const pub = { ...option, id: 'p' };
+  const draftL1 = { ...option, id: 'd1', status: 'draft', owner: owner('l1') };
+  const draftL2 = { ...option, id: 'd2', status: 'draft', owner: owner('l2') };
+
+  it.each([[undefined, 1], ['landlord', 2], ['admin', 3]] as const)('token %s sees %i options', async (token, count) => {
+    const { app, service } = setup();
+    service.list.mockResolvedValue([pub, draftL1, draftL2]);
+    const req = request(app).get('/api/housing-option');
+    if (token) req.set('Authorization', `Bearer ${token}`);
+    const res = await req;
+    expect(res.body.options).toHaveLength(count);
+  });
+
+  it('?id= goes through getVisible with the viewer and surfaces its 404', async () => {
+    const { app, service } = setup();
+    service.getVisible.mockRejectedValue(AppError.notFound('Housing option was not found.'));
+    const res = await request(app).get(`/api/housing-option?id=${'11111111-1111-4111-8111-111111111111'}`).set('Authorization', 'Bearer other');
+    expect(res.status).toBe(404);
+    expect(service.getVisible).toHaveBeenCalledWith(
+      '11111111-1111-4111-8111-111111111111',
+      expect.objectContaining({ id: 'l2' }),
+    );
   });
 });
 
@@ -129,5 +161,121 @@ describe.each([
     const { res, service } = await run(token, 'draft');
     expect(res.status).toBe(ok);
     expect(service[fn].mock.calls.length).toBe(1);
+  });
+});
+
+describe('/api/listings', () => {
+  const owner = { id: 'l1', name: 'n', avatar_url: null, listing_count: 1 };
+  const draft = { ...option, id: ID, status: 'draft', owner };
+
+  function withListing(current: Record<string, unknown>) {
+    const t = setup();
+    t.service.getVisible.mockImplementation(async (_id: string, v: never) => {
+      if (!canView(current as never, v)) throw AppError.notFound('Housing option was not found.');
+      return current;
+    });
+    return t;
+  }
+  const get = (t: ReturnType<typeof setup>, token?: string, url = `/api/listings/${ID}`) => {
+    const req = request(t.app).get(url);
+    if (token) req.set('Authorization', `Bearer ${token}`);
+    return req;
+  };
+
+  describe('GET /api/listings/:id', () => {
+    it('serves a published listing to anonymous as a bare object', async () => {
+      const res = await get(withListing({ ...option, id: ID }));
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id: ID, status: 'published', budget_status: 'no_budget' });
+      expect(res.body.options).toBeUndefined();
+    });
+
+    it.each([[undefined], ['tenant'], ['other']])('hides a draft from %s', async (token) => {
+      const res = await get(withListing(draft), token);
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe('not_found');
+    });
+
+    it('shows a draft to its owner and an archived listing to an admin', async () => {
+      expect((await get(withListing(draft), 'landlord')).status).toBe(200);
+      expect((await get(withListing({ ...draft, status: 'archived' }), 'admin')).status).toBe(200);
+    });
+
+    it('401 for a bad token', async () => {
+      const res = await get(withListing(draft), 'bad');
+      expect(res.status).toBe(401);
+      expect(res.body.code).toBe('session_invalid');
+    });
+
+    it('400 for a non-uuid id', async () => {
+      const res = await get(withListing(draft), undefined, '/api/listings/not-a-uuid');
+      expect(res.status).toBe(400);
+      expect(res.body.message ?? res.body.error).toContain('Housing ID must be a valid UUID.');
+    });
+  });
+
+  describe('POST /api/listings', () => {
+    it.each([[undefined, 401], ['tenant', 403], ['landlord', 201], ['admin', 201]] as const)('token %s -> %i', async (token, status) => {
+      const { app, service } = setup();
+      const req = request(app).post('/api/listings');
+      if (token) req.set('Authorization', `Bearer ${token}`);
+      const res = await req.send({ x: 1 });
+      expect(res.status).toBe(status);
+      if (status === 201) {
+        expect(service.createListing).toHaveBeenCalledWith({ x: 1 }, token === 'admin' ? 'a1' : 'l1');
+        expect(res.body.id).toBe(option.id);
+        expect(res.body.options).toBeUndefined();
+      } else expect(service.createListing).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each([['patch', 'patch', 200], ['delete', 'delete', 204]] as const)('%s /api/listings/:id', (method, fn, ok) => {
+    const run = async (token: string | undefined, status: string) => {
+      const t = setup();
+      t.housing.get.mockResolvedValue({ ...option, id: ID, owner: { id: 'l1' }, status });
+      const req = request(t.app)[method](`/api/listings/${ID}`);
+      if (token) req.set('Authorization', `Bearer ${token}`);
+      const res = await req.send(method === 'patch' ? { rent: 900 } : undefined);
+      return { res, ...t };
+    };
+
+    it('401 without token', async () => {
+      const { res, service } = await run(undefined, 'published');
+      expect(res.status).toBe(401);
+      expect(service[fn]).not.toHaveBeenCalled();
+    });
+    it('403 for a tenant without loading the listing', async () => {
+      const { res, service, housing } = await run('tenant', 'published');
+      expect(res.status).toBe(403);
+      expect(housing.get).not.toHaveBeenCalled();
+      expect(service[fn]).not.toHaveBeenCalled();
+    });
+    it('403 for a non-owner on a published listing', async () => {
+      const { res, service } = await run('other', 'published');
+      expect(res.status).toBe(403);
+      expect(service[fn]).not.toHaveBeenCalled();
+    });
+    it('404 for a non-owner on a draft', async () => {
+      const { res, service } = await run('other', 'draft');
+      expect(res.status).toBe(404);
+      expect(service[fn]).not.toHaveBeenCalled();
+    });
+    it.each(['landlord', 'admin'])('%s succeeds', async (token) => {
+      const { res, service } = await run(token, 'draft');
+      expect(res.status).toBe(ok);
+      expect(service[fn]).toHaveBeenCalledWith(...(method === 'patch' ? [ID, { rent: 900 }] : [ID]));
+      if (method === 'patch') {
+        expect(res.body.id).toBeDefined();
+        expect(res.body.options).toBeUndefined();
+      }
+    });
+  });
+
+  it('DELETE 404s when nothing was deleted', async () => {
+    const t = setup();
+    t.housing.get.mockResolvedValue({ ...option, id: ID, owner: { id: 'l1' }, status: 'draft' });
+    t.service.delete.mockResolvedValue(false);
+    const res = await request(t.app).delete(`/api/listings/${ID}`).set('Authorization', 'Bearer landlord');
+    expect(res.status).toBe(404);
   });
 });

@@ -34,11 +34,12 @@ function makeRepo(rows: object[]) {
   const queries: string[] = [];
   const calls: { text: string; values: unknown[] }[] = [];
   const sql: any = Object.assign(
-    async (strings: TemplateStringsArray, ...values: unknown[]) => {
-      const text = strings.join('?');
+    (strings: TemplateStringsArray | object, ...values: unknown[]) => {
+      if (!Array.isArray(strings) || !('raw' in strings)) return { __set: strings };
+      const text = (strings as TemplateStringsArray).join('?');
       queries.push(text);
       calls.push({ text, values });
-      return text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows;
+      return Promise.resolve(text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows);
     },
     { array: (v: unknown[]) => v, begin: (fn: (tx: unknown) => unknown) => fn(sql) },
   );
@@ -107,5 +108,60 @@ describe('HousingRepository.create', () => {
     expect(insert.text).toContain('owner_id');
     expect(insert.text).toContain('status');
     expect(insert.values).toEqual(expect.arrayContaining(['owner-1', 'draft']));
+  });
+});
+
+describe('HousingRepository.create listing fields', () => {
+  const draft = {
+    name: 'x', rent: 1, utilities: 1, internet: 1, bedrooms: 1, bathrooms: 1, size_m2: 1,
+    description: null, housing_type: 'studio', images: [], amenities: [],
+    location: { address: 'a', city: 'c', postal_code: 'p', country: 'FI', latitude: 1, longitude: 2 },
+  };
+
+  it('passes deposit and available_from to the INSERT', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.create({ ...draft, deposit: 650, available_from: '2027-01-01' } as never, 'l1');
+    const insert = calls.find((c) => c.text.includes('INSERT INTO housing_options'))!;
+    expect(insert.text).toContain('deposit');
+    expect(insert.text).toContain('available_from');
+    expect(insert.values).toEqual(expect.arrayContaining([650, '2027-01-01']));
+  });
+
+  it('writes null when they are absent', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.create(draft as never, 'l1');
+    const insert = calls.find((c) => c.text.includes('INSERT INTO housing_options'))!;
+    expect(insert.values.filter((v) => v === null)).toHaveLength(3); // description + 2
+  });
+});
+
+describe('HousingRepository.patch', () => {
+  it('updates only the given columns and bumps updated_at', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.patch('h1', { rent: 900, description: null });
+    const update = calls.find((c) => c.text.includes('UPDATE housing_options'))!;
+    expect(update.text).toContain('updated_at = NOW()');
+    expect(update.values).toContainEqual({ __set: { rent: 900, description: null } });
+    expect(calls.some((c) => /(INSERT|UPDATE|DELETE)[^]*housing_(images|amenities)/.test(c.text))).toBe(false);
+    for (const c of calls) {
+      for (const v of c.values as { __set?: object }[]) {
+        expect(Object.keys(v?.__set ?? {})).not.toEqual(expect.arrayContaining(['status']));
+        expect(Object.keys(v?.__set ?? {})).not.toEqual(expect.arrayContaining(['owner_id']));
+      }
+    }
+    expect(calls.some((c) => c.text.includes('UPDATE locations'))).toBe(false);
+  });
+
+  it('updates the location row when a location is given', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    const location = { address: 'a', city: 'c', postal_code: 'p', country: 'FI', latitude: 1, longitude: 2 };
+    await repo.patch('h1', { location });
+    expect(calls.some((c) => c.text.includes('UPDATE locations'))).toBe(true);
+    expect(calls.some((c) => c.values.some((v) => (v as any)?.__set === location))).toBe(true);
+  });
+
+  it('returns undefined when the listing does not exist', async () => {
+    const { repo } = makeRepo([]);
+    expect(await repo.patch('h1', { rent: 900 })).toBeUndefined();
   });
 });
