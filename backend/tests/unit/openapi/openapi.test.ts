@@ -47,3 +47,18 @@ describe('openApiDocument /api/account/avatar', () => {
     expect(Object.keys(put.responses)).toEqual(['200', '400', '401', '413', '415']);
   });
 });
+
+describe('openApiDocument location writes', () => {
+  it('are admin-only and document 401/403', () => {
+    const ops = [
+      (openApiDocument.paths['/api/locations'] as any).post,
+      (openApiDocument.paths['/api/locations/{id}'] as any).put,
+      (openApiDocument.paths['/api/locations/{id}'] as any).delete,
+    ];
+    for (const op of ops) {
+      expect(op.security).toEqual([{ bearer_auth: [] }]);
+      expect(op.responses['401']).toBeDefined();
+      expect(op.responses['403']).toBeDefined();
+    }
+  });
+});

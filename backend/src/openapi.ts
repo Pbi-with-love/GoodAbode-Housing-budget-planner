@@ -471,7 +471,8 @@ registry.registerPath({
   method: 'post',
   path: '/api/locations',
   tags: ['Locations'],
-  description: 'Create a new location',
+  description: 'Create a new location (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     body: {
       content: { 'application/json': { schema: LocationInputSchema } },
@@ -486,6 +487,8 @@ registry.registerPath({
       description: 'Validation error',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Missing or invalid token'),
+    403: err('Admin role required'),
   },
 });
 
@@ -493,7 +496,8 @@ registry.registerPath({
   method: 'put',
   path: '/api/locations/{id}',
   tags: ['Locations'],
-  description: 'Update a location',
+  description: 'Update a location (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
     body: {
@@ -513,6 +517,8 @@ registry.registerPath({
       description: 'Location not found',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Missing or invalid token'),
+    403: err('Admin role required'),
   },
 });
 
@@ -520,12 +526,15 @@ registry.registerPath({
   method: 'delete',
   path: '/api/locations/{id}',
   tags: ['Locations'],
-  description: 'Delete a location',
+  description: 'Delete a location (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
   },
   responses: {
     204: { description: 'Location deleted' },
+    401: err('Missing or invalid token'),
+    403: err('Admin role required'),
     404: {
       description: 'Location not found',
       content: { 'application/json': { schema: ErrorSchema } },
