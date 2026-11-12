@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type postgres from 'postgres';
+import { offsetOf, type PageParams } from '../../shared/pagination.js';
 import type { Collection } from './collections.model.js';
 
 interface CollectionRow {
@@ -23,9 +24,11 @@ export class CollectionsRepository {
 
   async list(userId: string): Promise<Collection[]> {
     const rows = await this.sql<CollectionRow[]>`
-      SELECT c.id, c.name, c.created_at, COUNT(ci.housing_id)::int AS item_count
+      SELECT c.id, c.name, c.created_at, COUNT(h.id)::int AS item_count
       FROM collections c
       LEFT JOIN collection_items ci ON ci.collection_id = c.id
+      LEFT JOIN housing_options h ON h.id = ci.housing_id
+        AND (h.status IN ('published', 'rented') OR h.owner_id = ${userId})
       WHERE c.user_id = ${userId}
       GROUP BY c.id, c.name, c.created_at
       ORDER BY c.created_at ASC, c.id ASC
@@ -35,9 +38,11 @@ export class CollectionsRepository {
 
   async get(userId: string, id: string): Promise<Collection | undefined> {
     const rows = await this.sql<CollectionRow[]>`
-      SELECT c.id, c.name, c.created_at, COUNT(ci.housing_id)::int AS item_count
+      SELECT c.id, c.name, c.created_at, COUNT(h.id)::int AS item_count
       FROM collections c
       LEFT JOIN collection_items ci ON ci.collection_id = c.id
+      LEFT JOIN housing_options h ON h.id = ci.housing_id
+        AND (h.status IN ('published', 'rented') OR h.owner_id = ${userId})
       WHERE c.user_id = ${userId} AND c.id = ${id}
       GROUP BY c.id, c.name, c.created_at
     `;
@@ -72,14 +77,31 @@ export class CollectionsRepository {
     return result.count > 0;
   }
 
-  async listItemIds(collectionId: string): Promise<string[]> {
-    const rows = await this.sql<{ housing_id: string }[]>`
-      SELECT housing_id
-      FROM collection_items
-      WHERE collection_id = ${collectionId}
-      ORDER BY created_at DESC
-    `;
-    return rows.map((row) => row.housing_id);
+  /** Savable items (published, rented, or the user's own), newest added first. */
+  async listItemPage(
+    collectionId: string,
+    userId: string,
+    params: PageParams,
+  ): Promise<{ ids: string[]; total: number }> {
+    const [rows, counts] = await Promise.all([
+      this.sql<{ housing_id: string }[]>`
+        SELECT ci.housing_id
+        FROM collection_items ci
+        JOIN housing_options h ON h.id = ci.housing_id
+        WHERE ci.collection_id = ${collectionId}
+          AND (h.status IN ('published', 'rented') OR h.owner_id = ${userId})
+        ORDER BY ci.created_at DESC, ci.housing_id
+        LIMIT ${params.page_size} OFFSET ${offsetOf(params)}
+      `,
+      this.sql<{ total: number }[]>`
+        SELECT COUNT(*)::int AS total
+        FROM collection_items ci
+        JOIN housing_options h ON h.id = ci.housing_id
+        WHERE ci.collection_id = ${collectionId}
+          AND (h.status IN ('published', 'rented') OR h.owner_id = ${userId})
+      `,
+    ]);
+    return { ids: rows.map((row) => row.housing_id), total: counts[0]?.total ?? 0 };
   }
 
   async addItem(collectionId: string, housingId: string): Promise<void> {
