@@ -78,6 +78,7 @@ export interface HousingDraft {
   housing_type: string;
   images: HousingImageDraft[];
   amenities: AmenityDraft[];
+  amenity_ids?: string[];
   deposit?: number | null;
   available_from?: string | null;
 }

@@ -1,4 +1,4 @@
-import { ListingSearchQuery, CreateHousingInput, UpdateHousingInput, toDraft } from '../../../src/modules/housing/housing.schema.js';
+import { ListingSearchQuery, ListingInput, ListingPatch, CreateHousingInput, UpdateHousingInput, toDraft } from '../../../src/modules/housing/housing.schema.js';
 
 function validInput(overrides: Record<string, unknown> = {}) {
   return {
@@ -293,5 +293,56 @@ describe('ListingSearchQuery destination', () => {
     [{ sort: 'commute' }, 'Sort by commute needs a destination.'],
   ] as [object, string][])('rejects %j', (q, m) => {
     expect(msg(q)).toBe(m);
+  });
+});
+
+describe('ListingInput amenity_ids', () => {
+  const A = crypto.randomUUID();
+  const B = crypto.randomUUID();
+  const MSG = 'Amenity IDs must be a list of at most 100 UUIDs.';
+  const { images: _i, amenities: _a, ...base } = validInput();
+
+  it('lower-cases and dedupes in order of first appearance', () => {
+    const r = ListingInput.parse({ ...base, amenity_ids: [A.toUpperCase(), A, B] });
+    expect(r.amenity_ids).toEqual([A, B]);
+  });
+
+  it('omitted is undefined, [] stays []', () => {
+    expect(ListingInput.parse(base).amenity_ids).toBeUndefined();
+    expect(ListingInput.parse({ ...base, amenity_ids: [] }).amenity_ids).toEqual([]);
+  });
+
+  it.each([
+    [['x']],
+    [[1]],
+    [null],
+    ['abc'],
+    [Array.from({ length: 101 }, () => crypto.randomUUID())],
+  ])('rejects %j', (ids) => {
+    const r = ListingInput.safeParse({ ...base, amenity_ids: ids });
+    expect(r.success).toBe(false);
+    expect(!r.success && r.error.errors[0]!.message).toBe(MSG);
+  });
+
+  it('a patch with only amenity_ids is valid', () => {
+    expect(ListingPatch.safeParse({ amenity_ids: [] }).success).toBe(true);
+  });
+});
+
+describe('ListingSearchQuery amenities', () => {
+  const MSG = 'Amenities must be a comma-separated list of amenity keys (a-z, 0-9, _).';
+
+  it('trims, drops blanks and dedupes', () => {
+    expect(ListingSearchQuery.parse({ amenities: ' wifi, sauna,wifi,' }).amenities).toEqual(['wifi', 'sauna']);
+  });
+
+  it.each(['', ',', ' , '])('treats %j as absent', (v) => {
+    expect(ListingSearchQuery.parse({ amenities: v }).amenities).toBeUndefined();
+  });
+
+  it.each(['Wifi', 'wi-fi', 'wifi,' + 'a'.repeat(51), ['wifi', 'sauna']])('rejects %j', (v) => {
+    const r = ListingSearchQuery.safeParse({ amenities: v });
+    expect(r.success).toBe(false);
+    expect(!r.success && r.error.errors[0]!.message).toBe(MSG);
   });
 });

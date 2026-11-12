@@ -336,6 +336,18 @@ describe('HousingService', () => {
       expect(redisClient.del).not.toHaveBeenCalled();
     });
 
+    it('passes amenity_ids to the repository next to an empty amenities list', async () => {
+      mockRepo.create.mockResolvedValue(makeSampleOption());
+      const id = '11111111-1111-4111-8111-111111111111';
+      await service.createListing(validBody({ amenity_ids: [id] }), 'l1');
+      expect(mockRepo.create.mock.calls[0]![0]).toMatchObject({ amenity_ids: [id], amenities: [] });
+    });
+
+    it('rejects a malformed amenity id without calling the repository', async () => {
+      await expect(service.createListing(validBody({ amenity_ids: ['x'] }), 'l1')).rejects.toMatchObject({ statusCode: 400 });
+      expect(mockRepo.create).not.toHaveBeenCalled();
+    });
+
     it('leaves deposit and available_from empty when missing', async () => {
       mockRepo.create.mockResolvedValue(makeSampleOption());
       await service.createListing(validBody(), 'l1');
@@ -360,6 +372,13 @@ describe('HousingService', () => {
       expect(mockRepo.patch).toHaveBeenCalledWith('id', { rent: 900 });
       expect(Object.keys(mockRepo.patch.mock.calls[0]![1])).toEqual(['rent']);
       expect(redisClient.del).toHaveBeenCalledWith('housing:id');
+    });
+
+    it('forwards amenity_ids', async () => {
+      mockRepo.patch.mockResolvedValue(makeSampleOption());
+      const id = '11111111-1111-4111-8111-111111111111';
+      await service.patch('h1', { amenity_ids: [id] });
+      expect(mockRepo.patch).toHaveBeenCalledWith('h1', { amenity_ids: [id] });
     });
 
     it('allows clearing a nullable field', async () => {
