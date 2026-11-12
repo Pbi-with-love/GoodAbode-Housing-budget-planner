@@ -39,7 +39,7 @@ function makeRepo(rows: object[]) {
       const text = (strings as TemplateStringsArray).join('?');
       queries.push(text);
       calls.push({ text, values });
-      if (text.includes('COUNT(*)') && !text.includes('JOIN locations')) return Promise.resolve([{ total: 7 }]);
+      if (text.includes('COUNT(*)::int AS total')) return Promise.resolve([{ total: 7 }]);
       return Promise.resolve(text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows);
     },
     { array: (v: unknown[]) => v, begin: (fn: (tx: unknown) => unknown) => fn(sql) },
@@ -124,8 +124,57 @@ describe('HousingRepository.listPublished', () => {
   it('counts published listings', async () => {
     const { repo, calls } = makeRepo([baseRow]);
     await repo.listPublished({ page: 1, page_size: 20, sort: 'newest' });
-    const count = calls.find((c) => c.text.includes('COUNT(*)') && !c.text.includes('JOIN locations'))!;
+    const count = calls.find((c) => c.text.includes('COUNT(*)::int AS total'))!;
     expect(count.text).toContain("status = 'published'");
+  });
+
+  const all = {
+    page: 1, page_size: 20, sort: 'newest', city: 'Tampere', housing_type: ['studio'], min_rent: 400, max_rent: 900,
+    max_total: 1000, bedrooms_min: 1, min_size_m2: 25, available_by: '2027-01-01',
+    bbox: { minLng: 23.6, minLat: 61.4, maxLng: 23.9, maxLat: 61.6 },
+  } as const;
+
+  it.each([
+    ['AND lower(l.city) = lower(?::text)', ['Tampere']],
+    ['AND h.housing_type = ANY(?::text[])', [['studio']]],
+    ['AND h.rent >= ?::numeric', [400]],
+    ['AND h.rent <= ?::numeric', [900]],
+    ['AND (h.rent + h.utilities + h.internet) <= ?::numeric', [1000]],
+    ['AND h.bedrooms >= ?::int', [1]],
+    ['AND h.size_m2 >= ?::numeric', [25]],
+    ['AND (h.available_from IS NULL OR h.available_from <= ?::date)', ['2027-01-01']],
+    [
+      'AND l.longitude BETWEEN ?::numeric AND ?::numeric AND l.latitude BETWEEN ?::numeric AND ?::numeric',
+      [23.6, 23.9, 61.4, 61.6],
+    ],
+  ])('applies %s to the page and count queries', async (fragment, values) => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished(all as never);
+    const hits = calls.filter((c) => squash(c.text) === fragment);
+    expect(hits).toHaveLength(2);
+    for (const h of hits) expect(h.values).toEqual(values);
+  });
+
+  it('emits no condition without filters', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished({ page: 1, page_size: 20, sort: 'newest' });
+    expect(calls.some((c) => squash(c.text).startsWith('AND '))).toBe(false);
+  });
+
+  it('treats 0 as a filter', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished({ page: 1, page_size: 20, sort: 'newest', min_rent: 0 });
+    const hit = calls.find((c) => squash(c.text) === 'AND h.rent >= ?::numeric')!;
+    expect(hit.values).toEqual([0]);
+  });
+
+  it('counts with the same join and status', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    const result = await repo.listPublished(all as never);
+    const count = calls.find((c) => c.text.includes('COUNT(*)::int AS total'))!;
+    expect(count.text).toContain('JOIN locations l ON l.id = h.location_id');
+    expect(count.text).toContain("h.status = 'published'");
+    expect(result.total).toBe(7);
   });
 });
 

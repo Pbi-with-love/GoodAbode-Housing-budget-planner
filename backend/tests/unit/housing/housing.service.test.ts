@@ -121,7 +121,23 @@ describe('HousingService', () => {
       expect(mockRepo.listPublished).toHaveBeenCalledWith({ page: 2, page_size: 5, sort: 'size_desc' });
     });
 
+    it('passes parsed filters to the repository', async () => {
+      mockRepo.listPublished.mockResolvedValue({ items: [], total: 0 });
+      await service.search({
+        city: ' Tampere ', housing_type: 'studio, shared_apartment,studio,', min_rent: '400', max_rent: '900',
+        max_total: '1000', bedrooms_min: '1', min_size_m2: '25', available_by: '2027-01-01', bbox: '23.6,61.4,23.9,61.6',
+      });
+      expect(mockRepo.listPublished).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page: 1, page_size: 20, sort: 'newest', city: 'Tampere', housing_type: ['studio', 'shared_apartment'],
+          min_rent: 400, max_rent: 900, max_total: 1000, bedrooms_min: 1, min_size_m2: 25, available_by: '2027-01-01',
+          bbox: { minLng: 23.6, minLat: 61.4, maxLng: 23.9, maxLat: 61.6 },
+        }),
+      );
+    });
+
     it.each([
+      [{ bbox: '1,2,3' }, 'Bbox must be minLng,minLat,maxLng,maxLat with longitudes from -180 to 180, latitudes from -90 to 90 and min <= max.'],
       [{ sort: 'commute' }, 'Sort must be one of newest, price_asc, price_desc, size_desc.'],
       [{ page_size: '101' }, 'Page size must be a whole number from 1 to 100.'],
     ])('rejects %o', async (query, message) => {
