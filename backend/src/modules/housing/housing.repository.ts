@@ -396,6 +396,19 @@ export class HousingRepository {
     return found ? this.get(id) : undefined;
   }
 
+  async transition(id: string, from: ListingStatus[], to: ListingStatus): Promise<HousingOption | undefined> {
+    // Status check and write are one statement so concurrent requests cannot both win.
+    const rows =
+      to === 'published'
+        ? await this.sql<{ id: string }[]>`
+            UPDATE housing_options SET status = ${to}, published_at = NOW(), updated_at = NOW()
+            WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[]) RETURNING id`
+        : await this.sql<{ id: string }[]>`
+            UPDATE housing_options SET status = ${to}, updated_at = NOW()
+            WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[]) RETURNING id`;
+    return rows.length === 0 ? undefined : this.get(id);
+  }
+
   async update(draft: HousingDraft): Promise<HousingOption | undefined> {
     const housingId = draft.id!;
 
