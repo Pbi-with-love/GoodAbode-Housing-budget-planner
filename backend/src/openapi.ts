@@ -893,6 +893,65 @@ for (const [action, summary, conflict] of [
   });
 }
 
+const imageAuthErrors = {
+  401: err('Missing or invalid token'),
+  403: err('Landlord or admin role required, or listing not owned by caller'),
+};
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/listings/{id}/images',
+  tags: ['Housing'],
+  description: 'Upload a listing image (owner or admin). Max 20 images per listing. Allowed in every listing status.',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: listingParams,
+    body: { content: { 'multipart/form-data': { schema: z.object({ file: z.any().openapi({ type: 'string', format: 'binary' }) }) } } },
+  },
+  responses: {
+    201: { description: 'The new image', content: { 'application/json': { schema: HousingImageSchema } } },
+    400: err('image_file_required, invalid_multipart or invalid listing ID'),
+    ...imageAuthErrors,
+    404: err('Housing option not found'),
+    409: err('image_limit'),
+    413: err('image_too_large'),
+    415: err('unsupported_image_type'),
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/listings/{id}/images/{imageId}',
+  tags: ['Housing'],
+  description: 'Delete a listing image; later images move down one place (owner or admin).',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: listingParams.extend({ imageId: z.string().uuid() }) },
+  responses: {
+    204: { description: 'Image deleted' },
+    400: err('Invalid listing or image ID'),
+    ...imageAuthErrors,
+    404: err('Housing option not found, or image_not_found'),
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/listings/{id}/images/order',
+  tags: ['Housing'],
+  description: 'Reorder listing images (owner or admin). image_ids must list every image of the listing exactly once.',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: listingParams,
+    body: { content: { 'application/json': { schema: z.object({ image_ids: z.array(z.string().uuid()).max(20) }) } } },
+  },
+  responses: {
+    200: { description: 'Images in the new order', content: { 'application/json': { schema: z.array(HousingImageSchema) } } },
+    400: err('invalid_image_order, bad_request or invalid listing ID'),
+    ...imageAuthErrors,
+    404: err('Housing option not found'),
+  },
+});
+
 // ─── Health endpoint ────────────────────────────────────────────────────────
 
 registry.registerPath({
