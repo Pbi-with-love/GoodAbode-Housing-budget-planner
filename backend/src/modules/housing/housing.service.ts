@@ -1,6 +1,6 @@
 import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
-import { canView, type HousingOption, type Viewer } from './housing.model.js';
+import { canSave, canView, type HousingOption, type Viewer } from './housing.model.js';
 import type { HousingRepository } from './housing.repository.js';
 import type { Page } from '../../shared/pagination.js';
 import { CreateHousingInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
@@ -53,6 +53,15 @@ export class HousingService {
   async getVisible(id: string, viewer?: Viewer): Promise<HousingOption> {
     const option = await this.get(id);
     if (!canView(option, viewer)) {
+      throw AppError.notFound('Housing option was not found.');
+    }
+    return option;
+  }
+
+  /** Like get(), but a listing the user may not save is reported as missing. */
+  async getSavable(id: string, userId: string): Promise<HousingOption> {
+    const option = await this.get(id);
+    if (!canSave(option, userId)) {
       throw AppError.notFound('Housing option was not found.');
     }
     return option;

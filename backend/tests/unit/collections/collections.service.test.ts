@@ -10,13 +10,14 @@ const mockRepo = {
   create: vi.fn(),
   rename: vi.fn(),
   delete: vi.fn(),
-  listItemIds: vi.fn(),
+  listItemPage: vi.fn(),
   addItem: vi.fn(),
   removeItem: vi.fn(),
 };
 
 const mockHousingService = {
   getMany: vi.fn(),
+  getSavable: vi.fn(),
 };
 
 const mockBudgetService = {
@@ -146,29 +147,43 @@ describe('CollectionsService', () => {
   });
 
   describe('listItems()', () => {
-    it('loads and enriches the collection items', async () => {
-      mockRepo.listItemIds.mockResolvedValue([housingId]);
+    it('pages and enriches the collection items', async () => {
+      mockRepo.listItemPage.mockResolvedValue({ ids: [housingId], total: 1 });
       mockHousingService.getMany.mockResolvedValue([makeOption()]);
       mockBudgetService.amountFor.mockResolvedValue(undefined);
 
-      const result = await service.listItems(userId, collectionId);
+      const result = await service.listItems(userId, collectionId, {});
 
       expect(mockRepo.get).toHaveBeenCalledWith(userId, collectionId);
+      expect(mockRepo.listItemPage).toHaveBeenCalledWith(collectionId, userId, { page: 1, page_size: 20 });
       expect(mockHousingService.getMany).toHaveBeenCalledWith([housingId]);
-      expect(result[0]!.total).toBe(575);
+      expect(result).toMatchObject({ page: 1, page_size: 20, total: 1 });
+      expect(result.items[0]!.total).toBe(575);
     });
 
-    it('throws 404 AppError when the collection is not owned', async () => {
+    it('parses page and page_size', async () => {
+      mockRepo.listItemPage.mockResolvedValue({ ids: [], total: 0 });
+      mockHousingService.getMany.mockResolvedValue([]);
+
+      await service.listItems(userId, collectionId, { page: '2', page_size: '5' });
+
+      expect(mockRepo.listItemPage).toHaveBeenCalledWith(collectionId, userId, { page: 2, page_size: 5 });
+    });
+
+    it('rejects a bad page size with 400 before querying', async () => {
+      await expect(service.listItems(userId, collectionId, { page_size: '101' })).rejects.toMatchObject({
+        statusCode: 400,
+      });
+      expect(mockRepo.listItemPage).not.toHaveBeenCalled();
+    });
+
+    it('throws 404 for an unowned collection before parsing the query', async () => {
       mockRepo.get.mockResolvedValue(undefined);
 
-      await expect(service.listItems(userId, collectionId)).rejects.toSatisfy(
-        (err: AppError) => {
-          expect(err).toBeInstanceOf(AppError);
-          expect(err.statusCode).toBe(404);
-          return true;
-        },
-      );
-      expect(mockRepo.listItemIds).not.toHaveBeenCalled();
+      await expect(service.listItems(userId, collectionId, { page: '0' })).rejects.toMatchObject({
+        statusCode: 404,
+      });
+      expect(mockRepo.listItemPage).not.toHaveBeenCalled();
     });
   });
 
@@ -177,7 +192,22 @@ describe('CollectionsService', () => {
       await service.addItem(userId, collectionId, { housing_id: housingId });
 
       expect(mockRepo.get).toHaveBeenCalledWith(userId, collectionId);
+      expect(mockHousingService.getSavable).toHaveBeenCalledWith(housingId, userId);
       expect(mockRepo.addItem).toHaveBeenCalledWith(collectionId, housingId);
+    });
+
+    it('rejects 404 and adds nothing when the listing is not savable', async () => {
+      mockHousingService.getSavable.mockRejectedValue(AppError.notFound('Housing option was not found.'));
+
+      await expect(
+        service.addItem(userId, collectionId, { housing_id: housingId }),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      expect(mockRepo.addItem).not.toHaveBeenCalled();
+    });
+
+    it('rejects 400 for invalid input without checking the listing', async () => {
+      await expect(service.addItem(userId, collectionId, {})).rejects.toMatchObject({ statusCode: 400 });
+      expect(mockHousingService.getSavable).not.toHaveBeenCalled();
     });
 
     it('throws 404 AppError when the collection is not owned', async () => {
@@ -190,6 +220,7 @@ describe('CollectionsService', () => {
         expect(err.statusCode).toBe(404);
         return true;
       });
+      expect(mockHousingService.getSavable).not.toHaveBeenCalled();
     });
   });
 
