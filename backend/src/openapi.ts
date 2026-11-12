@@ -632,7 +632,8 @@ registry.registerPath({
   path: '/api/housing-option',
   tags: ['Housing'],
   description:
-    'List housing options, or get a single option by ID. Add destination to include commute estimates. With a bearer token, each option includes the caller\'s budget status.',
+    'List housing options, or get a single option by ID. Add destination to include commute estimates. With a bearer token, each option includes the caller\'s budget status. Deprecated: use GET /api/listings or GET /api/listings/{id}.',
+  deprecated: true,
   security: [{ [bearerAuth.name]: [] }, {}],
   request: {
     query: z.object({
@@ -663,7 +664,8 @@ registry.registerPath({
   method: 'post',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Create a new housing option (landlord or admin; created as a draft owned by the caller)',
+  description: 'Create a new housing option (landlord or admin; created as a draft owned by the caller). Deprecated: use POST /api/listings.',
+  deprecated: true,
   security: [{ [bearerAuth.name]: [] }],
   request: {
     body: {
@@ -688,7 +690,8 @@ registry.registerPath({
   method: 'put',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Update an existing housing option (landlord or admin; owner or admin)',
+  description: 'Update an existing housing option (landlord or admin; owner or admin). Deprecated: use PATCH /api/listings/{id}.',
+  deprecated: true,
   security: [{ [bearerAuth.name]: [] }],
   request: {
     body: {
@@ -717,7 +720,8 @@ registry.registerPath({
   method: 'delete',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Delete a housing option by ID (landlord or admin; owner or admin)',
+  description: 'Delete a housing option by ID (landlord or admin; owner or admin). Deprecated: use DELETE /api/listings/{id}.',
+  deprecated: true,
   security: [{ [bearerAuth.name]: [] }],
   request: {
     query: z.object({

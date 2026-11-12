@@ -4,7 +4,7 @@ import { AppError } from '../../../src/shared/errors.js';
 import { errorHandler } from '../../../src/middleware/error-handler.js';
 import { createAuthMiddleware, createOptionalAuthMiddleware } from '../../../src/middleware/authenticate.js';
 import { HousingController } from '../../../src/modules/housing/housing.controller.js';
-import { createHousingRouter } from '../../../src/modules/housing/housing.routes.js';
+import { createHousingRouter, V1_DEPRECATION } from '../../../src/modules/housing/housing.routes.js';
 import { canView } from '../../../src/modules/housing/housing.model.js';
 import { DestinationService } from '../../../src/modules/destination/destination.service.js';
 
@@ -162,6 +162,65 @@ describe.each([
     const { res, service } = await run(token, 'draft');
     expect(res.status).toBe(ok);
     expect(service[fn].mock.calls.length).toBe(1);
+  });
+});
+
+describe('v1 /api/housing-option deprecation', () => {
+  const owned = (t: ReturnType<typeof setup>) =>
+    t.housing.get.mockResolvedValue({ ...option, id: ID, owner: { id: 'l1' }, status: 'draft' });
+
+  it('GET list and GET ?id= carry the header and keep { options }', async () => {
+    expect(V1_DEPRECATION).toBe('@1794441600');
+    for (const url of ['/api/housing-option', `/api/housing-option?id=${ID}`]) {
+      const res = await request(setup().app).get(url);
+      expect(res.status).toBe(200);
+      expect(res.headers.deprecation).toBe(V1_DEPRECATION);
+      expect(Array.isArray(res.body.options)).toBe(true);
+      expect(res.body.items).toBeUndefined();
+      expect(res.body.page).toBeUndefined();
+    }
+  });
+
+  it('POST 201, PUT 200 and DELETE 204 carry the header', async () => {
+    const post = await request(setup().app).post('/api/housing-option').set('Authorization', 'Bearer landlord').send({ x: 1 });
+    expect(post.status).toBe(201);
+    expect(post.headers.deprecation).toBe(V1_DEPRECATION);
+    expect(post.body.options).toHaveLength(1);
+
+    const tp = setup(); owned(tp);
+    const put = await request(tp.app).put('/api/housing-option').set('Authorization', 'Bearer landlord').send(putBody);
+    expect(put.status).toBe(200);
+    expect(put.headers.deprecation).toBe(V1_DEPRECATION);
+    expect(put.body.options).toHaveLength(1);
+
+    const td = setup(); owned(td);
+    const del = await request(td.app).delete(`/api/housing-option?id=${ID}`).set('Authorization', 'Bearer landlord');
+    expect(del.status).toBe(204);
+    expect(del.headers.deprecation).toBe(V1_DEPRECATION);
+  });
+
+  it('error responses carry the header', async () => {
+    const t = setup();
+    t.service.getVisible.mockRejectedValue(AppError.notFound('Housing option was not found.'));
+    const cases = [
+      [request(setup().app).post('/api/housing-option').send({ x: 1 }), 401],
+      [request(setup().app).post('/api/housing-option').set('Authorization', 'Bearer tenant').send({ x: 1 }), 403],
+      [request(setup().app).get('/api/housing-option').set('Authorization', 'Bearer bad'), 401],
+      [request(t.app).get(`/api/housing-option?id=${ID}`), 404],
+    ] as const;
+    for (const [req, status] of cases) {
+      const res = await req;
+      expect(res.status).toBe(status);
+      expect(res.headers.deprecation).toBe(V1_DEPRECATION);
+    }
+  });
+
+  it('/api/listings responses have no Deprecation header', async () => {
+    for (const url of ['/api/listings', `/api/listings/${ID}`]) {
+      const res = await request(setup().app).get(url);
+      expect(res.status).toBe(200);
+      expect(res.headers.deprecation).toBeUndefined();
+    }
   });
 });
 
