@@ -73,7 +73,7 @@ const healthController = new HealthController(sql);
 
 // --- Routes ---
 app.use(createHealthRouter(healthController));
-app.use(createDestinationRouter(destinationController));
+app.use(createDestinationRouter(destinationController, optionalAuth));
 app.use(createAuthRouter(authController, authenticate));
 app.use(createLocationRouter(locationController, authenticate));
 app.use(createBudgetRouter(budgetController, authenticate));

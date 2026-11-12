@@ -1,6 +1,6 @@
 import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
-import type { HousingOption } from './housing.model.js';
+import { canView, type HousingOption, type Viewer } from './housing.model.js';
 import type { HousingRepository } from './housing.repository.js';
 import { CreateHousingInput, UpdateHousingInput, toDraft } from './housing.schema.js';
 
@@ -54,6 +54,15 @@ export class HousingService {
       // Ignore Redis write error
     }
 
+    return option;
+  }
+
+  /** Like get(), but a listing the viewer may not see is reported as missing. */
+  async getVisible(id: string, viewer?: Viewer): Promise<HousingOption> {
+    const option = await this.get(id);
+    if (!canView(option, viewer)) {
+      throw AppError.notFound('Housing option was not found.');
+    }
     return option;
   }
 

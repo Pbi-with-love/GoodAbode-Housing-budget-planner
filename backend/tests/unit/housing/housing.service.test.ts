@@ -118,6 +118,28 @@ describe('HousingService', () => {
     });
   });
 
+  describe('getVisible()', () => {
+    const l1 = { id: 'l1', name: 'n', avatar_url: null, listing_count: 1 };
+
+    it('resolves a published option', async () => {
+      const option = makeSampleOption({ status: 'published' });
+      mockRepo.get.mockResolvedValue(option);
+      expect(await service.getVisible('opt-1')).toEqual(option);
+    });
+
+    it.each([
+      ['a draft of someone else', makeSampleOption({ status: 'draft', owner: l1 })],
+      ['a missing option', undefined],
+    ])('rejects %s with the shared 404', async (_n, option) => {
+      mockRepo.get.mockResolvedValue(option);
+      await expect(service.getVisible('opt-1', { id: 'l2', role: 'landlord' })).rejects.toMatchObject({
+        statusCode: 404,
+        code: 'not_found',
+        message: 'Housing option was not found.',
+      });
+    });
+  });
+
   describe('create()', () => {
     it('validates input, calls repo.create, and returns option', async () => {
       const option = makeSampleOption();

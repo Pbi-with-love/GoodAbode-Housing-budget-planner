@@ -12,6 +12,7 @@ const option = {
   location: { id: 'l', address: 'a', city: 'Tampere', postal_code: '1', country: 'FI', latitude: 61.5, longitude: 23.7 },
   name: 'x', rent: 850, utilities: 60, internet: 20, bedrooms: 1, bathrooms: 1, size_m2: 40,
   description: null, housing_type: 'private_apartment', images: [], amenities: [],
+  status: 'published', owner: null,
 };
 
 function setup() {
@@ -31,6 +32,7 @@ function setup() {
     create: vi.fn().mockResolvedValue(option),
     update: vi.fn().mockResolvedValue(option),
     delete: vi.fn().mockResolvedValue(true),
+    getVisible: vi.fn().mockResolvedValue(option),
   };
   const housing = { get: vi.fn() };
   const controller = new HousingController(
@@ -72,6 +74,33 @@ describe('GET /api/housing-option optional auth', () => {
     const res = await request(app).get('/api/housing-option?user_id=22222222-2222-4222-8222-222222222222');
     expect(res.status).toBe(200);
     expect(amountFor).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/housing-option visibility', () => {
+  const owner = (id: string) => ({ id, name: 'n', avatar_url: null, listing_count: 1 });
+  const pub = { ...option, id: 'p' };
+  const draftL1 = { ...option, id: 'd1', status: 'draft', owner: owner('l1') };
+  const draftL2 = { ...option, id: 'd2', status: 'draft', owner: owner('l2') };
+
+  it.each([[undefined, 1], ['landlord', 2], ['admin', 3]] as const)('token %s sees %i options', async (token, count) => {
+    const { app, service } = setup();
+    service.list.mockResolvedValue([pub, draftL1, draftL2]);
+    const req = request(app).get('/api/housing-option');
+    if (token) req.set('Authorization', `Bearer ${token}`);
+    const res = await req;
+    expect(res.body.options).toHaveLength(count);
+  });
+
+  it('?id= goes through getVisible with the viewer and surfaces its 404', async () => {
+    const { app, service } = setup();
+    service.getVisible.mockRejectedValue(AppError.notFound('Housing option was not found.'));
+    const res = await request(app).get(`/api/housing-option?id=${'11111111-1111-4111-8111-111111111111'}`).set('Authorization', 'Bearer other');
+    expect(res.status).toBe(404);
+    expect(service.getVisible).toHaveBeenCalledWith(
+      '11111111-1111-4111-8111-111111111111',
+      expect.objectContaining({ id: 'l2' }),
+    );
   });
 });
 

@@ -4,7 +4,7 @@ import { AppError } from '../../shared/errors.js';
 import type { HousingService } from './housing.service.js';
 import type { BudgetService } from '../budget/budget.service.js';
 import type { HousingOption } from './housing.model.js';
-import { summarize } from './housing.model.js';
+import { canView, summarize } from './housing.model.js';
 import type { Destination } from '../destination/destination.model.js';
 import { estimate } from '../destination/destination.model.js';
 import type { DestinationService } from '../destination/destination.service.js';
@@ -51,12 +51,13 @@ export class HousingController {
       throw AppError.notFound('Destination was not found.');
     }
 
+    const viewer = (req as Partial<AuthenticatedRequest>).user;
     if (id) {
-      const option = await this.service.get(id);
+      const option = await this.service.getVisible(id, viewer);
       const enriched = await this.enrichOptions([option], req, destination);
       res.status(200).json({ options: enriched });
     } else {
-      const options = await this.service.list();
+      const options = (await this.service.list()).filter((o) => canView(o, viewer));
       const enriched = await this.enrichOptions(options, req, destination);
       res.status(200).json({ options: enriched });
     }

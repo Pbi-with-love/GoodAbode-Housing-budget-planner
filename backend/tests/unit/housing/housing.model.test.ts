@@ -1,4 +1,4 @@
-import { total, summarize } from '../../../src/modules/housing/housing.model.js';
+import { total, summarize, canView } from '../../../src/modules/housing/housing.model.js';
 import type { HousingOption } from '../../../src/modules/housing/housing.model.js';
 
 function makeOption(overrides: Partial<HousingOption> = {}): HousingOption {
@@ -125,5 +125,32 @@ describe('summarize()', () => {
 
     const over = summarize(makeOption(), 900);
     expect('remaining' in over).toBe(false);
+  });
+});
+
+describe('canView()', () => {
+  const owned = (status: HousingOption['status']) =>
+    makeOption({ status, owner: { id: 'l1', name: 'n', avatar_url: null, listing_count: 1 } });
+  const tenant = { id: 't1', role: 'tenant' as const };
+  const owner = { id: 'l1', role: 'landlord' as const };
+  const other = { id: 'l2', role: 'landlord' as const };
+  const admin = { id: 'a1', role: 'admin' as const };
+
+  it.each([[undefined], [tenant], [other]])('shows published to %o', (viewer) => {
+    expect(canView(owned('published'), viewer)).toBe(true);
+  });
+
+  it.each(['draft', 'rented', 'archived'] as const)('%s: owner and admin only', (status) => {
+    expect(canView(owned(status), owner)).toBe(true);
+    expect(canView(owned(status), admin)).toBe(true);
+    expect(canView(owned(status), other)).toBe(false);
+    expect(canView(owned(status), undefined)).toBe(false);
+  });
+
+  it('an ownerless draft is not visible to anonymous or tenants, but to admins', () => {
+    const draft = makeOption({ status: 'draft', owner: null });
+    expect(canView(draft, undefined)).toBe(false);
+    expect(canView(draft, tenant)).toBe(false);
+    expect(canView(draft, admin)).toBe(true);
   });
 });
