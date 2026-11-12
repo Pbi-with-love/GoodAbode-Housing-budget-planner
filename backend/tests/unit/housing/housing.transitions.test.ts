@@ -186,11 +186,7 @@ function setup() {
     search: vi.fn().mockResolvedValue({ items: [option], page: 1, page_size: 20, total: 1 }),
   };
   const housing = { get: vi.fn() };
-  const controller = new HousingController(
-    service as never,
-    { amountFor } as never,
-    new DestinationService(),
-  );
+  const controller = new HousingController(service as never, { amountFor } as never);
   const app = express();
   app.use(express.json());
   app.use(createHousingRouter(controller, createAuthMiddleware(stubAuth), createOptionalAuthMiddleware(stubAuth), housing as never));

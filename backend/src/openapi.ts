@@ -190,13 +190,6 @@ const HousingInputSchema = registry.register(
   }),
 );
 
-const HousingUpdateInputSchema = registry.register(
-  'HousingUpdateInput',
-  HousingInputSchema.extend({
-    id: z.string().uuid(),
-  }),
-);
-
 const ListingInputSchema = registry.register(
   'ListingInput',
   HousingInputSchema.omit({ amenities: true }).extend({
@@ -630,125 +623,6 @@ registry.registerPath({
 });
 
 // ─── Housing endpoints ──────────────────────────────────────────────────────
-
-const housingOptionsResponse = z.object({ options: z.array(HousingSummarySchema) });
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/housing-option',
-  tags: ['Housing'],
-  description:
-    'List housing options, or get a single option by ID. Add destination to include commute estimates. With a bearer token, each option includes the caller\'s budget status. Deprecated: use GET /api/listings or GET /api/listings/{id}.',
-  deprecated: true,
-  security: [{ [bearerAuth.name]: [] }, {}],
-  request: {
-    query: z.object({
-      id: z.string().uuid().optional().openapi({ description: 'Filter by housing option ID' }),
-      destination: z
-        .string()
-        .optional()
-        .openapi({ description: 'Add straight-line distance and travel estimates to each option' }),
-    }),
-  },
-  responses: {
-    200: {
-      description: 'Housing options with budget summary',
-      content: { 'application/json': { schema: housingOptionsResponse } },
-    },
-    401: {
-      description: 'Session token invalid or expired',
-      content: { 'application/json': { schema: ErrorSchema } },
-    },
-    404: {
-      description: 'Housing option not found',
-      content: { 'application/json': { schema: ErrorSchema } },
-    },
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/housing-option',
-  tags: ['Housing'],
-  description: 'Create a new housing option (landlord or admin; created as a draft owned by the caller). Deprecated: use POST /api/listings.',
-  deprecated: true,
-  security: [{ [bearerAuth.name]: [] }],
-  request: {
-    body: {
-      content: { 'application/json': { schema: HousingInputSchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Housing option created',
-      content: { 'application/json': { schema: housingOptionsResponse } },
-    },
-    400: {
-      description: 'Validation error',
-      content: { 'application/json': { schema: ErrorSchema } },
-    },
-    401: err('Missing or invalid token'),
-    403: err('Landlord or admin role required, or listing not owned by caller'),
-  },
-});
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/housing-option',
-  tags: ['Housing'],
-  description: 'Update an existing housing option (landlord or admin; owner or admin). Deprecated: use PATCH /api/listings/{id}.',
-  deprecated: true,
-  security: [{ [bearerAuth.name]: [] }],
-  request: {
-    body: {
-      content: { 'application/json': { schema: HousingUpdateInputSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Housing option updated',
-      content: { 'application/json': { schema: housingOptionsResponse } },
-    },
-    400: {
-      description: 'Validation error',
-      content: { 'application/json': { schema: ErrorSchema } },
-    },
-    404: {
-      description: 'Housing option not found',
-      content: { 'application/json': { schema: ErrorSchema } },
-    },
-    401: err('Missing or invalid token'),
-    403: err('Landlord or admin role required, or listing not owned by caller'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/housing-option',
-  tags: ['Housing'],
-  description: 'Delete a housing option by ID (landlord or admin; owner or admin). Deprecated: use DELETE /api/listings/{id}.',
-  deprecated: true,
-  security: [{ [bearerAuth.name]: [] }],
-  request: {
-    query: z.object({
-      id: z.string().uuid().openapi({ description: 'Housing option ID to delete' }),
-    }),
-  },
-  responses: {
-    204: { description: 'Housing option deleted' },
-    401: err('Missing or invalid token'),
-    403: err('Landlord or admin role required, or listing not owned by caller'),
-
-    400: {
-      description: 'Missing ID',
-      content: { 'application/json': { schema: ErrorSchema } },
-    },
-    404: {
-      description: 'Housing option not found',
-      content: { 'application/json': { schema: ErrorSchema } },
-    },
-  },
-});
 
 const listingBody = (schema: typeof ListingInputSchema | typeof ListingPatchSchema) => ({
   content: { 'application/json': { schema } },

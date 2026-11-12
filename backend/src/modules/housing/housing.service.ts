@@ -11,7 +11,7 @@ import { offsetOf, type Page } from '../../shared/pagination.js';
 import type { PageParams } from '../../shared/pagination.js';
 import type { ListingStatus } from './housing.model.js';
 import { LISTING_TRANSITIONS, type ListingAction } from './housing.model.js';
-import { CreateHousingInput, ImageOrderInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
+import { CreateHousingInput, ImageOrderInput, ListingInput, ListingSearchQuery, ListingPatch, toDraft } from './housing.schema.js';
 
 const HOUSING_TTL = 300; // 5 minutes
 
@@ -237,26 +237,6 @@ export class HousingService {
     } catch {
       // Ignore Redis invalidation error
     }
-    return option;
-  }
-
-  async update(body: unknown): Promise<HousingOption> {
-    const result = UpdateHousingInput.safeParse(body);
-    if (!result.success) {
-      throw AppError.badRequest(result.error.errors[0]!.message);
-    }
-    const draft = toDraft(result.data, result.data.id);
-    const option = await this.repository.update(draft);
-    if (!option) {
-      throw AppError.notFound('Housing option was not found.');
-    }
-
-    try {
-      await redisClient.del(`housing:${result.data.id}`);
-    } catch {
-      // Ignore Redis invalidation error
-    }
-
     return option;
   }
 

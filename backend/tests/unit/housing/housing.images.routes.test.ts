@@ -6,7 +6,6 @@ import { errorHandler } from '../../../src/middleware/error-handler.js';
 import { createAuthMiddleware, createOptionalAuthMiddleware } from '../../../src/middleware/authenticate.js';
 import { HousingController } from '../../../src/modules/housing/housing.controller.js';
 import { createHousingRouter } from '../../../src/modules/housing/housing.routes.js';
-import { DestinationService } from '../../../src/modules/destination/destination.service.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const IMG = '22222222-2222-4222-8222-222222222222';
@@ -27,7 +26,7 @@ function setup() {
     reorderImages: vi.fn().mockResolvedValue([{ id: IMG }]),
   };
   const housing = { get: vi.fn() };
-  const controller = new HousingController(service as never, {} as never, new DestinationService());
+  const controller = new HousingController(service as never, {} as never);
   const app = express();
   app.use(express.json());
   app.use(createHousingRouter(controller, createAuthMiddleware(stubAuth), createOptionalAuthMiddleware(stubAuth), housing as never));

@@ -1,4 +1,4 @@
-import { Router, type RequestHandler } from 'express';
+import { Router } from 'express';
 import type { HousingController } from './housing.controller.js';
 import type { HousingService } from './housing.service.js';
 import { multipartBody } from '../../middleware/upload.js';
@@ -9,13 +9,6 @@ import {
   type createOptionalAuthMiddleware,
 } from '../../middleware/authenticate.js';
 
-// RFC 9745 date (2026-11-12); v1 paths are aliases for one release (API-PLAN-02 §2).
-export const V1_DEPRECATION = '@1794441600';
-const deprecated: RequestHandler = (_req, res, next) => {
-  res.set('Deprecation', V1_DEPRECATION);
-  next();
-};
-
 export function createHousingRouter(
   controller: HousingController,
   authenticate: ReturnType<typeof createAuthMiddleware>,
@@ -25,23 +18,6 @@ export function createHousingRouter(
   const router = Router();
   const writer = [authenticate, requireRole('landlord', 'admin')];
 
-  router.use('/api/housing-option', deprecated);
-  router.get('/api/housing-option', optionalAuth, controller.getHousingOption);
-  router.post('/api/housing-option', ...writer, controller.createHousingOption);
-  router.put(
-    '/api/housing-option',
-    ...writer,
-    requireListingOwner(housing, (req) => req.body?.id),
-    controller.updateHousingOption,
-  );
-  router.delete(
-    '/api/housing-option',
-    ...writer,
-    requireListingOwner(housing, (req) => req.query.id),
-    controller.deleteHousingOption,
-  );
-
-  // Path-id (v2) routes
   const owner = requireListingOwner(housing, (req) => req.params.id);
   router.get('/api/listings', optionalAuth, controller.searchListings);
   router.get('/api/listings/:id', optionalAuth, controller.getListing);
