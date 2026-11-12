@@ -57,7 +57,7 @@ function makeRepo(rows: object[]) {
       queries.push(text);
       calls.push({ text, values });
       if (text.includes('COUNT(*)') && !text.includes('JOIN locations')) return Promise.resolve([{ total: 7 }]);
-      return Promise.resolve(text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows);
+      return Promise.resolve(!text.includes('UPDATE') && (text.includes('FROM housing_images') || text.includes('FROM amenities')) ? [] : rows);
     },
     { array: (v: unknown[]) => v, begin: (fn: (tx: unknown) => unknown) => fn(sql) },
   );
