@@ -7,8 +7,8 @@ import type {
   Amenity,
   ListingStatus,
 } from './housing.model.js';
-import type { ListingPatchFields, ListingSort } from './housing.schema.js';
-import { offsetOf, type PageParams } from '../../shared/pagination.js';
+import type { ListingPatchFields, ListingSearch } from './housing.schema.js';
+import { offsetOf } from '../../shared/pagination.js';
 import type { Location } from '../location/location.model.js';
 
 interface HousingRow {
@@ -219,9 +219,26 @@ export class HousingRepository {
     return this.fetchOptions();
   }
 
-  /** Published listings only, sorted and paged in SQL. The sort fragment never comes from raw input. */
+  /** Optional filter conditions; every value is a bound parameter. Build one per query, never share. */
+  private searchFilters(p: ListingSearch) {
+    const sql = this.sql;
+    const b = p.bbox;
+    return sql`
+      ${p.city !== undefined ? sql`AND lower(l.city) = lower(${p.city}::text)` : sql``}
+      ${p.housing_type !== undefined ? sql`AND h.housing_type = ANY(${sql.array(p.housing_type)}::text[])` : sql``}
+      ${p.min_rent !== undefined ? sql`AND h.rent >= ${p.min_rent}::numeric` : sql``}
+      ${p.max_rent !== undefined ? sql`AND h.rent <= ${p.max_rent}::numeric` : sql``}
+      ${p.max_total !== undefined ? sql`AND (h.rent + h.utilities + h.internet) <= ${p.max_total}::numeric` : sql``}
+      ${p.bedrooms_min !== undefined ? sql`AND h.bedrooms >= ${p.bedrooms_min}::int` : sql``}
+      ${p.min_size_m2 !== undefined ? sql`AND h.size_m2 >= ${p.min_size_m2}::numeric` : sql``}
+      ${p.available_by !== undefined ? sql`AND (h.available_from IS NULL OR h.available_from <= ${p.available_by}::date)` : sql``}
+      ${b !== undefined ? sql`AND l.longitude BETWEEN ${b.minLng}::numeric AND ${b.maxLng}::numeric AND l.latitude BETWEEN ${b.minLat}::numeric AND ${b.maxLat}::numeric` : sql``}
+    `;
+  }
+
+  /** Published listings only, filtered, sorted and paged in SQL. The sort fragment never comes from raw input. */
   async listPublished(
-    params: PageParams & { sort: ListingSort },
+    params: ListingSearch,
   ): Promise<{ items: HousingOption[]; total: number }> {
     let order;
     switch (params.sort) {
@@ -254,12 +271,15 @@ export class HousingRepository {
         FROM housing_options h
         JOIN locations l ON l.id = h.location_id
         LEFT JOIN users u ON u.id = h.owner_id
-        WHERE h.status = 'published'
+        WHERE h.status = 'published' ${this.searchFilters(params)}
         ORDER BY ${order}
         LIMIT ${params.page_size} OFFSET ${offsetOf(params)}
       `,
       this.sql<{ total: number }[]>`
-        SELECT COUNT(*)::int AS total FROM housing_options WHERE status = 'published'
+        SELECT COUNT(*)::int AS total
+        FROM housing_options h
+        JOIN locations l ON l.id = h.location_id
+        WHERE h.status = 'published' ${this.searchFilters(params)}
       `,
     ]);
 
