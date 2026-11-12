@@ -4,6 +4,7 @@ import {
   createAuthMiddleware,
   createOptionalAuthMiddleware,
   requireRole,
+  requireListingOwner,
   type AuthenticatedRequest,
 } from '../../../src/middleware/authenticate.js';
 import { AppError } from '../../../src/shared/errors.js';
@@ -121,5 +122,77 @@ describe('requireRole', () => {
   it('returns 401 without req.user', () => {
     expect(catchErr(req())).toMatchObject({ statusCode: 401, code: 'unauthorized' });
     expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('requireListingOwner', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const NOT_FOUND = { statusCode: 404, code: 'not_found', message: 'Housing option was not found.' };
+  const housing = { get: vi.fn() };
+  const nxt = vi.fn();
+  const listing = (owner: { id: string } | null, status: string) => housing.get.mockResolvedValue({ id: ID, owner, status });
+  const call = (u: unknown, query: unknown = { id: ID }) =>
+    requireListingOwner(housing as never, (r) => (r as any).query.id)(
+      { headers: {}, query, user: u } as unknown as Request,
+      res,
+      nxt,
+    );
+  const landlord = (id: string) => ({ id, role: 'landlord' });
+
+  beforeEach(() => {
+    housing.get.mockReset();
+    nxt.mockReset();
+  });
+
+  it('passes the owner', async () => {
+    listing({ id: 'u1' }, 'draft');
+    await call(landlord('u1'));
+    expect(nxt).toHaveBeenCalledOnce();
+    expect(nxt).toHaveBeenCalledWith();
+    expect(housing.get).toHaveBeenCalledWith(ID);
+  });
+
+  it.each([{ id: 'u9' }, null])('passes an admin (owner %j)', async (owner) => {
+    listing(owner, 'draft');
+    await call({ id: 'a1', role: 'admin' });
+    expect(nxt).toHaveBeenCalledOnce();
+  });
+
+  it('forbids a non-owner on a published listing', async () => {
+    listing({ id: 'u1' }, 'published');
+    await expect(call(landlord('u2'))).rejects.toMatchObject({
+      statusCode: 403, code: 'forbidden', message: 'You do not have permission to do this.',
+    });
+    expect(nxt).not.toHaveBeenCalled();
+  });
+
+  it.each(['draft', 'rented', 'archived'])('hides a non-owned %s listing as 404', async (status) => {
+    listing({ id: 'u1' }, status);
+    await expect(call(landlord('u2'))).rejects.toMatchObject(NOT_FOUND);
+    expect(nxt).not.toHaveBeenCalled();
+  });
+
+  it('hides an ownerless draft from a landlord', async () => {
+    listing(null, 'draft');
+    await expect(call(landlord('u2'))).rejects.toMatchObject(NOT_FOUND);
+  });
+
+  it('returns 401 without req.user', async () => {
+    await expect(call(undefined)).rejects.toMatchObject({ statusCode: 401, code: 'unauthorized' });
+    expect(housing.get).not.toHaveBeenCalled();
+  });
+
+  it.each([[undefined, 'Housing ID is required.'], ['nope', 'Housing ID must be a valid UUID.']])(
+    'rejects id %j',
+    async (id, message) => {
+      await expect(call(landlord('u1'), { id })).rejects.toMatchObject({ statusCode: 400, message });
+      expect(housing.get).not.toHaveBeenCalled();
+    },
+  );
+
+  it('propagates the 404 for a missing listing', async () => {
+    const e = AppError.notFound('Housing option was not found.');
+    housing.get.mockRejectedValue(e);
+    await expect(call(landlord('u1'))).rejects.toBe(e);
   });
 });
