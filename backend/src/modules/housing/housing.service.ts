@@ -5,6 +5,8 @@ import type { HousingRepository } from './housing.repository.js';
 import { estimate, type Commute } from '../destination/destination.model.js';
 import type { DestinationService } from '../destination/destination.service.js';
 import { offsetOf, type Page } from '../../shared/pagination.js';
+import type { PageParams } from '../../shared/pagination.js';
+import type { ListingStatus } from './housing.model.js';
 import { LISTING_TRANSITIONS, type ListingAction } from './housing.model.js';
 import { CreateHousingInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
 
@@ -209,5 +211,10 @@ export class HousingService {
     }
 
     return deleted;
+  }
+
+  async listByOwner(ownerId: string, params: PageParams & { status?: ListingStatus }): Promise<Page<HousingOption>> {
+    const { items, total } = await this.repository.listByOwner(ownerId, params);
+    return { items, page: params.page, page_size: params.page_size, total };
   }
 }

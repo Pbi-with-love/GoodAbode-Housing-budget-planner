@@ -9,6 +9,7 @@ import type {
 } from './housing.model.js';
 import type { ListingPatchFields, ListingSearch, ListingSort } from './housing.schema.js';
 import { offsetOf } from '../../shared/pagination.js';
+import type { PageParams } from '../../shared/pagination.js';
 import type { Location } from '../location/location.model.js';
 
 interface HousingRow {
@@ -544,5 +545,41 @@ export class HousingRepository {
       await tx`DELETE FROM locations WHERE id = ${row.location_id}`;
       return true;
     });
+  }
+
+  /** One owner's listings in any status (or one status), newest first, paged in SQL. */
+  async listByOwner(
+    ownerId: string,
+    params: PageParams & { status?: ListingStatus },
+  ): Promise<{ items: HousingOption[]; total: number }> {
+    const sql = this.sql;
+    const statusFilter = () => (params.status !== undefined ? sql`AND h.status = ${params.status}` : sql``);
+    const [rows, counts] = await Promise.all([
+      sql<HousingRow[]>`
+        SELECT h.id, h.location_id, h.name,
+               h.rent, h.utilities, h.internet,
+               h.bedrooms, h.bathrooms, h.size_m2,
+               h.description, h.housing_type,
+               l.address, l.city, l.postal_code, l.country,
+               l.latitude, l.longitude,
+               h.status, h.deposit, to_char(h.available_from, 'YYYY-MM-DD') AS available_from,
+               h.published_at, h.created_at, h.updated_at,
+               h.owner_id, u.name AS owner_name,
+               (SELECT COUNT(*)::int FROM housing_options o
+                WHERE o.owner_id = h.owner_id AND o.status = 'published') AS owner_listing_count
+        FROM housing_options h
+        JOIN locations l ON l.id = h.location_id
+        LEFT JOIN users u ON u.id = h.owner_id
+        WHERE h.owner_id = ${ownerId} ${statusFilter()}
+        ORDER BY h.created_at DESC, h.id
+        LIMIT ${params.page_size} OFFSET ${offsetOf(params)}
+      `,
+      sql<{ total: number }[]>`
+        SELECT COUNT(*)::int AS total
+        FROM housing_options h
+        WHERE h.owner_id = ${ownerId} ${statusFilter()}
+      `,
+    ]);
+    return { items: await this.hydrate(rows), total: counts[0]!.total };
   }
 }
