@@ -11,7 +11,13 @@ vi.mock('argon2', () => ({
   },
 }));
 
+vi.mock('../../../src/modules/media/index.js', async (orig) => ({
+  ...(await orig<object>()),
+  processImage: vi.fn(),
+}));
+
 import argon2 from 'argon2';
+import { processImage } from '../../../src/modules/media/index.js';
 import { AuthService } from '../../../src/modules/auth/auth.service.js';
 
 const mockUser: User = {
@@ -38,6 +44,7 @@ function createMockRepos() {
     getUserCredentials: vi.fn().mockResolvedValue(mockCredentials),
     updateAccount: vi.fn().mockResolvedValue({ ...mockUser, name: 'Jane' }),
     updateRole: vi.fn().mockResolvedValue({ ...mockUser, role: 'landlord' }),
+    setAvatarKey: vi.fn().mockResolvedValue({ user: mockUser, oldKey: 'avatars/u1/old' }),
   };
   const authRepo = {
     createSession: vi.fn().mockResolvedValue('2025-02-01T00:00:00.000Z'),
@@ -54,13 +61,20 @@ describe('AuthService', () => {
   let service: AuthService;
   let userRepo: ReturnType<typeof createMockRepos>['userRepo'];
   let authRepo: ReturnType<typeof createMockRepos>['authRepo'];
+  let storage: { put: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     vi.clearAllMocks();
     const mocks = createMockRepos();
     userRepo = mocks.userRepo;
     authRepo = mocks.authRepo;
-    service = new AuthService(userRepo as any, authRepo as any);
+    storage = { put: vi.fn().mockResolvedValue(undefined), delete: vi.fn().mockResolvedValue(undefined) };
+    vi.mocked(processImage).mockResolvedValue({
+      width: 10,
+      height: 10,
+      variants: { thumb: Buffer.from('T'), medium: Buffer.from('M'), large: Buffer.from('L') },
+    } as any);
+    service = new AuthService(userRepo as any, authRepo as any, storage as any);
   });
 
   describe('register()', () => {
@@ -396,6 +410,75 @@ describe('AuthService', () => {
         message: 'You cannot change your own role.',
       });
       expectNoRepoCalls();
+    });
+  });
+
+  describe('updateAvatar()', () => {
+    const buf = Buffer.from('img');
+    const keyRe = /^avatars\/u1\/([0-9a-f-]{36})-(thumb|medium|large)\.webp$/;
+    const newKeys = () => storage.put.mock.calls.map((c) => c[0] as string);
+    const deleted = () => storage.delete.mock.calls.map((c) => c[0] as string).sort();
+
+    it('stores 3 variants, saves the key, removes the old variants and returns the user', async () => {
+      const user = await service.updateAvatar('u1', buf);
+
+      expect(storage.put).toHaveBeenCalledTimes(3);
+      const ids = new Set(newKeys().map((k) => keyRe.exec(k)![1]));
+      expect(ids.size).toBe(1);
+      const sizes: Record<string, string> = { thumb: 'T', medium: 'M', large: 'L' };
+      for (const [k, b, type] of storage.put.mock.calls) {
+        expect((b as Buffer).toString()).toBe(sizes[keyRe.exec(k as string)![2]!]);
+        expect(type).toBe('image/webp');
+      }
+      expect(userRepo.setAvatarKey).toHaveBeenCalledWith('u1', `avatars/u1/${[...ids][0]}`);
+      expect(deleted()).toEqual(['avatars/u1/old-large.webp', 'avatars/u1/old-medium.webp', 'avatars/u1/old-thumb.webp']);
+      expect(user).toBe(mockUser);
+    });
+
+    it('does not delete anything when there was no old key', async () => {
+      userRepo.setAvatarKey.mockResolvedValue({ user: mockUser, oldKey: null });
+      await service.updateAvatar('u1', buf);
+      expect(storage.delete).not.toHaveBeenCalled();
+    });
+
+    it('rejects a missing file with avatar_file_required', async () => {
+      await expect(service.updateAvatar('u1', undefined)).rejects.toMatchObject({ statusCode: 400, code: 'avatar_file_required' });
+      expect(processImage).not.toHaveBeenCalled();
+      expect(storage.put).not.toHaveBeenCalled();
+    });
+
+    it('passes a processImage error through before writing', async () => {
+      const err = AppError.unsupportedMediaType('x', 'unsupported_image_type');
+      vi.mocked(processImage).mockRejectedValue(err);
+      await expect(service.updateAvatar('u1', buf)).rejects.toBe(err);
+      expect(storage.put).not.toHaveBeenCalled();
+      expect(userRepo.setAvatarKey).not.toHaveBeenCalled();
+    });
+
+    it('deletes the 3 new keys and rethrows when a put fails', async () => {
+      const err = new Error('disk');
+      storage.put.mockRejectedValueOnce(err);
+      await expect(service.updateAvatar('u1', buf)).rejects.toBe(err);
+      expect(deleted()).toEqual(newKeys().sort());
+      expect(userRepo.setAvatarKey).not.toHaveBeenCalled();
+    });
+
+    it('deletes the new keys and 404s when the user row is gone', async () => {
+      userRepo.setAvatarKey.mockResolvedValue(undefined);
+      await expect(service.updateAvatar('u1', buf)).rejects.toMatchObject({ statusCode: 404 });
+      expect(deleted()).toEqual(newKeys().sort());
+    });
+
+    it('deletes the new keys and rethrows when setAvatarKey fails', async () => {
+      const err = new Error('db');
+      userRepo.setAvatarKey.mockRejectedValue(err);
+      await expect(service.updateAvatar('u1', buf)).rejects.toBe(err);
+      expect(deleted()).toEqual(newKeys().sort());
+    });
+
+    it('still resolves when deleting an old variant fails', async () => {
+      storage.delete.mockRejectedValue(new Error('gone'));
+      await expect(service.updateAvatar('u1', buf)).resolves.toBe(mockUser);
     });
   });
 });
