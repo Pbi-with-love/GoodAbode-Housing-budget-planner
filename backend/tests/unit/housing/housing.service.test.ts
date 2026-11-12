@@ -138,7 +138,7 @@ describe('HousingService', () => {
 
     it.each([
       [{ bbox: '1,2,3' }, 'Bbox must be minLng,minLat,maxLng,maxLat with longitudes from -180 to 180, latitudes from -90 to 90 and min <= max.'],
-      [{ sort: 'commute' }, 'Sort must be one of newest, price_asc, price_desc, size_desc.'],
+      [{ sort: 'commute' }, 'Sort by commute needs a destination.'],
       [{ page_size: '101' }, 'Page size must be a whole number from 1 to 100.'],
     ])('rejects %o', async (query, message) => {
       await expect(service.search(query)).rejects.toMatchObject({ statusCode: 400, message });
