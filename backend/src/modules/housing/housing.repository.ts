@@ -4,9 +4,12 @@ import type {
   HousingOption,
   HousingDraft,
   HousingImage,
+  ImageRecord,
   Amenity,
   ListingStatus,
 } from './housing.model.js';
+import { toListingImage } from './housing.model.js';
+import type { StorageDriver } from '../media/index.js';
 import type { ListingPatchFields, ListingSearch, ListingSort } from './housing.schema.js';
 import { AppError } from '../../shared/errors.js';
 import { offsetOf } from '../../shared/pagination.js';
@@ -42,12 +45,7 @@ interface HousingRow {
   owner_listing_count: number;
 }
 
-interface ImageRow {
-  id: string;
-  housing_id: string;
-  image_url: string;
-  display_order: number;
-}
+type ImageRow = { housing_id: string } & ImageRecord;
 
 interface AmenityRow {
   housing_id: string;
@@ -112,7 +110,10 @@ function toHousingOption(
 export type ListingFilters = ListingSearch & { total_below?: number };
 
 export class HousingRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  constructor(
+    private readonly sql: postgres.Sql,
+    private readonly storage: Pick<StorageDriver, 'publicUrl'>,
+  ) {}
 
   /** Loads the images of many options in one query instead of one query per option. */
   private async loadImagesFor(housingIds: string[]): Promise<Map<string, HousingImage[]>> {
@@ -122,19 +123,14 @@ export class HousingRepository {
     }
 
     const rows = await this.sql<ImageRow[]>`
-      SELECT id, housing_id, image_url, display_order
+      SELECT id, housing_id, storage_key, width, height, display_order
       FROM housing_images
       WHERE housing_id = ANY(${this.sql.array(housingIds)}::uuid[])
       ORDER BY housing_id, display_order, id
     `;
     for (const row of rows) {
       const images = grouped.get(row.housing_id) ?? [];
-      images.push({
-        id: row.id,
-        housing_id: row.housing_id,
-        image_url: row.image_url,
-        display_order: row.display_order,
-      });
+      images.push(toListingImage(this.storage, row));
       grouped.set(row.housing_id, images);
     }
     return grouped;
@@ -380,14 +376,6 @@ export class HousingRepository {
         )
       `;
 
-      // 3. Insert images
-      for (const image of draft.images) {
-        await tx`
-          INSERT INTO housing_images (id, housing_id, image_url, display_order)
-          VALUES (${crypto.randomUUID()}, ${housingId}, ${image.image_url}, ${image.display_order})
-        `;
-      }
-
       // 4. Handle amenities
       for (const amenity of draft.amenities) {
         const amenityRows = await tx<{ id: string }[]>`
@@ -457,7 +445,8 @@ export class HousingRepository {
       to === 'published'
         ? await this.sql<{ id: string }[]>`
             UPDATE housing_options SET status = ${to}, published_at = NOW(), updated_at = NOW()
-            WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[]) RETURNING id`
+            WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[])
+              AND EXISTS (SELECT 1 FROM housing_images WHERE housing_id = ${id}) RETURNING id`
         : await this.sql<{ id: string }[]>`
             UPDATE housing_options SET status = ${to}, updated_at = NOW()
             WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[]) RETURNING id`;
@@ -506,17 +495,6 @@ export class HousingRepository {
         WHERE id = ${housingId}
       `;
 
-      // 4. Delete old images
-      await tx`DELETE FROM housing_images WHERE housing_id = ${housingId}`;
-
-      // 5. Insert new images
-      for (const image of draft.images) {
-        await tx`
-          INSERT INTO housing_images (id, housing_id, image_url, display_order)
-          VALUES (${crypto.randomUUID()}, ${housingId}, ${image.image_url}, ${image.display_order})
-        `;
-      }
-
       // 6. Delete old amenity associations
       await tx`DELETE FROM housing_amenities WHERE housing_id = ${housingId}`;
 
@@ -547,21 +525,79 @@ export class HousingRepository {
     return this.get(housingId);
   }
 
-  async delete(id: string): Promise<boolean> {
+  /** Returns the storage keys of the deleted listing's images (to remove their files), or undefined when there is no listing. */
+  async delete(id: string): Promise<string[] | undefined> {
     return this.sql.begin(async (tx) => {
       const rows = await tx<{ location_id: string }[]>`
         SELECT location_id FROM housing_options WHERE id = ${id} FOR UPDATE
       `;
       const row = rows[0];
       if (!row) {
-        return false;
+        return undefined;
       }
+      const keys = await tx<{ storage_key: string }[]>`SELECT storage_key FROM housing_images WHERE housing_id = ${id}`;
 
       await tx`DELETE FROM housing_options WHERE id = ${id}`;
       // Every option owns the location created with it; leaving the location
       // behind would leak a row for every deleted option.
       await tx`DELETE FROM locations WHERE id = ${row.location_id}`;
-      return true;
+      return keys.map((k) => k.storage_key);
+    });
+  }
+
+  /** Runs fn with the listing row locked; undefined when the listing does not exist. */
+  private async withListingLock<T>(id: string, fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T | undefined> {
+    const out = await this.sql.begin(async (tx) => {
+      const locked = await tx<{ id: string }[]>`SELECT id FROM housing_options WHERE id = ${id} FOR UPDATE`;
+      return locked[0] ? fn(tx) : undefined;
+    });
+    return out as T | undefined;
+  }
+
+  async addImage(
+    housingId: string,
+    image: { id: string; storage_key: string; width: number; height: number; size_bytes: number },
+    limit: number,
+  ): Promise<HousingImage | 'image_limit' | undefined> {
+    return this.withListingLock(housingId, async (tx) => {
+      const [c] = await tx<{ n: number; next: number }[]>`
+        SELECT COUNT(*)::int AS n, COALESCE(MAX(display_order) + 1, 0)::int AS next
+        FROM housing_images WHERE housing_id = ${housingId}`;
+      if (c!.n >= limit) return 'image_limit' as const;
+      await tx`
+        INSERT INTO housing_images (id, housing_id, storage_key, display_order, width, height, size_bytes)
+        VALUES (${image.id}, ${housingId}, ${image.storage_key}, ${c!.next}, ${image.width}, ${image.height}, ${image.size_bytes})`;
+      return toListingImage(this.storage, { ...image, display_order: c!.next });
+    });
+  }
+
+  async deleteImage(housingId: string, imageId: string): Promise<string | 'image_not_found' | undefined> {
+    return this.withListingLock(housingId, async (tx) => {
+      const [gone] = await tx<{ storage_key: string; display_order: number }[]>`
+        DELETE FROM housing_images WHERE id = ${imageId} AND housing_id = ${housingId}
+        RETURNING storage_key, display_order`;
+      if (!gone) return 'image_not_found' as const;
+      await tx`
+        UPDATE housing_images SET display_order = display_order - 1
+        WHERE housing_id = ${housingId} AND display_order > ${gone.display_order}`;
+      return gone.storage_key;
+    });
+  }
+
+  async reorderImages(housingId: string, imageIds: string[]): Promise<HousingImage[] | 'invalid_image_order' | undefined> {
+    return this.withListingLock(housingId, async (tx) => {
+      const current = new Set((await tx<{ id: string }[]>`SELECT id FROM housing_images WHERE housing_id = ${housingId}`).map((r) => r.id));
+      if (imageIds.length !== current.size || new Set(imageIds).size !== imageIds.length || !imageIds.every((i) => current.has(i))) {
+        return 'invalid_image_order' as const;
+      }
+      await tx`
+        UPDATE housing_images SET display_order = ord - 1
+        FROM unnest(${tx.array(imageIds)}::uuid[]) WITH ORDINALITY AS o(id, ord)
+        WHERE housing_images.id = o.id AND housing_images.housing_id = ${housingId}`;
+      const rows = await tx<ImageRecord[]>`
+        SELECT id, storage_key, width, height, display_order FROM housing_images
+        WHERE housing_id = ${housingId} ORDER BY display_order`;
+      return rows.map((r) => toListingImage(this.storage, r));
     });
   }
 

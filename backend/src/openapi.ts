@@ -87,12 +87,16 @@ const CatalogueAmenitySchema = registry.register(
   }),
 );
 
-const HousingImageSchema = z.object({
-  id: z.string().uuid(),
-  housing_id: z.string().uuid(),
-  image_url: z.string(),
-  display_order: z.number().int(),
-});
+const HousingImageSchema = registry.register(
+  'ListingImage',
+  z.object({
+    id: z.string().uuid(),
+    urls: z.object({ thumb: z.string(), medium: z.string(), large: z.string() }),
+    width: z.number().int(),
+    height: z.number().int(),
+    display_order: z.number().int().openapi({ description: '0 = cover' }),
+  }),
+);
 
 const DestinationSchema = registry.register(
   'Destination',
@@ -182,7 +186,6 @@ const HousingInputSchema = registry.register(
     size_m2: z.number().positive(),
     description: z.string().nullable().optional(),
     housing_type: z.enum(['studio', 'private_apartment', 'shared_apartment', 'family_apartment']),
-    images: z.array(z.string()).optional(),
     amenities: z.array(z.string()).optional(),
   }),
 );
@@ -196,7 +199,7 @@ const HousingUpdateInputSchema = registry.register(
 
 const ListingInputSchema = registry.register(
   'ListingInput',
-  HousingInputSchema.omit({ images: true, amenities: true }).extend({
+  HousingInputSchema.omit({ amenities: true }).extend({
     amenity_ids: z.array(z.string().uuid()).max(100).optional().openapi({
       description: 'Amenity catalogue ids; on PATCH replaces the whole set',
     }),
@@ -867,11 +870,11 @@ registry.registerPath({
   },
 });
 
-for (const [action, summary] of [
-  ['publish', 'draft or rented → published; sets published_at'],
-  ['mark-rented', 'published → rented'],
-  ['archive', 'draft, published or rented → archived (final)'],
-]) {
+for (const [action, summary, conflict] of [
+  ['publish', 'draft or rented → published; sets published_at; needs ≥ 1 image', 'invalid_status_transition or listing_has_no_images'],
+  ['mark-rented', 'published → rented', 'invalid_status_transition'],
+  ['archive', 'draft, published or rented → archived (final)', 'invalid_status_transition'],
+] as const) {
   registry.registerPath({
     method: 'post',
     path: `/api/listings/{id}/${action}`,
@@ -885,10 +888,69 @@ for (const [action, summary] of [
       401: err('Missing or invalid token'),
       403: err('Landlord or admin role required, or listing not owned by caller'),
       404: err('Housing option not found'),
-      409: err('invalid_status_transition'),
+      409: err(conflict),
     },
   });
 }
+
+const imageAuthErrors = {
+  401: err('Missing or invalid token'),
+  403: err('Landlord or admin role required, or listing not owned by caller'),
+};
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/listings/{id}/images',
+  tags: ['Housing'],
+  description: 'Upload a listing image (owner or admin). Max 20 images per listing. Allowed in every listing status.',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: listingParams,
+    body: { content: { 'multipart/form-data': { schema: z.object({ file: z.any().openapi({ type: 'string', format: 'binary' }) }) } } },
+  },
+  responses: {
+    201: { description: 'The new image', content: { 'application/json': { schema: HousingImageSchema } } },
+    400: err('image_file_required, invalid_multipart or invalid listing ID'),
+    ...imageAuthErrors,
+    404: err('Housing option not found'),
+    409: err('image_limit'),
+    413: err('image_too_large'),
+    415: err('unsupported_image_type'),
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/listings/{id}/images/{imageId}',
+  tags: ['Housing'],
+  description: 'Delete a listing image; later images move down one place (owner or admin).',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: listingParams.extend({ imageId: z.string().uuid() }) },
+  responses: {
+    204: { description: 'Image deleted' },
+    400: err('Invalid listing or image ID'),
+    ...imageAuthErrors,
+    404: err('Housing option not found, or image_not_found'),
+  },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/listings/{id}/images/order',
+  tags: ['Housing'],
+  description: 'Reorder listing images (owner or admin). image_ids must list every image of the listing exactly once.',
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: listingParams,
+    body: { content: { 'application/json': { schema: z.object({ image_ids: z.array(z.string().uuid()).max(20) }) } } },
+  },
+  responses: {
+    200: { description: 'Images in the new order', content: { 'application/json': { schema: z.array(HousingImageSchema) } } },
+    400: err('invalid_image_order, bad_request or invalid listing ID'),
+    ...imageAuthErrors,
+    404: err('Housing option not found'),
+  },
+});
 
 // ─── Health endpoint ────────────────────────────────────────────────────────
 

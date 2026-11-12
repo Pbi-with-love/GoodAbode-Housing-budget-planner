@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { MAX_IMAGE_BYTES, processImage, variantKey } from '../../../src/modules/media/index.js';
+import { MAX_IMAGE_BYTES, processImage, variantKey, saveVariants, deleteVariants } from '../../../src/modules/media/index.js';
 
 const img = (w: number, h: number, fmt: 'jpeg' | 'png' | 'webp' | 'gif', channels: 3 | 4 = 3) =>
   sharp({ create: { width: w, height: h, channels, background: { r: 51, g: 102, b: 204, alpha: 0.5 } } })
@@ -81,5 +81,26 @@ describe('processImage', () => {
 describe('variantKey', () => {
   it('names variant files', () => {
     expect(variantKey('listings/a/b', 'thumb')).toBe('listings/a/b-thumb.webp');
+  });
+});
+
+describe('saveVariants / deleteVariants', () => {
+  const bufs = { thumb: Buffer.alloc(1), medium: Buffer.alloc(2), large: Buffer.alloc(3) };
+  it('saveVariants puts the 3 webp keys', async () => {
+    const put = vi.fn().mockResolvedValue(undefined);
+    await saveVariants({ put }, 'k', bufs);
+    expect(put.mock.calls.map((c) => [c[0], c[2]])).toEqual([
+      ['k-thumb.webp', 'image/webp'], ['k-medium.webp', 'image/webp'], ['k-large.webp', 'image/webp'],
+    ]);
+  });
+  it('saveVariants rejects with the failure after all puts settled', async () => {
+    const put = vi.fn().mockRejectedValueOnce(new Error('disk')).mockResolvedValue(undefined);
+    await expect(saveVariants({ put }, 'k', bufs)).rejects.toThrow('disk');
+    expect(put).toHaveBeenCalledTimes(3);
+  });
+  it('deleteVariants deletes 3 keys and never throws', async () => {
+    const del = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue(undefined);
+    await expect(deleteVariants({ delete: del }, 'k')).resolves.toBeUndefined();
+    expect(del.mock.calls.map((c) => c[0])).toEqual(['k-thumb.webp', 'k-medium.webp', 'k-large.webp']);
   });
 });

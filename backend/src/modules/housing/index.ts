@@ -8,7 +8,6 @@ export type {
   HousingOption,
   HousingDraft,
   HousingImage,
-  HousingImageDraft,
   Amenity,
   AmenityDraft,
   HousingSummary,

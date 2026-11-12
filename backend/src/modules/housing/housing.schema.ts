@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { roundToCents } from '../../shared/utils.js';
 import { PageQuery } from '../../shared/pagination.js';
-import type { HousingDraft, HousingImageDraft, AmenityDraft } from './housing.model.js';
+import type { HousingDraft, AmenityDraft } from './housing.model.js';
+import { MAX_IMAGES_PER_LISTING } from './housing.model.js';
 
 export const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
 
@@ -289,7 +290,6 @@ const housingBodySchema = z.object({
         message: 'Housing type must be one of: studio, private_apartment, shared_apartment, family_apartment.',
       }),
   ),
-  images: parseStringArray('Images'),
   amenities: parseStringArray('Amenities'),
 });
 
@@ -297,7 +297,7 @@ export const CreateHousingInput = housingBodySchema;
 
 const AMENITY_IDS_MSG = { message: 'Amenity IDs must be a list of at most 100 UUIDs.' };
 
-export const ListingInput = housingBodySchema.omit({ images: true, amenities: true }).extend({
+export const ListingInput = housingBodySchema.omit({ amenities: true }).extend({
   amenity_ids: z
     .array(z.string(AMENITY_IDS_MSG).uuid(AMENITY_IDS_MSG), AMENITY_IDS_MSG)
     .max(100, AMENITY_IDS_MSG)
@@ -337,11 +337,6 @@ export const UpdateHousingInput = housingBodySchema.extend({
 });
 
 export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): HousingDraft {
-  const images: HousingImageDraft[] = data.images.map((url, index) => ({
-    image_url: url,
-    display_order: index,
-  }));
-
   // The join table has a composite primary key, so a repeated amenity in the
   // payload would otherwise violate it and fail the whole request.
   const amenities: AmenityDraft[] = [];
@@ -365,10 +360,18 @@ export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): 
     size_m2: data.size_m2,
     description: data.description,
     housing_type: data.housing_type,
-    images,
     amenities,
   };
 }
 
 export type CreateHousingInputType = z.infer<typeof CreateHousingInput>;
 export type UpdateHousingInputType = z.infer<typeof UpdateHousingInput>;
+
+const IMAGE_IDS_MSG = { message: `Image IDs must be a list of at most ${MAX_IMAGES_PER_LISTING} UUIDs.` };
+
+export const ImageOrderInput = z.object({
+  image_ids: z
+    .array(z.string(IMAGE_IDS_MSG).uuid(IMAGE_IDS_MSG), IMAGE_IDS_MSG)
+    .max(MAX_IMAGES_PER_LISTING, IMAGE_IDS_MSG)
+    .transform((ids) => ids.map((s) => s.toLowerCase())),
+}, IMAGE_IDS_MSG);

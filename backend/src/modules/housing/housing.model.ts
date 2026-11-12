@@ -3,6 +3,8 @@ import type { BudgetStatus } from '../budget/budget.model.js';
 import type { Commute } from '../destination/destination.model.js';
 import type { User } from '../user/user.model.js';
 import { roundToCents } from '../../shared/utils.js';
+import { IMAGE_SIZES, variantKey } from '../media/index.js';
+import type { ImageSize, StorageDriver } from '../media/index.js';
 
 export interface Amenity {
   id: string;
@@ -13,16 +15,28 @@ export interface AmenityDraft {
   name: string;
 }
 
+export const MAX_IMAGES_PER_LISTING = 20;
+
 export interface HousingImage {
   id: string;
-  housing_id: string;
-  image_url: string;
+  urls: Record<ImageSize, string>;
+  width: number;
+  height: number;
   display_order: number;
 }
 
-export interface HousingImageDraft {
-  image_url: string;
+export interface ImageRecord {
+  id: string;
+  storage_key: string;
+  width: number;
+  height: number;
   display_order: number;
+}
+
+export function toListingImage(storage: Pick<StorageDriver, 'publicUrl'>, row: ImageRecord): HousingImage {
+  const urls = {} as Record<ImageSize, string>;
+  for (const size of Object.keys(IMAGE_SIZES) as ImageSize[]) urls[size] = storage.publicUrl(variantKey(row.storage_key, size));
+  return { id: row.id, urls, width: row.width, height: row.height, display_order: row.display_order };
 }
 
 export type ListingStatus = 'draft' | 'published' | 'rented' | 'archived';
@@ -76,7 +90,6 @@ export interface HousingDraft {
   size_m2: number;
   description: string | null;
   housing_type: string;
-  images: HousingImageDraft[];
   amenities: AmenityDraft[];
   amenity_ids?: string[];
   deposit?: number | null;

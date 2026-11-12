@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { AuthenticatedRequest } from '../../middleware/authenticate.js';
 import { AppError } from '../../shared/errors.js';
+import { readFormFile } from '../../middleware/upload.js';
 import type { HousingService } from './housing.service.js';
 import type { BudgetService } from '../budget/budget.service.js';
 import type { HousingOption } from './housing.model.js';
@@ -108,6 +109,19 @@ export class HousingController {
       throw AppError.notFound('Housing option was not found.');
     }
     res.status(204).send();
+  };
+
+  uploadListingImage = async (req: Request, res: Response): Promise<void> => {
+    res.status(201).json(await this.service.uploadImage(req.params.id as string, await readFormFile(req, 'file')));
+  };
+
+  deleteListingImage = async (req: Request, res: Response): Promise<void> => {
+    await this.service.deleteImage(req.params.id as string, req.params.imageId);
+    res.status(204).send();
+  };
+
+  reorderListingImages = async (req: Request, res: Response): Promise<void> => {
+    res.status(200).json(await this.service.reorderImages(req.params.id as string, req.body));
   };
 
   transitionListing = (action: ListingAction) => async (req: Request, res: Response): Promise<void> => {

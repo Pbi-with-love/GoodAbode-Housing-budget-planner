@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import type { HousingController } from './housing.controller.js';
 import type { HousingService } from './housing.service.js';
+import { multipartBody } from '../../middleware/upload.js';
 import {
   requireListingOwner,
   requireRole,
@@ -50,6 +51,9 @@ export function createHousingRouter(
   for (const action of ['publish', 'mark-rented', 'archive'] as const) {
     router.post(`/api/listings/:id/${action}`, ...writer, owner, controller.transitionListing(action));
   }
+  router.post('/api/listings/:id/images', ...writer, owner, multipartBody, controller.uploadListingImage);
+  router.delete('/api/listings/:id/images/:imageId', ...writer, owner, controller.deleteListingImage);
+  router.put('/api/listings/:id/images/order', ...writer, owner, controller.reorderListingImages);
 
   return router;
 }

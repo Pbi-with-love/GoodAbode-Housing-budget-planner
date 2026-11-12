@@ -330,7 +330,8 @@ describe('HousingService', () => {
         'l1',
       );
       const [draft, owner] = mockRepo.create.mock.calls[0]!;
-      expect(draft).toMatchObject({ images: [], amenities: [], deposit: 650, available_from: '2027-01-01' });
+      expect(draft).toMatchObject({ amenities: [], deposit: 650, available_from: '2027-01-01' });
+      expect(draft).not.toHaveProperty('images');
       expect(draft).not.toHaveProperty('status');
       expect(owner).toBe('l1');
       expect(redisClient.del).not.toHaveBeenCalled();
@@ -408,13 +409,18 @@ describe('HousingService', () => {
 
   describe('delete()', () => {
     it('delegates to repository and returns boolean', async () => {
-      mockRepo.delete.mockResolvedValue(true);
+      mockRepo.delete.mockResolvedValue([]);
 
       const result = await service.delete('opt-1');
 
       expect(mockRepo.delete).toHaveBeenCalledWith('opt-1');
       expect(result).toBe(true);
       expect(redisClient.del).toHaveBeenCalledWith('housing:opt-1');
+    });
+
+    it('returns false when the repository finds no listing', async () => {
+      mockRepo.delete.mockResolvedValue(undefined);
+      expect(await service.delete('opt-1')).toBe(false);
     });
   });
 });
