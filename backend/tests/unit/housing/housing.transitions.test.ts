@@ -57,7 +57,7 @@ function makeRepo(rows: object[]) {
       queries.push(text);
       calls.push({ text, values });
       if (text.includes('COUNT(*)') && !text.includes('JOIN locations')) return Promise.resolve([{ total: 7 }]);
-      return Promise.resolve(text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows);
+      return Promise.resolve(!text.includes('UPDATE') && (text.includes('FROM housing_images') || text.includes('FROM amenities')) ? [] : rows);
     },
     { array: (v: unknown[]) => v, begin: (fn: (tx: unknown) => unknown) => fn(sql) },
   );
@@ -79,6 +79,19 @@ describe('HousingRepository.transition', () => {
     expect(values).toContainEqual(['draft', 'rented']);
     expect(result?.id).toBe('h1');
   });
+  it('publish also requires an image in the same UPDATE', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.transition('h1', ['draft', 'rented'], 'published');
+    expect(calls[0]!.text).toMatch(/AND EXISTS \(SELECT 1 FROM housing_images WHERE housing_id = /);
+    expect(calls[0]!.values.filter((v) => v === 'h1')).toHaveLength(2);
+  });
+  it('other actions do not check images', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.transition('h1', ['published'], 'rented');
+    await repo.transition('h1', ['draft'], 'archived');
+    expect(calls[0]!.text).not.toContain('housing_images');
+    expect(calls.find((c) => c.text.includes("archived") || c.values.includes('archived'))!.text).not.toContain('housing_images');
+  });
   it('mark-rented leaves published_at alone', async () => {
     const { repo, calls } = makeRepo([baseRow]);
     await repo.transition('h1', ['published'], 'rented');
@@ -94,7 +107,7 @@ describe('HousingRepository.transition', () => {
 describe('HousingService.transition', () => {
   const mockRepo = { transition: vi.fn(), get: vi.fn() };
   const service = new HousingService(mockRepo as any, new DestinationService());
-  const opt = (status = 'draft') => ({ id: 'opt-1', status }) as any;
+  const opt = (status = 'draft') => ({ id: 'opt-1', status, images: [] }) as any;
   beforeEach(() => { vi.clearAllMocks(); });
 
   it.each([
@@ -119,6 +132,14 @@ describe('HousingService.transition', () => {
     mockRepo.transition.mockResolvedValue(undefined);
     mockRepo.get.mockResolvedValue(opt(status));
     await expect(service.transition('opt-1', action)).rejects.toMatchObject({ statusCode: 409, code: 'invalid_status_transition' });
+    expect(redisClient.del).not.toHaveBeenCalled();
+  });
+  it.each(['draft', 'rented'])('publish on %s with no images -> 409 listing_has_no_images', async (status) => {
+    mockRepo.transition.mockResolvedValue(undefined);
+    mockRepo.get.mockResolvedValue(opt(status));
+    await expect(service.transition('opt-1', 'publish')).rejects.toMatchObject({
+      statusCode: 409, code: 'listing_has_no_images', message: 'Add at least one image before publishing.',
+    });
     expect(redisClient.del).not.toHaveBeenCalled();
   });
   it('names the statuses in the 409 message', async () => {
@@ -165,11 +186,7 @@ function setup() {
     search: vi.fn().mockResolvedValue({ items: [option], page: 1, page_size: 20, total: 1 }),
   };
   const housing = { get: vi.fn() };
-  const controller = new HousingController(
-    service as never,
-    { amountFor } as never,
-    new DestinationService(),
-  );
+  const controller = new HousingController(service as never, { amountFor } as never);
   const app = express();
   app.use(express.json());
   app.use(createHousingRouter(controller, createAuthMiddleware(stubAuth), createOptionalAuthMiddleware(stubAuth), housing as never));

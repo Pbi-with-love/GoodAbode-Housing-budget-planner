@@ -1,6 +1,10 @@
 import { type FormEvent, type Ref, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import heroFallback from "../assets/hero-tampere.jpg";
 import "./Hero.css";
+
+const HERO_IMAGE_URL =
+  "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1920&q=80";
 
 type HeroProps = {
   ref?: Ref<HTMLElement>;
@@ -9,6 +13,7 @@ type HeroProps = {
 function Hero({ ref }: HeroProps) {
   const navigate = useNavigate();
   const [location, setLocation] = useState("");
+  const [imgSrc, setImgSrc] = useState(HERO_IMAGE_URL);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,10 +29,15 @@ function Hero({ ref }: HeroProps) {
     <section className="hero" ref={ref}>
       <div className="hero__image">
         <img
-          src="https://picsum.photos/id/887/1920/1080"
+          src={imgSrc}
           alt="A studio apartment in Finland"
           width="1920"
           height="1080"
+          onError={() => {
+            if (imgSrc !== heroFallback) {
+              setImgSrc(heroFallback);
+            }
+          }}
         />
       </div>
       <div className="hero__scrim" />

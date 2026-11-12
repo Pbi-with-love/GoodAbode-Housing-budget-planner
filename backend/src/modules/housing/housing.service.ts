@@ -1,12 +1,17 @@
+import crypto from 'node:crypto';
 import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
-import { canSave, canView, type HousingOption, type Viewer } from './housing.model.js';
+import { canSave, canView, MAX_IMAGES_PER_LISTING, type HousingImage, type HousingOption, type Viewer } from './housing.model.js';
+import { deleteVariants, processImage, saveVariants, type StorageDriver } from '../media/index.js';
+import { requiredUuid } from '../../shared/query.js';
 import type { HousingRepository } from './housing.repository.js';
 import { estimate, type Commute } from '../destination/destination.model.js';
 import type { DestinationService } from '../destination/destination.service.js';
 import { offsetOf, type Page } from '../../shared/pagination.js';
+import type { PageParams } from '../../shared/pagination.js';
+import type { ListingStatus } from './housing.model.js';
 import { LISTING_TRANSITIONS, type ListingAction } from './housing.model.js';
-import { CreateHousingInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
+import { CreateHousingInput, ImageOrderInput, ListingInput, ListingSearchQuery, ListingPatch, toDraft } from './housing.schema.js';
 
 const HOUSING_TTL = 300; // 5 minutes
 
@@ -14,7 +19,60 @@ export class HousingService {
   constructor(
     private readonly repository: HousingRepository,
     private readonly destinations: DestinationService,
+    private readonly storage: StorageDriver,
   ) {}
+
+  private async uncache(id: string): Promise<void> {
+    try {
+      await redisClient.del(`housing:${id}`);
+    } catch {
+      // Ignore Redis invalidation error
+    }
+  }
+
+  async uploadImage(id: string, file: Buffer | undefined): Promise<HousingImage> {
+    if (!file) throw AppError.badRequest('Upload an image in the "file" field.', 'image_file_required');
+    const { width, height, variants } = await processImage(file);
+    const imageId = crypto.randomUUID();
+    const key = `listings/${id}/${imageId}`;
+    let image: HousingImage | 'image_limit' | undefined;
+    try {
+      await saveVariants(this.storage, key, variants);
+      const size_bytes = Object.values(variants).reduce((n, b) => n + b.length, 0);
+      image = await this.repository.addImage(id, { id: imageId, storage_key: key, width, height, size_bytes }, MAX_IMAGES_PER_LISTING);
+    } catch (err) {
+      await deleteVariants(this.storage, key);
+      throw err;
+    }
+    if (image === 'image_limit' || image === undefined) {
+      await deleteVariants(this.storage, key);
+      throw image === undefined
+        ? AppError.notFound('Housing option was not found.')
+        : AppError.conflict(`A listing can have at most ${MAX_IMAGES_PER_LISTING} images.`, 'image_limit');
+    }
+    await this.uncache(id);
+    return image;
+  }
+
+  async deleteImage(id: string, imageId: unknown): Promise<void> {
+    const result = await this.repository.deleteImage(id, requiredUuid(imageId, 'Image ID'));
+    if (result === undefined) throw AppError.notFound('Housing option was not found.');
+    if (result === 'image_not_found') throw AppError.notFound('Image was not found.', 'image_not_found');
+    await deleteVariants(this.storage, result);
+    await this.uncache(id);
+  }
+
+  async reorderImages(id: string, body: unknown): Promise<HousingImage[]> {
+    const parsed = ImageOrderInput.safeParse(body);
+    if (!parsed.success) throw AppError.badRequest(parsed.error.errors[0]!.message);
+    const result = await this.repository.reorderImages(id, parsed.data.image_ids);
+    if (result === undefined) throw AppError.notFound('Housing option was not found.');
+    if (result === 'invalid_image_order') {
+      throw AppError.badRequest('Image IDs must list every image of this listing exactly once.', 'invalid_image_order');
+    }
+    await this.uncache(id);
+    return result;
+  }
 
   async list(): Promise<HousingOption[]> {
     return this.repository.list();
@@ -136,7 +194,7 @@ export class HousingService {
       throw AppError.badRequest(result.error.errors[0]!.message);
     }
     const option = await this.repository.create(
-      { ...result.data, images: [], amenities: [] },
+      { ...result.data, amenities: [] },
       ownerId,
     );
 
@@ -169,6 +227,9 @@ export class HousingService {
       // Re-read from the DB, not the cache, to tell 404 from 409.
       const current = await this.repository.get(id);
       if (!current) throw AppError.notFound('Housing option was not found.');
+      if (to === 'published' && from.includes(current.status) && current.images.length === 0) {
+        throw AppError.conflict('Add at least one image before publishing.', 'listing_has_no_images');
+      }
       throw AppError.conflict(`Listing cannot go from ${current.status} to ${to}.`, 'invalid_status_transition');
     }
     try {
@@ -179,28 +240,9 @@ export class HousingService {
     return option;
   }
 
-  async update(body: unknown): Promise<HousingOption> {
-    const result = UpdateHousingInput.safeParse(body);
-    if (!result.success) {
-      throw AppError.badRequest(result.error.errors[0]!.message);
-    }
-    const draft = toDraft(result.data, result.data.id);
-    const option = await this.repository.update(draft);
-    if (!option) {
-      throw AppError.notFound('Housing option was not found.');
-    }
-
-    try {
-      await redisClient.del(`housing:${result.data.id}`);
-    } catch {
-      // Ignore Redis invalidation error
-    }
-
-    return option;
-  }
-
   async delete(id: string): Promise<boolean> {
-    const deleted = await this.repository.delete(id);
+    const keys = await this.repository.delete(id);
+    await Promise.all((keys ?? []).map((k) => deleteVariants(this.storage, k)));
 
     try {
       await redisClient.del(`housing:${id}`);
@@ -208,6 +250,11 @@ export class HousingService {
       // Ignore Redis invalidation error
     }
 
-    return deleted;
+    return keys !== undefined;
+  }
+
+  async listByOwner(ownerId: string, params: PageParams & { status?: ListingStatus }): Promise<Page<HousingOption>> {
+    const { items, total } = await this.repository.listByOwner(ownerId, params);
+    return { items, page: params.page, page_size: params.page_size, total };
   }
 }

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software Factory</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --text: #55505c; --text-h: #08060d; --muted: #8a8592;
+    --bg: #f7f6f9; --panel: #ffffff; --border: #e3e1e8;
+    --accent: #6d3bff; --accent-bg: rgba(109, 59, 255, .1);
+    --ok: #1a7f37; --ok-bg: rgba(26, 127, 55, .12);
+    --danger: #c62828; --danger-bg: rgba(198, 40, 40, .1);
+    --warn: #b45309; --warn-bg: rgba(245, 158, 11, .16);
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); background: var(--bg); color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #b4b1bb; --text-h: #f3f4f6; --muted: #7d7a86;
+      --bg: #121218; --panel: #1b1b23; --border: #2e303a;
+      --accent: #a78bfa; --accent-bg: rgba(167, 139, 250, .15);
+      --ok: #4ade80; --ok-bg: rgba(74, 222, 128, .12);
+      --danger: #f87171; --danger-bg: rgba(248, 113, 113, .12);
+      --warn: #fbbf24; --warn-bg: rgba(251, 191, 36, .14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 20px 16px 8px; }
+  h1 { margin: 0; font-size: 20px; color: var(--text-h); }
+  .flow { color: var(--muted); font-size: 13px; }
+  .live { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+  .live.down::before { background: var(--danger); }
+  .alert { margin: 8px 16px; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg);
+    color: var(--text-h); border: 1px solid var(--warn); font-size: 14px; }
+  .alert code { font-family: var(--mono); font-size: 13px; }
+  .board { display: grid; grid-template-columns: repeat(6, minmax(190px, 1fr)); gap: 12px;
+    padding: 12px 16px 32px; overflow-x: auto; }
+  .col { background: color-mix(in srgb, var(--panel) 55%, transparent); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px; min-height: 160px; }
+  .col h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted); display: flex; justify-content: space-between; }
+  .col.human { border-color: var(--warn); background: var(--warn-bg); }
+  .col.human h2 { color: var(--warn); }
+  .card { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    margin-bottom: 8px; transition: border-color .15s, transform .15s; }
+  .card:hover, .card:focus-visible { border-color: var(--accent); outline: none; transform: translateY(-1px); }
+  .card.human { border: 2px solid var(--warn); }
+  .card .id { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .card .title { color: var(--text-h); font-weight: 600; margin: 2px 0 6px; line-height: 1.3; }
+  .card .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .round { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+  .round .n { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 22px; }
+  .chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .chip.PASS { background: var(--ok-bg); border-color: transparent; color: var(--ok); }
+  .chip.CHANGES { background: var(--danger-bg); border-color: transparent; color: var(--danger); }
+  .chip.pending { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-top: 6px; }
+  .badge.APPROVE { background: var(--ok-bg); color: var(--ok); }
+  .badge.ESCALATE { background: var(--warn-bg); color: var(--warn); }
+  .empty { font-size: 13px; color: var(--muted); padding: 4px 2px; }
+  .start { margin: 24px 16px; color: var(--muted); }
+  .start code { font-family: var(--mono); color: var(--text-h); }
+
+  aside { position: fixed; inset: 0 0 0 auto; width: min(680px, 100%); background: var(--panel);
+    border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgba(0, 0, 0, .12);
+    display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden;
+    transition: transform .2s, visibility .2s; }
+  aside.open { transform: none; visibility: visible; }
+  aside header { border-bottom: 1px solid var(--border); padding: 14px 16px; align-items: center; }
+  aside h3 { margin: 0; font-size: 16px; color: var(--text-h); }
+  .close { margin-left: auto; font: inherit; font-size: 20px; line-height: 1; background: none; border: 0;
+    color: var(--muted); cursor: pointer; padding: 4px 8px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .tab { font: inherit; font-size: 12px; font-family: var(--mono); padding: 3px 9px; border-radius: 6px;
+    border: 1px solid var(--border); background: none; color: var(--text); cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--text-h); }
+  .doc { padding: 4px 20px 32px; overflow-y: auto; flex: 1; }
+  .doc h1, .doc h2, .doc h3, .doc h4 { color: var(--text-h); margin: 1.2em 0 .4em; font-size: 1.05em; }
+  .doc h1 { font-size: 1.3em; }
+  .doc pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    overflow-x: auto; font-size: 12.5px; }
+  .doc code { font-family: var(--mono); font-size: .9em; }
+  .doc :not(pre) > code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+  .doc table { border-collapse: collapse; font-size: 13px; display: block; overflow-x: auto; }
+  .doc td, .doc th { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+  .doc li { margin: 2px 0; }
+  .doc a { color: var(--accent); }
+  .verdict { display: inline-block; font-weight: 700; padding: 3px 12px; border-radius: 8px; margin-top: 16px; }
+  .verdict.PASS, .verdict.APPROVE { background: var(--ok-bg); color: var(--ok); }
+  .verdict.CHANGES { background: var(--danger-bg); color: var(--danger); }
+  .verdict.ESCALATE { background: var(--warn-bg); color: var(--warn); }
+
+  @media (max-width: 760px) {
+    .board { grid-template-columns: 1fr; overflow-x: visible; }
+    .col { min-height: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Software Factory</h1>
+  <span class="flow">spec → build → reviews → approve → merge</span>
+  <span class="live" id="live">connecting…</span>
+</header>
+<div id="alert"></div>
+<main id="board" class="board" aria-live="polite"></main>
+<aside id="drawer" aria-hidden="true" aria-labelledby="dtitle">
+  <header><h3 id="dtitle"></h3><button class="close" id="close" aria-label="Close">×</button></header>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <article class="doc" id="doc"></article>
+</aside>
+<script>
+const STAGES = [
+  ["spec", "Spec"], ["build", "Build"], ["review", "Review"],
+  ["approve", "Approve"], ["merged", "Merged"], ["needs-human", "Needs human"],
+];
+// Chips come from each round's keys, so changing REVIEWERS in SKILL.md needs no dashboard edit.
+const LABELS = { security: "Sec", code: "Code", api: "API", ux: "UX", ui: "UI" };
+const $ = (id) => document.getElementById(id);
+let board = { jobs: [] }, lastText = "", openId = null, openFile = null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// Tiny markdown renderer: input is HTML-escaped first, so agent-written files can't inject markup.
+function inline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/^\[ \]/, "☐").replace(/^\[x\]/i, "☑");
+}
+function md(src) {
+  const out = [], lines = src.replace(/\r/g, "").split("\n");
+  let para = [], list = null, code = null, table = null;
+  const flush = () => {
+    if (para.length) out.push(`<p>${inline(para.join(" "))}</p>`), (para = []);
+    if (list) out.push(`<${list.t}>${list.items.map((i) => `<li>${i}</li>`).join("")}</${list.t}>`), (list = null);
+    if (table) out.push(`<table>${table.map((r, i) => `<tr>${r.map((c) => i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join("")}</tr>`).join("")}</table>`), (table = null);
+  };
+  lines.forEach((raw, i) => {
+    if (code) {
+      if (raw.trimStart().startsWith("```")) out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`), (code = null);
+      else code.push(raw);
+      return;
+    }
+    let m;
+    if (raw.trimStart().startsWith("```")) return flush(), (code = []);
+    if (!raw.trim()) return flush();
+    if (i === 0 && (m = raw.match(/^(?:VERDICT:\s*)?(PASS|CHANGES|APPROVE|ESCALATE)\b/)))
+      return out.push(`<span class="verdict ${m[1]}">${esc(raw)}</span>`);
+    if ((m = raw.match(/^(#{1,4})\s+(.*)/))) return flush(), out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
+    if (/^\s*\|/.test(raw)) {
+      if (!table) flush(), (table = []);
+      if (!/^\s*\|[\s:|-]+\|\s*$/.test(raw)) table.push(raw.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+      return;
+    }
+    if ((m = raw.match(/^\s*(?:[-*]|(\d+)\.)\s+(.*)/))) {
+      const t = m[1] ? "ol" : "ul";
+      if (para.length || table || (list && list.t !== t)) flush();
+      list ??= { t, items: [] };
+      return list.items.push(inline(m[2]));
+    }
+    if (list || table) flush();
+    para.push(raw.trim());
+  });
+  if (code) out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`);
+  flush();
+  return out.join("");
+}
+
+function card(job) {
+  const rounds = (job.rounds || []).map((r, i) => `<div class="round"><span class="n">R${i + 1}</span>${
+    Object.entries(r).map(([k, v]) => `<span class="chip ${esc(v)}" title="${esc(k)}: ${esc(v)}">${esc(LABELS[k] || k)}</span>`).join("")
+  }</div>`).join("");
+  const human = job.stage === "needs-human";
+  return `<button class="card${human ? " human" : ""}" data-id="${esc(job.id)}">
+    <div class="id">${esc(job.id)}${job.round ? ` · round ${job.round}` : ""}</div>
+    <div class="title">${esc(job.title || job.id)}</div>
+    ${rounds}
+    ${job.decision ? `<span class="badge ${esc(job.decision)}">${esc(job.decision)}</span>` : ""}
+    ${job.note ? `<div class="note">${esc(job.note)}</div>` : ""}
+  </button>`;
+}
+
+function render() {
+  const jobs = board.jobs || [];
+  const human = jobs.filter((j) => j.stage === "needs-human");
+  $("alert").innerHTML = human.length
+    ? `<div class="alert" role="status"><strong>${human.length} job${human.length > 1 ? "s" : ""} need${human.length > 1 ? "" : "s"} a human:</strong> ${
+        human.map((j) => `<code>/factory approve ${esc(j.id)}</code>`).join(" · ")} — or <code>/factory rework &lt;job-id&gt; &lt;note&gt;</code></div>`
+    : "";
+  if (!jobs.length) {
+    $("board").innerHTML = `<p class="start" style="grid-column:1/-1">No jobs yet. In Claude Code run <code>/factory &lt;feature&gt;</code> or <code>/factory next</code>.</p>`;
+    return;
+  }
+  $("board").innerHTML = STAGES.map(([key, label]) => {
+    const inCol = jobs.filter((j) => j.stage === key);
+    return `<section class="col${key === "needs-human" ? " human" : ""}" aria-label="${label}">
+      <h2><span>${label}</span><span>${inCol.length}</span></h2>
+      ${inCol.map(card).join("") || `<div class="empty">—</div>`}
+    </section>`;
+  }).join("");
+  if (openId) renderDrawer(false);
+}
+
+async function poll() {
+  try {
+    const res = await fetch("board.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const text = await res.text();
+    $("live").className = "live";
+    $("live").textContent = "live · " + new Date().toLocaleTimeString();
+    if (text !== lastText) { lastText = text; board = JSON.parse(text); render(); }
+  } catch {
+    $("live").className = "live down";
+    $("live").textContent = "board.json unreachable — run python3 -m http.server in factory/";
+  }
+}
+
+async function renderDrawer(fresh) {
+  const job = (board.jobs || []).find((j) => j.id === openId);
+  if (!job) return closeDrawer();
+  const files = job.files || [];
+  if (fresh || !files.includes(openFile)) openFile = files.at(-1) || null;
+  $("dtitle").textContent = `${job.id} — ${job.title || ""}`;
+  $("tabs").innerHTML = files.map((f) =>
+    `<button class="tab" role="tab" aria-selected="${f === openFile}" data-file="${esc(f)}">${esc(f)}</button>`).join("");
+  if (!openFile) return ($("doc").innerHTML = `<p class="empty">No files yet.</p>`);
+  try {
+    const res = await fetch(`jobs/${encodeURIComponent(job.id)}/${openFile.split("/").map(encodeURIComponent).join("/")}`, { cache: "no-store" });
+    $("doc").innerHTML = res.ok ? md(await res.text()) : `<p class="empty">Not written yet.</p>`;
+  } catch { $("doc").innerHTML = `<p class="empty">Could not load file.</p>`; }
+}
+function openDrawer(id) {
+  openId = id;
+  $("drawer").classList.add("open");
+  $("drawer").setAttribute("aria-hidden", "false");
+  renderDrawer(true);
+  $("close").focus();
+}
+function closeDrawer() {
+  openId = null;
+  $("drawer").classList.remove("open");
+  $("drawer").setAttribute("aria-hidden", "true");
+}
+
+$("board").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) openDrawer(c.dataset.id); });
+$("tabs").addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (t) { openFile = t.dataset.file; renderDrawer(false); } });
+$("close").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

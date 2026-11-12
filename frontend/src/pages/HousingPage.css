@@ -181,11 +181,43 @@
   min-width: 0;
 }
 
+.housing-option-list__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .housing-option-list__summary h3 {
   margin: 0;
   color: var(--text-h);
   font-size: 17px;
   overflow-wrap: anywhere;
+}
+
+.housing-option-list__badge {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.housing-option-list__badge--published {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.housing-option-list__badge--rented {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.housing-option-list__badge--archived {
+  opacity: 0.7;
 }
 
 .housing-option-list__summary p {
@@ -197,6 +229,16 @@
   color: var(--text);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+.housing-option-list__error {
+  margin-top: 8px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.housing-option-list__item[aria-busy="true"] {
+  opacity: 0.75;
 }
 
 .housing-option-list__actions {

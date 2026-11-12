@@ -12,7 +12,7 @@ import { FavoritesRepository, FavoritesService, FavoritesController, createFavor
 import { CollectionsRepository, CollectionsService, CollectionsController, createCollectionsRouter } from './modules/collections/index.js';
 import { HealthController, createHealthRouter } from './modules/health/index.js';
 import { sql } from './infrastructure/database.js';
-import { UserRepository } from './modules/user/index.js';
+import { UserRepository, UserService, UserController, createUserRouter } from './modules/user/index.js';
 import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
 import { LocalDiskStorage } from './modules/media/index.js';
 import { config } from './config.js';
@@ -21,6 +21,13 @@ import { openApiDocument } from './openapi.js';
 const app = express();
 
 app.use(express.json());
+
+// Images are stored as keys and turned into URLs at read time, so whatever
+// origin the API runs on has to serve MEDIA_ROOT at MEDIA_BASE_URL. In the
+// container nginx proxies /media/ to this server.
+if (config.mediaBaseUrl.startsWith('/')) {
+  app.use(config.mediaBaseUrl, express.static(config.mediaRoot, { maxAge: '7d' }));
+}
 
 // --- OpenAPI / Swagger UI ---
 app.use('/swagger-ui', swaggerUi.serve, swaggerUi.setup(openApiDocument));
@@ -49,9 +56,9 @@ const budgetController = new BudgetController(budgetService);
 const destinationService = new DestinationService();
 
 // --- Housing wiring ---
-const housingRepo = new HousingRepository(sql);
-const housingService = new HousingService(housingRepo, destinationService);
-const housingController = new HousingController(housingService, budgetService, destinationService);
+const housingRepo = new HousingRepository(sql, storage);
+const housingService = new HousingService(housingRepo, destinationService, storage);
+const housingController = new HousingController(housingService, budgetService);
 const destinationController = new DestinationController(destinationService, housingService);
 
 // --- Amenities wiring ---
@@ -68,6 +75,9 @@ const collectionsRepo = new CollectionsRepository(sql);
 const collectionsService = new CollectionsService(collectionsRepo, housingService, budgetService);
 const collectionsController = new CollectionsController(collectionsService);
 
+const userService = new UserService(userRepo, housingService, budgetService);
+const userController = new UserController(userService);
+
 // --- Health wiring ---
 const healthController = new HealthController(sql);
 
@@ -81,6 +91,7 @@ app.use(createHousingRouter(housingController, authenticate, optionalAuth, housi
 app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
 app.use(createAmenitiesRouter(amenitiesController, authenticate));
+app.use(createUserRouter(userController, authenticate, optionalAuth));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {

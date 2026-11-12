@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { AppError } from '../../shared/errors.js';
+import type { StorageDriver } from './media.storage.js';
 
 export const IMAGE_SIZES = { thumb: 320, medium: 1024, large: 1920 } as const;
 export type ImageSize = keyof typeof IMAGE_SIZES;
@@ -64,4 +65,21 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
   } catch {
     throw unsupported();
   }
+}
+
+const SIZES = Object.keys(IMAGE_SIZES) as ImageSize[];
+
+export async function saveVariants(
+  storage: Pick<StorageDriver, 'put'>,
+  key: string,
+  variants: Record<ImageSize, Buffer>,
+): Promise<void> {
+  // allSettled: wait for in-flight puts so cleanup cannot race a late write.
+  const puts = await Promise.allSettled(SIZES.map((s) => storage.put(variantKey(key, s), variants[s], 'image/webp')));
+  const failed = puts.find((p): p is PromiseRejectedResult => p.status === 'rejected');
+  if (failed) throw failed.reason;
+}
+
+export async function deleteVariants(storage: Pick<StorageDriver, 'delete'>, key: string): Promise<void> {
+  await Promise.allSettled(SIZES.map((s) => storage.delete(variantKey(key, s))));
 }

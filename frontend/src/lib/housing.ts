@@ -29,10 +29,17 @@ export type HousingLocation = {
   longitude: number;
 };
 
+export type HousingImageUrls = {
+  thumb: string;
+  medium: string;
+  large: string;
+};
+
 export type HousingImage = {
   id: string;
-  housing_id: string;
-  image_url: string;
+  urls: HousingImageUrls;
+  width: number;
+  height: number;
   display_order: number;
 };
 
@@ -41,6 +48,49 @@ export type Amenity = {
   name: string;
 };
 
+/** An entry of the public amenity catalogue (`GET /api/amenities`). */
+export type CatalogueAmenity = {
+  id: string;
+  key: string;
+  name: string;
+  category: "basic" | "kitchen" | "building" | "outdoor" | "safety";
+  icon: string | null;
+};
+
+const AMENITY_CATEGORIES = ["basic", "kitchen", "building", "outdoor", "safety"] as const;
+
+export type ListingStatus = "draft" | "published" | "rented" | "archived";
+
+export type ListingAction = "publish" | "mark-rented" | "archive";
+
+const LISTING_STATUSES = ["draft", "published", "rented", "archived"] as const;
+
+export type PublicUser = {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  listing_count: number;
+};
+
+export type Commute = {
+  destination: {
+    id: string;
+    institution: string;
+    campus: string;
+    display_name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+  };
+  distance_km: number;
+  walking_minutes: number;
+  cycling_minutes: number;
+  transit_minutes: number;
+};
+
+// The v2 listing (still called a housing option in the views). Lifecycle and
+// owner fields are optional so views and fixtures that only need the cost data
+// keep working, and they are validated when the backend sends them.
 export type HousingOption = {
   id: string;
   location: HousingLocation;
@@ -59,6 +109,15 @@ export type HousingOption = {
   budget_status: BudgetStatus;
   remaining?: number;
   over_by?: number;
+  owner?: PublicUser | null;
+  status?: ListingStatus;
+  deposit?: number | null;
+  available_from?: string | null;
+  published_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  cost_per_m2?: number;
+  commute?: Commute;
 };
 
 export type BudgetSuccess = { amount: number; message: string };
@@ -100,8 +159,12 @@ function isHousingImage(value: unknown): value is HousingImage {
 
   return (
     typeof value.id === "string" &&
-    typeof value.housing_id === "string" &&
-    typeof value.image_url === "string" &&
+    isRecord(value.urls) &&
+    typeof value.urls.thumb === "string" &&
+    typeof value.urls.medium === "string" &&
+    typeof value.urls.large === "string" &&
+    typeof value.width === "number" &&
+    typeof value.height === "number" &&
     typeof value.display_order === "number"
   );
 }
@@ -111,6 +174,68 @@ function isAmenity(value: unknown): value is Amenity {
   }
   return typeof value.id === "string" && typeof value.name === "string";
 }
+
+function isCatalogueAmenity(value: unknown): value is CatalogueAmenity {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.key === "string" &&
+    typeof value.name === "string" &&
+    AMENITY_CATEGORIES.some((category) => category === value.category) &&
+    (typeof value.icon === "string" || value.icon === null)
+  );
+}
+
+function isListingStatus(value: unknown): value is ListingStatus {
+  return LISTING_STATUSES.some((status) => status === value);
+}
+
+function isPublicUser(value: unknown): value is PublicUser {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    (typeof value.avatar_url === "string" || value.avatar_url === null) &&
+    typeof value.listing_count === "number"
+  );
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+function isOptionalNumber(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "number";
+}
+
+function isCommute(value: unknown): value is Commute {
+  if (!isRecord(value) || !isRecord(value.destination)) {
+    return false;
+  }
+
+  const { destination } = value;
+
+  return (
+    typeof destination.id === "string" &&
+    typeof destination.institution === "string" &&
+    typeof destination.campus === "string" &&
+    typeof destination.display_name === "string" &&
+    typeof destination.address === "string" &&
+    typeof destination.latitude === "number" &&
+    typeof destination.longitude === "number" &&
+    typeof value.distance_km === "number" &&
+    typeof value.walking_minutes === "number" &&
+    typeof value.cycling_minutes === "number" &&
+    typeof value.transit_minutes === "number"
+  );
+}
+
 export function isHousingOption(value: unknown): value is HousingOption {
   if (!isRecord(value)) {
     return false;
@@ -120,6 +245,17 @@ export function isHousingOption(value: unknown): value is HousingOption {
     value.budget_status === "no_budget" ||
     value.budget_status === "within" ||
     value.budget_status === "over";
+
+  const validLifecycle =
+    (value.status === undefined || isListingStatus(value.status)) &&
+    (value.owner === undefined || value.owner === null || isPublicUser(value.owner)) &&
+    isOptionalNumber(value.deposit) &&
+    isOptionalString(value.available_from) &&
+    isOptionalString(value.published_at) &&
+    isOptionalString(value.created_at) &&
+    isOptionalString(value.updated_at) &&
+    isOptionalNumber(value.cost_per_m2) &&
+    (value.commute === undefined || isCommute(value.commute));
 
   return (
     typeof value.id === "string" &&
@@ -138,21 +274,23 @@ export function isHousingOption(value: unknown): value is HousingOption {
     Array.isArray(value.amenities) &&
     value.amenities.every(isAmenity) &&
     typeof value.total === "number" &&
-    validStatus
+    validStatus &&
+    validLifecycle
   );
 }
 
-/** Reads the backend response `{ options: [...] }`. */
-export function readOptions(value: unknown): HousingOption[] {
-  if (!isRecord(value) || !Array.isArray(value.options)) {
-    throw new Error("The server returned an invalid housing options response.");
+/** Reads a single listing (`GET /api/listings/{id}` and the write responses). */
+export function readListing(value: unknown): HousingOption | null {
+  return isHousingOption(value) ? value : null;
+}
+
+/** Reads the public amenity catalogue (`GET /api/amenities`). */
+export function readCatalogueAmenities(value: unknown): CatalogueAmenity[] {
+  if (!Array.isArray(value) || !value.every(isCatalogueAmenity)) {
+    throw new Error("The server returned an invalid amenity catalogue.");
   }
 
-  if (!value.options.every(isHousingOption)) {
-    throw new Error("The server returned an invalid housing option.");
-  }
-
-  return value.options;
+  return value;
 }
 
 export type OptionPage = {
@@ -179,10 +317,6 @@ export function readOptionPage(value: unknown): OptionPage {
   }
 
   return value as OptionPage;
-}
-
-export function readOption(value: unknown): HousingOption | null {
-  return readOptions(value)[0] ?? null;
 }
 
 export function readBudget(value: unknown): number | null {

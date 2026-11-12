@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local design references and taste-skill workspace
+example/
+.taste-skill/

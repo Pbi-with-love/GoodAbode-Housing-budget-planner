@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { roundToCents } from '../../shared/utils.js';
 import { PageQuery } from '../../shared/pagination.js';
-import type { HousingDraft, HousingImageDraft, AmenityDraft } from './housing.model.js';
+import type { HousingDraft, AmenityDraft } from './housing.model.js';
+import { MAX_IMAGES_PER_LISTING } from './housing.model.js';
 
 export const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
 
@@ -65,6 +66,11 @@ export const ListingSearchQuery = PageQuery.extend({
         : BAD;
     },
   ),
+  amenities: filterParam<string[]>('Amenities must be a comma-separated list of amenity keys (a-z, 0-9, _).', (v) => {
+    const items = [...new Set(v.split(',').map((t) => t.trim()).filter(Boolean))];
+    if (items.length === 0) return undefined;
+    return items.every((t) => /^[a-z0-9_]{1,50}$/.test(t)) ? items : BAD;
+  }),
   min_rent: numberParam('Min rent must be a number from 0 to 1000000.', 0, 1_000_000),
   max_rent: numberParam('Max rent must be a number from 0 to 1000000.', 0, 1_000_000),
   max_total: numberParam('Max total must be a number from 0 to 1000000.', 0, 1_000_000),
@@ -284,13 +290,19 @@ const housingBodySchema = z.object({
         message: 'Housing type must be one of: studio, private_apartment, shared_apartment, family_apartment.',
       }),
   ),
-  images: parseStringArray('Images'),
   amenities: parseStringArray('Amenities'),
 });
 
 export const CreateHousingInput = housingBodySchema;
 
-export const ListingInput = housingBodySchema.omit({ images: true, amenities: true }).extend({
+const AMENITY_IDS_MSG = { message: 'Amenity IDs must be a list of at most 100 UUIDs.' };
+
+export const ListingInput = housingBodySchema.omit({ amenities: true }).extend({
+  amenity_ids: z
+    .array(z.string(AMENITY_IDS_MSG).uuid(AMENITY_IDS_MSG), AMENITY_IDS_MSG)
+    .max(100, AMENITY_IDS_MSG)
+    .transform((ids) => [...new Set(ids.map((s) => s.toLowerCase()))])
+    .optional(),
   deposit: z
     .number({ message: 'Deposit must be a number.' })
     .min(0, { message: 'Deposit must be at least 0.' })
@@ -310,26 +322,7 @@ export const ListingPatch = ListingInput.partial().refine((v) => Object.keys(v).
 });
 export type ListingPatchFields = z.infer<typeof ListingPatch>;
 
-export const UpdateHousingInput = housingBodySchema.extend({
-  id: z.preprocess(
-    (val) => {
-      if (val === undefined || val === null) return undefined;
-      if (typeof val === 'string') return val.trim();
-      return val;
-    },
-    z
-      .string({ message: 'Housing ID is required.' })
-      .min(1, { message: 'Housing ID is required.' })
-      .uuid({ message: 'Housing ID must be a valid UUID.' }),
-  ),
-});
-
 export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): HousingDraft {
-  const images: HousingImageDraft[] = data.images.map((url, index) => ({
-    image_url: url,
-    display_order: index,
-  }));
-
   // The join table has a composite primary key, so a repeated amenity in the
   // payload would otherwise violate it and fail the whole request.
   const amenities: AmenityDraft[] = [];
@@ -353,10 +346,17 @@ export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): 
     size_m2: data.size_m2,
     description: data.description,
     housing_type: data.housing_type,
-    images,
     amenities,
   };
 }
 
 export type CreateHousingInputType = z.infer<typeof CreateHousingInput>;
-export type UpdateHousingInputType = z.infer<typeof UpdateHousingInput>;
+
+const IMAGE_IDS_MSG = { message: `Image IDs must be a list of at most ${MAX_IMAGES_PER_LISTING} UUIDs.` };
+
+export const ImageOrderInput = z.object({
+  image_ids: z
+    .array(z.string(IMAGE_IDS_MSG).uuid(IMAGE_IDS_MSG), IMAGE_IDS_MSG)
+    .max(MAX_IMAGES_PER_LISTING, IMAGE_IDS_MSG)
+    .transform((ids) => ids.map((s) => s.toLowerCase())),
+}, IMAGE_IDS_MSG);

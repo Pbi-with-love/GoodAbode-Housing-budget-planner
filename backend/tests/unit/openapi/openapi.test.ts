@@ -24,28 +24,10 @@ describe('openApiDocument HousingSummary', () => {
   });
 });
 
-describe('openApiDocument /api/housing-option', () => {
-  const path = openApiDocument.paths['/api/housing-option'] as Record<string, any>;
-
-  it('marks every v1 operation deprecated and names the v2 successor', () => {
-    for (const m of ['get', 'post', 'put', 'delete']) {
-      expect(path[m].deprecated, m).toBe(true);
-      expect(path[m].description, m).toContain('/api/listings');
-    }
-    const paths = openApiDocument.paths as Record<string, Record<string, any>>;
-    expect(paths['/api/listings']!.get.deprecated).toBeUndefined();
-    for (const m of ['get', 'patch', 'delete']) expect(paths['/api/listings/{id}']![m].deprecated, m).toBeUndefined();
-  });
-
-  it('has no user_id parameter', () => {
-    for (const m of ['get', 'post', 'put']) {
-      expect((path[m].parameters ?? []).some((p: { name: string }) => p.name === 'user_id')).toBe(false);
-    }
-  });
-
-  it('GET allows optional bearer auth and documents 401', () => {
-    expect(path.get.security).toEqual([{ bearer_auth: [] }, {}]);
-    expect(path.get.responses['401']).toBeDefined();
+describe('openApiDocument v1 removal', () => {
+  it('has no /api/housing-option path and no HousingUpdateInput schema', () => {
+    expect(openApiDocument.paths['/api/housing-option']).toBeUndefined();
+    expect((openApiDocument.components?.schemas as Record<string, unknown>).HousingUpdateInput).toBeUndefined();
   });
 });
 
@@ -69,17 +51,6 @@ describe('openApiDocument location writes', () => {
       expect(op.security).toEqual([{ bearer_auth: [] }]);
       expect(op.responses['401']).toBeDefined();
       expect(op.responses['403']).toBeDefined();
-    }
-  });
-});
-
-describe('openApiDocument housing writes', () => {
-  it('require bearer auth and document 401/403', () => {
-    const path = openApiDocument.paths['/api/housing-option'] as Record<string, any>;
-    for (const m of ['post', 'put', 'delete']) {
-      expect(path[m].security).toEqual([{ bearer_auth: [] }]);
-      expect(path[m].responses['401']).toBeDefined();
-      expect(path[m].responses['403']).toBeDefined();
     }
   });
 });
@@ -121,6 +92,20 @@ describe('openApiDocument listings paths', () => {
     expect(props).not.toContain('images');
     expect(props).not.toContain('amenities');
     expect(schemas.ListingPatch.required).toBeUndefined();
+  });
+
+  it('documents amenity_ids and the amenities filter', () => {
+    const a = schemas.ListingInput.properties.amenity_ids;
+    expect(a.type).toBe('array');
+    expect(a.items.format).toBe('uuid');
+    expect(a.maxItems).toBe(100);
+    expect(schemas.ListingInput.required).not.toContain('amenity_ids');
+    expect(schemas.ListingPatch.properties.amenity_ids).toBeDefined();
+    const param = paths['/api/listings']!.get.parameters.find((x: any) => x.name === 'amenities');
+    expect(param).toMatchObject({ in: 'query', schema: { type: 'string' } });
+    expect(param.required).not.toBe(true);
+    expect(ops.post.responses[400].description).toContain('unknown_amenity');
+    expect(ops.patch.responses[400].description).toContain('unknown_amenity');
   });
 
   it('/api/distance allows optional auth and documents 401', () => {

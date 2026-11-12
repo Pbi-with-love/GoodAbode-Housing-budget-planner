@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readOptionPage, readOptions } from "./housing";
+import { readListing, readOptionPage } from "./housing";
 
 const option = {
   id: "h1",
@@ -28,18 +28,22 @@ const option = {
   remaining: 70,
 };
 
-describe("readOptions", () => {
+function pageWith(items: unknown[]) {
+  return { items, page: 1, page_size: 100, total: items.length };
+}
+
+const invalidOption = "The server returned an invalid housing option.";
+
+describe("readListing", () => {
   it("accepts an option with budget_status", () => {
-    expect(readOptions({ options: [option] })).toEqual([option]);
+    expect(readListing(option)).toEqual(option);
   });
 
   it("rejects the legacy status field", () => {
     const legacy: Record<string, unknown> = { ...option };
     delete legacy.budget_status;
     legacy.status = "within";
-    expect(() => readOptions({ options: [legacy] })).toThrow(
-      "The server returned an invalid housing option.",
-    );
+    expect(readListing(legacy)).toBeNull();
   });
 
   it("accepts the listing lifecycle and owner fields", () => {
@@ -52,8 +56,79 @@ describe("readOptions", () => {
       published_at: "2026-01-03T00:00:00.000Z",
       created_at: "2026-01-02T03:04:05.000Z",
       updated_at: "2026-01-02T03:04:05.000Z",
+      cost_per_m2: 25.2,
     };
-    expect(readOptions({ options: [listing] })).toEqual([listing]);
+    expect(readListing(listing)).toEqual(listing);
+  });
+
+  it("rejects an unknown lifecycle status", () => {
+    expect(readListing({ ...option, status: "sold" })).toBeNull();
+  });
+
+  it("accepts a commute estimate", () => {
+    const listing = {
+      ...option,
+      commute: {
+        destination: {
+          id: "tuni",
+          institution: "Tampere University",
+          campus: "Hervanta",
+          display_name: "Hervanta campus",
+          address: "Korkeakoulunkatu 1",
+          latitude: 61.449,
+          longitude: 23.856,
+        },
+        distance_km: 2.1,
+        walking_minutes: 26,
+        cycling_minutes: 9,
+        transit_minutes: 12,
+      },
+    };
+    expect(readListing(listing)).toEqual(listing);
+  });
+});
+
+describe("readListing images", () => {
+  const image = {
+    id: "image-1",
+    urls: {
+      thumb: "https://example.com/1-thumb.webp",
+      medium: "https://example.com/1-medium.webp",
+      large: "https://example.com/1-large.webp",
+    },
+    width: 1920,
+    height: 1080,
+    display_order: 0,
+  };
+
+  it("accepts an option with one new-shape image", () => {
+    const withImage = { ...option, images: [image] };
+    expect(readListing(withImage)).toEqual(withImage);
+  });
+
+  it("rejects an image without urls.medium", () => {
+    const bad = {
+      ...option,
+      images: [
+        { ...image, urls: { thumb: image.urls.thumb, large: image.urls.large } },
+      ],
+    };
+    expect(() => readOptionPage(pageWith([bad]))).toThrow(invalidOption);
+  });
+
+  it("rejects the legacy image_url-only shape", () => {
+    const legacy = {
+      ...option,
+      images: [
+        {
+          id: "image-1",
+          housing_id: "h1",
+          image_url: "https://example.com/1.jpg",
+          display_order: 0,
+        },
+      ],
+    };
+    expect(() => readOptionPage(pageWith([legacy]))).toThrow(invalidOption);
   });
 });
 
@@ -74,7 +149,7 @@ describe("readOptionPage", () => {
     const bad: Record<string, unknown> = { ...option };
     delete bad.budget_status;
     expect(() => readOptionPage({ ...pageBody, items: [bad] })).toThrow(
-      "The server returned an invalid housing option.",
+      invalidOption,
     );
   });
 });

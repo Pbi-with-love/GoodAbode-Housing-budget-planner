@@ -14,7 +14,6 @@ const mockRepo = {
   list: vi.fn(),
   get: vi.fn(),
   create: vi.fn(),
-  update: vi.fn(),
   delete: vi.fn(),
   patch: vi.fn(),
   listPublished: vi.fn(),
@@ -292,34 +291,8 @@ describe('HousingService', () => {
     });
   });
 
-  describe('update()', () => {
-    it('validates input with id, calls repo.update, and returns option', async () => {
-      const option = makeSampleOption();
-      mockRepo.update.mockResolvedValue(option);
-
-      const result = await service.update(
-        validBody({ id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' }),
-      );
-
-      expect(mockRepo.update).toHaveBeenCalledOnce();
-      expect(result).toEqual(option);
-      expect(redisClient.del).toHaveBeenCalledWith('housing:a1b2c3d4-e5f6-7890-abcd-ef1234567890');
-    });
-
-    it('throws AppError 404 when not found', async () => {
-      mockRepo.update.mockResolvedValue(undefined);
-
-      await expect(
-        service.update(validBody({ id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })),
-      ).rejects.toThrow(AppError);
-
-      try {
-        await service.update(validBody({ id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' }));
-      } catch (err) {
-        expect(err).toBeInstanceOf(AppError);
-        expect((err as AppError).statusCode).toBe(404);
-      }
-    });
+  it('has no v1 update() method', () => {
+    expect((service as unknown as Record<string, unknown>).update).toBeUndefined();
   });
 
   describe('createListing()', () => {
@@ -330,10 +303,23 @@ describe('HousingService', () => {
         'l1',
       );
       const [draft, owner] = mockRepo.create.mock.calls[0]!;
-      expect(draft).toMatchObject({ images: [], amenities: [], deposit: 650, available_from: '2027-01-01' });
+      expect(draft).toMatchObject({ amenities: [], deposit: 650, available_from: '2027-01-01' });
+      expect(draft).not.toHaveProperty('images');
       expect(draft).not.toHaveProperty('status');
       expect(owner).toBe('l1');
       expect(redisClient.del).not.toHaveBeenCalled();
+    });
+
+    it('passes amenity_ids to the repository next to an empty amenities list', async () => {
+      mockRepo.create.mockResolvedValue(makeSampleOption());
+      const id = '11111111-1111-4111-8111-111111111111';
+      await service.createListing(validBody({ amenity_ids: [id] }), 'l1');
+      expect(mockRepo.create.mock.calls[0]![0]).toMatchObject({ amenity_ids: [id], amenities: [] });
+    });
+
+    it('rejects a malformed amenity id without calling the repository', async () => {
+      await expect(service.createListing(validBody({ amenity_ids: ['x'] }), 'l1')).rejects.toMatchObject({ statusCode: 400 });
+      expect(mockRepo.create).not.toHaveBeenCalled();
     });
 
     it('leaves deposit and available_from empty when missing', async () => {
@@ -360,6 +346,13 @@ describe('HousingService', () => {
       expect(mockRepo.patch).toHaveBeenCalledWith('id', { rent: 900 });
       expect(Object.keys(mockRepo.patch.mock.calls[0]![1])).toEqual(['rent']);
       expect(redisClient.del).toHaveBeenCalledWith('housing:id');
+    });
+
+    it('forwards amenity_ids', async () => {
+      mockRepo.patch.mockResolvedValue(makeSampleOption());
+      const id = '11111111-1111-4111-8111-111111111111';
+      await service.patch('h1', { amenity_ids: [id] });
+      expect(mockRepo.patch).toHaveBeenCalledWith('h1', { amenity_ids: [id] });
     });
 
     it('allows clearing a nullable field', async () => {
@@ -389,13 +382,18 @@ describe('HousingService', () => {
 
   describe('delete()', () => {
     it('delegates to repository and returns boolean', async () => {
-      mockRepo.delete.mockResolvedValue(true);
+      mockRepo.delete.mockResolvedValue([]);
 
       const result = await service.delete('opt-1');
 
       expect(mockRepo.delete).toHaveBeenCalledWith('opt-1');
       expect(result).toBe(true);
       expect(redisClient.del).toHaveBeenCalledWith('housing:opt-1');
+    });
+
+    it('returns false when the repository finds no listing', async () => {
+      mockRepo.delete.mockResolvedValue(undefined);
+      expect(await service.delete('opt-1')).toBe(false);
     });
   });
 });

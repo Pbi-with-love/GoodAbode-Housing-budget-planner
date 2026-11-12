@@ -288,3 +288,149 @@ describe('HousingRepository total_below and listPublishedPoints', () => {
     expect(calls.map((c) => squash(c.text))).toContain('(h.rent + h.utilities + h.internet) ASC, h.id');
   });
 });
+
+describe('HousingRepository amenity_ids', () => {
+  const A = '11111111-1111-4111-8111-111111111111';
+  const B = '22222222-2222-4222-8222-222222222222';
+  const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+  const draft = {
+    name: 'x', rent: 1, utilities: 1, internet: 1, bedrooms: 1, bathrooms: 1, size_m2: 1,
+    description: null, housing_type: 'studio', images: [], amenities: [],
+    location: { address: 'a', city: 'c', postal_code: 'p', country: 'FI', latitude: 1, longitude: 2 },
+  };
+
+  function makeAmenityRepo(rows: object[], known: string[]) {
+    const calls: { text: string; values: unknown[] }[] = [];
+    const state = { beginRejected: false };
+    const sql: any = Object.assign(
+      (strings: TemplateStringsArray | object, ...values: unknown[]) => {
+        if (!Array.isArray(strings) || !('raw' in strings)) return { __set: strings };
+        const text = squash((strings as TemplateStringsArray).join('?'));
+        calls.push({ text, values });
+        if (text.includes('INSERT INTO housing_amenities')) return Promise.resolve(known.map((amenity_id) => ({ amenity_id })));
+        return Promise.resolve(text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows);
+      },
+      {
+        array: (v: unknown[]) => v,
+        begin: async (fn: (tx: unknown) => Promise<unknown>) => {
+          try { return await fn(sql); } catch (e) { state.beginRejected = true; throw e; }
+        },
+      },
+    );
+    return { repo: new HousingRepository(sql as unknown as postgres.Sql), calls, state };
+  }
+  const writes = (calls: { text: string }[]) => calls.filter((c) => /(INSERT|DELETE)[^]*housing_amenities/.test(c.text));
+
+  it('create deletes then inserts the links after the listing row', async () => {
+    const { repo, calls } = makeAmenityRepo([baseRow], [A, B]);
+    await repo.create({ ...draft, amenity_ids: [A, B] } as never, 'o1');
+    const texts = calls.map((c) => c.text);
+    const iOpt = texts.findIndex((t) => t.includes('INSERT INTO housing_options'));
+    const iDel = texts.findIndex((t) => t.includes('DELETE FROM housing_amenities WHERE housing_id ='));
+    const iIns = texts.findIndex((t) => t.includes('INSERT INTO housing_amenities'));
+    expect(iOpt).toBeGreaterThanOrEqual(0);
+    expect(iDel).toBeGreaterThan(iOpt);
+    expect(iIns).toBeGreaterThan(iDel);
+    expect(texts[iIns]).toContain('FROM amenities a WHERE a.id = ANY(');
+    expect(texts[iIns]).toContain('::uuid[]');
+    expect(calls[iIns]!.values).toContainEqual([A, B]);
+  });
+
+  it.each([[undefined], [[]]])('create with amenity_ids %j runs no link write', async (ids) => {
+    const { repo, calls } = makeAmenityRepo([baseRow], []);
+    await repo.create({ ...draft, amenity_ids: ids } as never, 'o1');
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  it('patch with amenity_ids only bumps updated_at, then replaces links', async () => {
+    const { repo, calls } = makeAmenityRepo([baseRow], [A]);
+    await repo.patch('h1', { amenity_ids: [A] });
+    expect(calls.some((c) => c.text.includes('UPDATE housing_options SET updated_at = NOW()'))).toBe(true);
+    for (const c of calls) for (const v of c.values as { __set?: object }[]) expect(v?.__set ?? {}).not.toHaveProperty('amenity_ids');
+    const w = writes(calls).map((c) => c.text);
+    expect(w[0]).toContain('DELETE FROM housing_amenities');
+    expect(w[1]).toContain('INSERT INTO housing_amenities');
+  });
+
+  it('patch with [] clears without inserting', async () => {
+    const { repo, calls } = makeAmenityRepo([baseRow], []);
+    await repo.patch('h1', { amenity_ids: [] });
+    const w = writes(calls).map((c) => c.text);
+    expect(w).toHaveLength(1);
+    expect(w[0]).toContain('DELETE FROM housing_amenities');
+  });
+
+  it('patch without amenity_ids leaves links alone', async () => {
+    const { repo, calls } = makeAmenityRepo([baseRow], []);
+    await repo.patch('h1', { rent: 900 });
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  it('patch on a missing listing writes no links', async () => {
+    const { repo, calls } = makeAmenityRepo([], [A]);
+    expect(await repo.patch('h1', { amenity_ids: [A] })).toBeUndefined();
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  it('create rejects an unknown id and never reads the listing back', async () => {
+    const { repo, calls, state } = makeAmenityRepo([baseRow], [A]);
+    await expect(repo.create({ ...draft, amenity_ids: [A, B] } as never, 'o1')).rejects.toMatchObject({
+      statusCode: 400, code: 'unknown_amenity', message: `Amenity ${B} was not found.`,
+    });
+    expect(state.beginRejected).toBe(true);
+    expect(calls.some((c) => c.text.includes('WHERE h.id ='))).toBe(false);
+  });
+
+  it('patch rejects an unknown id inside the transaction', async () => {
+    const { repo, state } = makeAmenityRepo([baseRow], [A]);
+    await expect(repo.patch('h1', { amenity_ids: [A, B] })).rejects.toMatchObject({
+      statusCode: 400, code: 'unknown_amenity', message: `Amenity ${B} was not found.`,
+    });
+    expect(state.beginRejected).toBe(true);
+  });
+});
+
+describe('HousingRepository amenities filter', () => {
+  const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+  const F =
+    'AND h.id IN (SELECT ha.housing_id FROM housing_amenities ha JOIN amenities a ON a.id = ha.amenity_id WHERE a.key = ANY(?::text[]) GROUP BY ha.housing_id HAVING COUNT(*) = ?::int)';
+  const am = (calls: { text: string }[]) => calls.filter((c) => squash(c.text) === F);
+  const p = { page: 1, page_size: 20, sort: 'newest', amenities: ['wifi', 'sauna'] } as const;
+
+  it('filters the page and count queries', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished({ ...p });
+    expect(am(calls)).toHaveLength(2);
+    am(calls).forEach((c) => expect(c.values).toEqual([['wifi', 'sauna'], 2]));
+  });
+
+  it('filters the commute points query once', async () => {
+    const { repo, calls } = makeRepo([]);
+    await repo.listPublishedPoints({ ...p });
+    expect(am(calls)).toHaveLength(1);
+  });
+
+  it('adds nothing without amenities', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished({ page: 1, page_size: 20, sort: 'newest' });
+    expect(calls.some((c) => c.text.includes('HAVING COUNT(*)'))).toBe(false);
+  });
+});
+
+describe('HousingRepository v1 create/update write no images', () => {
+  const draft = {
+    id: 'h1', name: 'x', rent: 1, utilities: 1, internet: 1, bedrooms: 1, bathrooms: 1, size_m2: 1,
+    description: null, housing_type: 'studio', amenities: [],
+    location: { address: 'a', city: 'c', postal_code: 'p', country: 'FI', latitude: 1, longitude: 2 },
+  };
+  it('create issues no housing_images SQL', async () => {
+    const { repo, calls } = makeRepo([{ ...baseRow, id: 'h1' }]);
+    await repo.create(draft as never, 'o1');
+    expect(calls.some((c) => /INSERT INTO housing_images|DELETE FROM housing_images/.test(c.text))).toBe(false);
+  });
+  it('update issues no housing_images writes', async () => {
+    const { repo, calls } = makeRepo([{ ...baseRow, id: 'h1', location_id: 'l1' }]);
+    await repo.update(draft as never);
+    expect(calls.some((c) => /INSERT INTO housing_images|DELETE FROM housing_images/.test(c.text))).toBe(false);
+  });
+});

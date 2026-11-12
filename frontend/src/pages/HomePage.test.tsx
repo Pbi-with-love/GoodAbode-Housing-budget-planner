@@ -75,8 +75,13 @@ function makeOption(overrides: Partial<HousingOption> & { id: string }): Housing
     images: [
       {
         id: "img-1",
-        housing_id: overrides.id,
-        image_url: "https://example.com/1.jpg",
+        urls: {
+          thumb: "https://example.com/1-thumb.webp",
+          medium: "https://example.com/1-medium.webp",
+          large: "https://example.com/1-large.webp",
+        },
+        width: 1920,
+        height: 1080,
         display_order: 0,
       },
     ],

@@ -29,6 +29,8 @@ ENV HOST=0.0.0.0
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
+# Bundled demo photos; uploads are written to the same directory at runtime.
+COPY media ./media
 
 EXPOSE 3000
 

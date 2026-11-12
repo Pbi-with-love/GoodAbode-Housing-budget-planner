@@ -8,6 +8,7 @@ export default defineConfig({
     // Proxy /api to the Rust backend during development.
     proxy: {
       "/api": "http://127.0.0.1:3000",
+      "/media": "http://127.0.0.1:3000",
     },
   },
   test: {

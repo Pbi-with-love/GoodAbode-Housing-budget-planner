@@ -7,7 +7,9 @@
     "dev": "nodemon --watch src --ext ts --exec tsx src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "vitest"
+    "test": "vitest",
+    "media:demo": "tsx scripts/make-demo-images.ts",
+    "seed:demo-images": "tsx scripts/seed-demo-images.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.3.0",
