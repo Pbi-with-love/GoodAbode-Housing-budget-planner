@@ -24,28 +24,10 @@ describe('openApiDocument HousingSummary', () => {
   });
 });
 
-describe('openApiDocument /api/housing-option', () => {
-  const path = openApiDocument.paths['/api/housing-option'] as Record<string, any>;
-
-  it('marks every v1 operation deprecated and names the v2 successor', () => {
-    for (const m of ['get', 'post', 'put', 'delete']) {
-      expect(path[m].deprecated, m).toBe(true);
-      expect(path[m].description, m).toContain('/api/listings');
-    }
-    const paths = openApiDocument.paths as Record<string, Record<string, any>>;
-    expect(paths['/api/listings']!.get.deprecated).toBeUndefined();
-    for (const m of ['get', 'patch', 'delete']) expect(paths['/api/listings/{id}']![m].deprecated, m).toBeUndefined();
-  });
-
-  it('has no user_id parameter', () => {
-    for (const m of ['get', 'post', 'put']) {
-      expect((path[m].parameters ?? []).some((p: { name: string }) => p.name === 'user_id')).toBe(false);
-    }
-  });
-
-  it('GET allows optional bearer auth and documents 401', () => {
-    expect(path.get.security).toEqual([{ bearer_auth: [] }, {}]);
-    expect(path.get.responses['401']).toBeDefined();
+describe('openApiDocument v1 removal', () => {
+  it('has no /api/housing-option path and no HousingUpdateInput schema', () => {
+    expect(openApiDocument.paths['/api/housing-option']).toBeUndefined();
+    expect((openApiDocument.components?.schemas as Record<string, unknown>).HousingUpdateInput).toBeUndefined();
   });
 });
 
@@ -69,17 +51,6 @@ describe('openApiDocument location writes', () => {
       expect(op.security).toEqual([{ bearer_auth: [] }]);
       expect(op.responses['401']).toBeDefined();
       expect(op.responses['403']).toBeDefined();
-    }
-  });
-});
-
-describe('openApiDocument housing writes', () => {
-  it('require bearer auth and document 401/403', () => {
-    const path = openApiDocument.paths['/api/housing-option'] as Record<string, any>;
-    for (const m of ['post', 'put', 'delete']) {
-      expect(path[m].security).toEqual([{ bearer_auth: [] }]);
-      expect(path[m].responses['401']).toBeDefined();
-      expect(path[m].responses['403']).toBeDefined();
     }
   });
 });
