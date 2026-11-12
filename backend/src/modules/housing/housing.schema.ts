@@ -1,11 +1,23 @@
 import { z } from 'zod';
 import { roundToCents } from '../../shared/utils.js';
+import { PageQuery } from '../../shared/pagination.js';
 import type { HousingDraft, HousingImageDraft, AmenityDraft } from './housing.model.js';
 
 const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
 
 export const LISTING_SORTS = ['newest', 'price_asc', 'price_desc', 'size_desc'] as const;
 export type ListingSort = (typeof LISTING_SORTS)[number];
+
+export const ListingSearchQuery = PageQuery.extend({
+  sort: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .enum(LISTING_SORTS, {
+        errorMap: () => ({ message: 'Sort must be one of newest, price_asc, price_desc, size_desc.' }),
+      })
+      .default('newest'),
+  ),
+});
 
 function parseText(label: string) {
   return z
