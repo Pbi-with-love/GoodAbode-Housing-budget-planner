@@ -27,6 +27,16 @@ describe('openApiDocument HousingSummary', () => {
 describe('openApiDocument /api/housing-option', () => {
   const path = openApiDocument.paths['/api/housing-option'] as Record<string, any>;
 
+  it('marks every v1 operation deprecated and names the v2 successor', () => {
+    for (const m of ['get', 'post', 'put', 'delete']) {
+      expect(path[m].deprecated, m).toBe(true);
+      expect(path[m].description, m).toContain('/api/listings');
+    }
+    const paths = openApiDocument.paths as Record<string, Record<string, any>>;
+    expect(paths['/api/listings']!.get.deprecated).toBeUndefined();
+    for (const m of ['get', 'patch', 'delete']) expect(paths['/api/listings/{id}']![m].deprecated, m).toBeUndefined();
+  });
+
   it('has no user_id parameter', () => {
     for (const m of ['get', 'post', 'put']) {
       expect((path[m].parameters ?? []).some((p: { name: string }) => p.name === 'user_id')).toBe(false);
