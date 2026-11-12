@@ -39,6 +39,9 @@ export function createHousingRouter(
   router.post('/api/listings', ...writer, controller.createListing);
   router.patch('/api/listings/:id', ...writer, owner, controller.patchListing);
   router.delete('/api/listings/:id', ...writer, owner, controller.deleteListing);
+  for (const action of ['publish', 'mark-rented', 'archive'] as const) {
+    router.post(`/api/listings/:id/${action}`, ...writer, owner, controller.transitionListing(action));
+  }
 
   return router;
 }

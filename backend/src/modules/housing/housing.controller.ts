@@ -4,6 +4,7 @@ import { AppError } from '../../shared/errors.js';
 import type { HousingService } from './housing.service.js';
 import type { BudgetService } from '../budget/budget.service.js';
 import type { HousingOption } from './housing.model.js';
+import type { ListingAction } from './housing.model.js';
 import { canView, summarize } from './housing.model.js';
 import type { Destination } from '../destination/destination.model.js';
 import { estimate } from '../destination/destination.model.js';
@@ -105,6 +106,11 @@ export class HousingController {
       throw AppError.notFound('Housing option was not found.');
     }
     res.status(204).send();
+  };
+
+  transitionListing = (action: ListingAction) => async (req: Request, res: Response): Promise<void> => {
+    const option = await this.service.transition(req.params.id as string, action);
+    res.status(200).json(await this.one(option, req));
   };
 
   deleteHousingOption = async (req: Request, res: Response): Promise<void> => {
