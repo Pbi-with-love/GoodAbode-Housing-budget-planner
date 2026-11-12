@@ -44,7 +44,7 @@ describe('openApiDocument /api/account/avatar', () => {
 
   it('documents a multipart binary file and the error responses', () => {
     expect(put.requestBody.content['multipart/form-data'].schema.properties.file).toMatchObject({ type: 'string', format: 'binary' });
-    expect(Object.keys(put.responses)).toEqual(['200', '400', '401', '413', '415']);
+    expect(Object.keys(put.responses)).toEqual(['200', '400', '401', '404', '413', '415']);
   });
 });
 

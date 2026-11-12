@@ -862,6 +862,7 @@ registry.registerPath({
     200: { description: 'Updated user', content: { 'application/json': { schema: UserSchema } } },
     400: { description: 'Missing file or invalid multipart body', content: { 'application/json': { schema: ErrorSchema } } },
     401: { description: 'Unauthorized', content: { 'application/json': { schema: ErrorSchema } } },
+    404: { description: 'User was not found (not_found)', content: { 'application/json': { schema: ErrorSchema } } },
     413: { description: 'Image too large', content: { 'application/json': { schema: ErrorSchema } } },
     415: { description: 'Unsupported image type', content: { 'application/json': { schema: ErrorSchema } } },
   },
