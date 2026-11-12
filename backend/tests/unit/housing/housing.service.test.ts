@@ -18,10 +18,14 @@ const mockRepo = {
   delete: vi.fn(),
   patch: vi.fn(),
   listPublished: vi.fn(),
+  listByIds: vi.fn(),
+  listPublishedPoints: vi.fn(),
 };
 
 const { redisClient } = await import('../../../src/infrastructure/redis.js');
 const { HousingService } = await import('../../../src/modules/housing/housing.service.js');
+const { DestinationService } = await import('../../../src/modules/destination/destination.service.js');
+const { estimate } = await import('../../../src/modules/destination/destination.model.js');
 
 function makeSampleOption(overrides: Partial<HousingOption> = {}): HousingOption {
   return {
@@ -80,7 +84,7 @@ describe('HousingService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new HousingService(mockRepo as any);
+    service = new HousingService(mockRepo as any, new DestinationService());
   });
 
   describe('list()', () => {
@@ -136,9 +140,80 @@ describe('HousingService', () => {
       );
     });
 
+    describe('destination and budget', () => {
+      const lat = (km: number) => 61.4499047 + km / 111.19;
+      const pt = (id: string, km: number) => ({ id, latitude: lat(km), longitude: 23.8560083 });
+      const far = pt('far', 20), near = pt('near', 1), mid = pt('mid', 5);
+      beforeEach(() => {
+        mockRepo.listPublishedPoints.mockResolvedValue([far, near, mid]);
+        mockRepo.listByIds.mockImplementation(async (ids: string[]) => ids.map((id) => makeSampleOption({ id })));
+      });
+      const askedIds = () => mockRepo.listByIds.mock.calls.map((c) => c[0]);
+
+      it('adds commute to every item on the SQL path', async () => {
+        mockRepo.listPublished.mockResolvedValue({ items: [makeSampleOption()], total: 1 });
+        const res = await service.search({ destination: 'tamk-main' });
+        const dest = new DestinationService().get('tamk-main')!;
+        expect(res.items[0]!.commute).toEqual(estimate(res.items[0]!.location, dest));
+        expect(mockRepo.listPublishedPoints).not.toHaveBeenCalled();
+      });
+
+      it('adds no commute key without a destination', async () => {
+        mockRepo.listPublished.mockResolvedValue({ items: [makeSampleOption()], total: 1 });
+        expect('commute' in (await service.search({})).items[0]!).toBe(false);
+      });
+
+      it('404s an unknown destination', async () => {
+        await expect(service.search({ destination: 'nowhere' })).rejects.toMatchObject({ statusCode: 404, message: 'Destination was not found.' });
+        expect(mockRepo.listPublished).not.toHaveBeenCalled();
+      });
+
+      it('401s within_budget without a user', async () => {
+        await expect(service.search({ within_budget: 'true' })).rejects.toMatchObject({ statusCode: 401, code: 'unauthorized', message: 'Log in to filter by budget.' });
+      });
+
+      it('returns an empty page for a user without budget', async () => {
+        expect(await service.search({ within_budget: 'true' }, { budget: undefined })).toEqual({ items: [], page: 1, page_size: 20, total: 0 });
+        expect(mockRepo.listPublished).not.toHaveBeenCalled();
+      });
+
+      it('passes total_below only when within_budget=true', async () => {
+        mockRepo.listPublished.mockResolvedValue({ items: [], total: 0 });
+        await service.search({ within_budget: 'true' }, { budget: 1000 });
+        expect(mockRepo.listPublished).toHaveBeenLastCalledWith(expect.objectContaining({ total_below: 1000 }));
+        await service.search({ within_budget: 'false' }, { budget: 1000 });
+        expect(mockRepo.listPublished.mock.lastCall![0].total_below).toBeUndefined();
+      });
+
+      it('sorts by commute', async () => {
+        const res = await service.search({ destination: 'tuni-hervanta', sort: 'commute' });
+        expect(askedIds()).toEqual([['near', 'mid', 'far']]);
+        expect(res.total).toBe(3);
+        expect(res.items[0]!.commute).toBeDefined();
+        expect(mockRepo.listPublished).not.toHaveBeenCalled();
+      });
+
+      it('filters by max_commute_min keeping newest order', async () => {
+        const res = await service.search({ destination: 'tuni-hervanta', max_commute_min: '30' });
+        expect(res.total).toBe(2);
+        expect(askedIds()).toEqual([['near', 'mid']]);
+      });
+
+      it('pages the commute-sorted ids', async () => {
+        const q = { destination: 'tuni-hervanta', sort: 'commute', page_size: '2' };
+        const p2 = await service.search({ ...q, page: '2' });
+        expect(askedIds()).toEqual([['far']]);
+        expect(p2).toMatchObject({ page: 2, total: 3 });
+        mockRepo.listByIds.mockClear();
+        const p3 = await service.search({ ...q, page: '3' });
+        expect(p3).toMatchObject({ items: [], total: 3 });
+        expect(mockRepo.listByIds).not.toHaveBeenCalled();
+      });
+    });
+
     it.each([
       [{ bbox: '1,2,3' }, 'Bbox must be minLng,minLat,maxLng,maxLat with longitudes from -180 to 180, latitudes from -90 to 90 and min <= max.'],
-      [{ sort: 'commute' }, 'Sort must be one of newest, price_asc, price_desc, size_desc.'],
+      [{ sort: 'commute' }, 'Sort by commute needs a destination.'],
       [{ page_size: '101' }, 'Page size must be a whole number from 1 to 100.'],
     ])('rejects %o', async (query, message) => {
       await expect(service.search(query)).rejects.toMatchObject({ statusCode: 400, message });

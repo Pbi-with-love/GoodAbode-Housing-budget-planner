@@ -259,3 +259,39 @@ describe('ListingSearchQuery filters', () => {
     expect(ListingSearchQuery.safeParse({ min_rent: '400', max_rent: '400' }).success).toBe(true);
   });
 });
+
+describe('ListingSearchQuery destination', () => {
+  const msg = (q: object) => {
+    const r = ListingSearchQuery.safeParse(q);
+    return r.success ? null : r.error.errors[0]!.message;
+  };
+
+  it('defaults to undefined', () => {
+    const q = ListingSearchQuery.parse({});
+    expect([q.destination, q.max_commute_min, q.within_budget, q.sort]).toEqual([undefined, undefined, undefined, 'newest']);
+  });
+
+  it('parses valid values', () => {
+    expect(
+      ListingSearchQuery.parse({ destination: ' tuni-hervanta ', max_commute_min: '30', within_budget: 'true', sort: 'commute' }),
+    ).toMatchObject({ destination: 'tuni-hervanta', max_commute_min: 30, within_budget: true, sort: 'commute' });
+    expect(ListingSearchQuery.parse({ within_budget: 'false' }).within_budget).toBe(false);
+    const q = ListingSearchQuery.parse({ destination: '', max_commute_min: '', within_budget: '' });
+    expect([q.destination, q.max_commute_min, q.within_budget]).toEqual([undefined, undefined, undefined]);
+  });
+
+  const DEST = 'Destination must be text of at most 100 characters.';
+  const MAX = 'Max commute must be a whole number from 1 to 300.';
+  const WB = 'Within budget must be true or false.';
+  it.each([
+    [{ destination: 'x'.repeat(101) }, DEST],
+    [{ destination: ['a', 'b'] }, DEST],
+    ...['0', '301', '2.5', 'abc'].map((v) => [{ destination: 'tamk-main', max_commute_min: v }, MAX] as [object, string]),
+    ...['yes', '1', ['true', 'true']].map((v) => [{ within_budget: v }, WB] as [object, string]),
+    [{ sort: 'distance' }, 'Sort must be one of newest, price_asc, price_desc, size_desc, commute.'],
+    [{ max_commute_min: '30' }, 'Max commute needs a destination.'],
+    [{ sort: 'commute' }, 'Sort by commute needs a destination.'],
+  ] as [object, string][])('rejects %j', (q, m) => {
+    expect(msg(q)).toBe(m);
+  });
+});

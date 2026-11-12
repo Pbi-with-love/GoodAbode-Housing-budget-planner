@@ -16,6 +16,7 @@ vi.mock('../../../src/infrastructure/redis.js', () => ({
 }));
 const { redisClient } = await import('../../../src/infrastructure/redis.js');
 const { HousingService } = await import('../../../src/modules/housing/housing.service.js');
+const { DestinationService } = await import('../../../src/modules/destination/destination.service.js');
 
 const baseRow = {
   id: 'h1',
@@ -92,7 +93,7 @@ describe('HousingRepository.transition', () => {
 
 describe('HousingService.transition', () => {
   const mockRepo = { transition: vi.fn(), get: vi.fn() };
-  const service = new HousingService(mockRepo as any);
+  const service = new HousingService(mockRepo as any, new DestinationService());
   const opt = (status = 'draft') => ({ id: 'opt-1', status }) as any;
   beforeEach(() => { vi.clearAllMocks(); });
 

@@ -5,7 +5,7 @@ import type { HousingDraft, HousingImageDraft, AmenityDraft } from './housing.mo
 
 export const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
 
-export const LISTING_SORTS = ['newest', 'price_asc', 'price_desc', 'size_desc'] as const;
+export const LISTING_SORTS = ['newest', 'price_asc', 'price_desc', 'size_desc', 'commute'] as const;
 export type ListingSort = (typeof LISTING_SORTS)[number];
 
 const BAD = Symbol('bad');
@@ -39,9 +39,17 @@ export const ListingSearchQuery = PageQuery.extend({
     (v) => (v === '' ? undefined : v),
     z
       .enum(LISTING_SORTS, {
-        errorMap: () => ({ message: 'Sort must be one of newest, price_asc, price_desc, size_desc.' }),
+        errorMap: () => ({ message: 'Sort must be one of newest, price_asc, price_desc, size_desc, commute.' }),
       })
       .default('newest'),
+  ),
+  destination: filterParam<string>('Destination must be text of at most 100 characters.', (v) => {
+    const t = v.trim();
+    return t === '' ? undefined : t.length > 100 ? BAD : t;
+  }),
+  max_commute_min: numberParam('Max commute must be a whole number from 1 to 300.', 1, 300, true),
+  within_budget: filterParam<boolean>('Within budget must be true or false.', (v) =>
+    v === 'true' ? true : v === 'false' ? false : BAD,
   ),
   city: filterParam<string>('City must be text of at most 100 characters.', (v) => {
     const t = v.trim();
@@ -79,6 +87,12 @@ export const ListingSearchQuery = PageQuery.extend({
     },
   ),
 }).superRefine((q, ctx) => {
+  if (q.destination === undefined && q.max_commute_min !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Max commute needs a destination.' });
+  }
+  if (q.destination === undefined && q.sort === 'commute') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Sort by commute needs a destination.' });
+  }
   if (q.min_rent !== undefined && q.max_rent !== undefined && q.min_rent > q.max_rent) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Min rent must not be greater than max rent.' });
   }
