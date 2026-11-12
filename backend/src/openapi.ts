@@ -652,7 +652,8 @@ registry.registerPath({
   method: 'post',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Create a new housing option',
+  description: 'Create a new housing option (landlord or admin; created as a draft owned by the caller)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     body: {
       content: { 'application/json': { schema: HousingInputSchema } },
@@ -667,6 +668,8 @@ registry.registerPath({
       description: 'Validation error',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
   },
 });
 
@@ -674,7 +677,8 @@ registry.registerPath({
   method: 'put',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Update an existing housing option',
+  description: 'Update an existing housing option (landlord or admin; owner or admin)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     body: {
       content: { 'application/json': { schema: HousingUpdateInputSchema } },
@@ -693,6 +697,8 @@ registry.registerPath({
       description: 'Housing option not found',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
   },
 });
 
@@ -700,7 +706,8 @@ registry.registerPath({
   method: 'delete',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Delete a housing option by ID',
+  description: 'Delete a housing option by ID (landlord or admin; owner or admin)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     query: z.object({
       id: z.string().uuid().openapi({ description: 'Housing option ID to delete' }),
@@ -708,6 +715,9 @@ registry.registerPath({
   },
   responses: {
     204: { description: 'Housing option deleted' },
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
+
     400: {
       description: 'Missing ID',
       content: { 'application/json': { schema: ErrorSchema } },

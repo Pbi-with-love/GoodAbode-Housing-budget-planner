@@ -62,3 +62,14 @@ describe('openApiDocument location writes', () => {
     }
   });
 });
+
+describe('openApiDocument housing writes', () => {
+  it('require bearer auth and document 401/403', () => {
+    const path = openApiDocument.paths['/api/housing-option'] as Record<string, any>;
+    for (const m of ['post', 'put', 'delete']) {
+      expect(path[m].security).toEqual([{ bearer_auth: [] }]);
+      expect(path[m].responses['401']).toBeDefined();
+      expect(path[m].responses['403']).toBeDefined();
+    }
+  });
+});

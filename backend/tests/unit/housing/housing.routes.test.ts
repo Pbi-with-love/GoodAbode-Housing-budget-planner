@@ -16,23 +16,33 @@ const option = {
 
 function setup() {
   const authenticate = vi.fn(async (token: string) => {
-    if (token === 'good') {
-      return { id: 'u1', name: 'n', email: 'e', role: 'tenant', created_at: new Date().toISOString() };
+    const u: Record<string, [string, string]> = {
+      good: ['u1', 'tenant'], tenant: ['t1', 'tenant'], landlord: ['l1', 'landlord'], other: ['l2', 'landlord'], admin: ['a1', 'admin'],
+    };
+    if (u[token]) {
+      return { id: u[token][0], name: 'n', email: 'e', role: u[token][1], created_at: new Date().toISOString() };
     }
     throw AppError.unauthorized('Session was not found or has expired.', 'session_invalid');
   });
   const stubAuth = { authenticate } as never;
   const amountFor = vi.fn().mockResolvedValue(1000);
+  const service = {
+    list: vi.fn().mockResolvedValue([option]),
+    create: vi.fn().mockResolvedValue(option),
+    update: vi.fn().mockResolvedValue(option),
+    delete: vi.fn().mockResolvedValue(true),
+  };
+  const housing = { get: vi.fn() };
   const controller = new HousingController(
-    { list: vi.fn().mockResolvedValue([option]) } as never,
+    service as never,
     { amountFor } as never,
     new DestinationService(),
   );
   const app = express();
   app.use(express.json());
-  app.use(createHousingRouter(controller, createAuthMiddleware(stubAuth), createOptionalAuthMiddleware(stubAuth)));
+  app.use(createHousingRouter(controller, createAuthMiddleware(stubAuth), createOptionalAuthMiddleware(stubAuth), housing as never));
   app.use(errorHandler);
-  return { app, authenticate, amountFor };
+  return { app, authenticate, amountFor, service, housing };
 }
 
 describe('GET /api/housing-option optional auth', () => {
@@ -62,5 +72,62 @@ describe('GET /api/housing-option optional auth', () => {
     const res = await request(app).get('/api/housing-option?user_id=22222222-2222-4222-8222-222222222222');
     expect(res.status).toBe(200);
     expect(amountFor).not.toHaveBeenCalled();
+  });
+});
+
+const ID = '11111111-1111-4111-8111-111111111111';
+const putBody = { ...option, id: ID, location: undefined, location_id: undefined, address: 'a' };
+
+describe('POST /api/housing-option', () => {
+  it.each([[undefined, 401], ['tenant', 403], ['landlord', 201], ['admin', 201]] as const)('token %s -> %i', async (token, status) => {
+    const { app, service } = setup();
+    const req = request(app).post('/api/housing-option');
+    if (token) req.set('Authorization', `Bearer ${token}`);
+    const res = await req.send({ x: 1 });
+    expect(res.status).toBe(status);
+    if (status === 201) expect(service.create).toHaveBeenCalledWith({ x: 1 }, token === 'admin' ? 'a1' : 'l1');
+    else expect(service.create).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  ['put', '/api/housing-option', 'update', 200],
+  ['delete', `/api/housing-option?id=${ID}`, 'delete', 204],
+] as const)('%s /api/housing-option', (method, url, fn, ok) => {
+  const run = async (token: string | undefined, status: string) => {
+    const t = setup();
+    t.housing.get.mockResolvedValue({ ...option, id: ID, owner: { id: 'l1' }, status });
+    const req = request(t.app)[method](url);
+    if (token) req.set('Authorization', `Bearer ${token}`);
+    const res = await req.send(method === 'put' ? putBody : undefined);
+    return { res, ...t };
+  };
+
+  it('401 without token', async () => {
+    const { res, service } = await run(undefined, 'published');
+    expect(res.status).toBe(401);
+    expect(service[fn].mock.calls.length).toBe(0);
+  });
+  it('403 for a tenant without loading the listing', async () => {
+    const { res, service, housing } = await run('tenant', 'published');
+    expect(res.status).toBe(403);
+    expect(housing.get).not.toHaveBeenCalled();
+    expect(service[fn].mock.calls.length).toBe(0);
+  });
+  it('403 for a non-owner on a published listing', async () => {
+    const { res, service } = await run('other', 'published');
+    expect(res.status).toBe(403);
+    expect(service[fn].mock.calls.length).toBe(0);
+  });
+  it('404 for a non-owner on a draft', async () => {
+    const { res, service } = await run('other', 'draft');
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('not_found');
+    expect(service[fn].mock.calls.length).toBe(0);
+  });
+  it.each(['landlord', 'admin'])('%s succeeds', async (token) => {
+    const { res, service } = await run(token, 'draft');
+    expect(res.status).toBe(ok);
+    expect(service[fn].mock.calls.length).toBe(1);
   });
 });
