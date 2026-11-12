@@ -71,13 +71,13 @@ export class HousingService {
     });
   }
 
-  async create(body: unknown): Promise<HousingOption> {
+  async create(body: unknown, ownerId: string): Promise<HousingOption> {
     const result = CreateHousingInput.safeParse(body);
     if (!result.success) {
       throw AppError.badRequest(result.error.errors[0]!.message);
     }
     const draft = toDraft(result.data);
-    const option = await this.repository.create(draft);
+    const option = await this.repository.create(draft, ownerId);
 
     try {
       await redisClient.del(HOUSING_LIST_KEY);

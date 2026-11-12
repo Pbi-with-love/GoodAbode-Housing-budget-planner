@@ -77,7 +77,7 @@ app.use(createDestinationRouter(destinationController));
 app.use(createAuthRouter(authController, authenticate));
 app.use(createLocationRouter(locationController, authenticate));
 app.use(createBudgetRouter(budgetController, authenticate));
-app.use(createHousingRouter(housingController, authenticate, optionalAuth));
+app.use(createHousingRouter(housingController, authenticate, optionalAuth, housingService));
 app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
 app.use(createAmenitiesRouter(amenitiesController, authenticate));

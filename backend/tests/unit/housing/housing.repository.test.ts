@@ -32,15 +32,17 @@ const baseRow = {
 
 function makeRepo(rows: object[]) {
   const queries: string[] = [];
-  const sql = Object.assign(
-    async (strings: TemplateStringsArray) => {
+  const calls: { text: string; values: unknown[] }[] = [];
+  const sql: any = Object.assign(
+    async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const text = strings.join('?');
       queries.push(text);
+      calls.push({ text, values });
       return text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows;
     },
-    { array: (v: unknown[]) => v },
+    { array: (v: unknown[]) => v, begin: (fn: (tx: unknown) => unknown) => fn(sql) },
   );
-  return { repo: new HousingRepository(sql as unknown as postgres.Sql), queries };
+  return { repo: new HousingRepository(sql as unknown as postgres.Sql), queries, calls };
 }
 
 describe('HousingRepository listing fields', () => {
@@ -87,5 +89,23 @@ describe('HousingRepository listing fields', () => {
       expect(q).toContain("status = 'published'");
       expect(q).not.toMatch(/\b(email|password_hash|phone|avatar_key|role)\b/);
     }
+  });
+});
+
+describe('HousingRepository.create', () => {
+  it('create inserts the owner and draft status', async () => {
+    const { repo, calls } = makeRepo([{ ...baseRow, id: 'h1' }]);
+    await repo.create(
+      {
+        name: 'x', rent: 1, utilities: 1, internet: 1, bedrooms: 1, bathrooms: 1, size_m2: 1,
+        description: null, housing_type: 'studio', images: [], amenities: [],
+        location: { address: 'a', city: 'c', postal_code: 'p', country: 'FI', latitude: 1, longitude: 2 },
+      } as never,
+      'owner-1',
+    );
+    const insert = calls.find((c) => c.text.includes('INSERT INTO housing_options'))!;
+    expect(insert.text).toContain('owner_id');
+    expect(insert.text).toContain('status');
+    expect(insert.values).toEqual(expect.arrayContaining(['owner-1', 'draft']));
   });
 });
