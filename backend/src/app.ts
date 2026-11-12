@@ -49,7 +49,7 @@ const budgetController = new BudgetController(budgetService);
 const destinationService = new DestinationService();
 
 // --- Housing wiring ---
-const housingRepo = new HousingRepository(sql);
+const housingRepo = new HousingRepository(sql, storage);
 const housingService = new HousingService(housingRepo, destinationService);
 const housingController = new HousingController(housingService, budgetService, destinationService);
 const destinationController = new DestinationController(destinationService, housingService);

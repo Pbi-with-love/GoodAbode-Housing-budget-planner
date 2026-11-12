@@ -416,3 +416,21 @@ describe('HousingRepository amenities filter', () => {
     expect(calls.some((c) => c.text.includes('HAVING COUNT(*)'))).toBe(false);
   });
 });
+
+describe('HousingRepository v1 create/update write no images', () => {
+  const draft = {
+    id: 'h1', name: 'x', rent: 1, utilities: 1, internet: 1, bedrooms: 1, bathrooms: 1, size_m2: 1,
+    description: null, housing_type: 'studio', amenities: [],
+    location: { address: 'a', city: 'c', postal_code: 'p', country: 'FI', latitude: 1, longitude: 2 },
+  };
+  it('create issues no housing_images SQL', async () => {
+    const { repo, calls } = makeRepo([{ ...baseRow, id: 'h1' }]);
+    await repo.create(draft as never, 'o1');
+    expect(calls.some((c) => /INSERT INTO housing_images|DELETE FROM housing_images/.test(c.text))).toBe(false);
+  });
+  it('update issues no housing_images writes', async () => {
+    const { repo, calls } = makeRepo([{ ...baseRow, id: 'h1', location_id: 'l1' }]);
+    await repo.update(draft as never);
+    expect(calls.some((c) => /INSERT INTO housing_images|DELETE FROM housing_images/.test(c.text))).toBe(false);
+  });
+});

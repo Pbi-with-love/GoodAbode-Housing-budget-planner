@@ -330,7 +330,8 @@ describe('HousingService', () => {
         'l1',
       );
       const [draft, owner] = mockRepo.create.mock.calls[0]!;
-      expect(draft).toMatchObject({ images: [], amenities: [], deposit: 650, available_from: '2027-01-01' });
+      expect(draft).toMatchObject({ amenities: [], deposit: 650, available_from: '2027-01-01' });
+      expect(draft).not.toHaveProperty('images');
       expect(draft).not.toHaveProperty('status');
       expect(owner).toBe('l1');
       expect(redisClient.del).not.toHaveBeenCalled();

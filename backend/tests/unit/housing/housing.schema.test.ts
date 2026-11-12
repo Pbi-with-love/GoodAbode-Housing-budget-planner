@@ -53,13 +53,10 @@ describe('CreateHousingInput', () => {
     }
   });
 
-  it('defaults images to [] when omitted', () => {
-    const { images: _, ...input } = validInput();
-    const result = CreateHousingInput.safeParse(input);
+  it('ignores images', () => {
+    const result = CreateHousingInput.safeParse({ ...validInput(), images: ['https://x'] });
     expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.images).toEqual([]);
-    }
+    if (result.success) expect('images' in result.data).toBe(false);
   });
 
   it('defaults amenities to [] when omitted', () => {
@@ -167,14 +164,8 @@ describe('UpdateHousingInput', () => {
 });
 
 describe('toDraft()', () => {
-  it('converts images string array to HousingImageDraft[] with display_order = index', () => {
-    const input = validInput();
-    const parsed = CreateHousingInput.parse(input);
-    const draft = toDraft(parsed);
-
-    expect(draft.images).toEqual([
-      { image_url: 'https://example.com/img1.jpg', display_order: 0 },
-    ]);
+  it('has no images key', () => {
+    expect(toDraft(CreateHousingInput.parse(validInput()))).not.toHaveProperty('images');
   });
 
   it('converts amenities string array to AmenityDraft[]', () => {

@@ -1,4 +1,4 @@
-import { total, summarize, canView } from '../../../src/modules/housing/housing.model.js';
+import { total, summarize, canView, toListingImage } from '../../../src/modules/housing/housing.model.js';
 import type { HousingOption } from '../../../src/modules/housing/housing.model.js';
 
 function makeOption(overrides: Partial<HousingOption> = {}): HousingOption {
@@ -152,5 +152,25 @@ describe('canView()', () => {
     expect(canView(draft, undefined)).toBe(false);
     expect(canView(draft, tenant)).toBe(false);
     expect(canView(draft, admin)).toBe(true);
+  });
+});
+
+describe('toListingImage', () => {
+  it('builds the three variant urls from storage_key', () => {
+    const img = toListingImage(
+      { publicUrl: (k: string) => 'https://m.test/' + k },
+      { id: 'i1', storage_key: 'listings/h1/i1', width: 1920, height: 1080, display_order: 0 },
+    );
+    expect(img).toEqual({
+      id: 'i1',
+      urls: {
+        thumb: 'https://m.test/listings/h1/i1-thumb.webp',
+        medium: 'https://m.test/listings/h1/i1-medium.webp',
+        large: 'https://m.test/listings/h1/i1-large.webp',
+      },
+      width: 1920,
+      height: 1080,
+      display_order: 0,
+    });
   });
 });

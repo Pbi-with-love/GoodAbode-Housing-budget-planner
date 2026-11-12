@@ -138,7 +138,7 @@ export class HousingService {
       throw AppError.badRequest(result.error.errors[0]!.message);
     }
     const option = await this.repository.create(
-      { ...result.data, images: [], amenities: [] },
+      { ...result.data, amenities: [] },
       ownerId,
     );
 

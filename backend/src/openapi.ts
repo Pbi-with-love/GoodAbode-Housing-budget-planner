@@ -87,12 +87,16 @@ const CatalogueAmenitySchema = registry.register(
   }),
 );
 
-const HousingImageSchema = z.object({
-  id: z.string().uuid(),
-  housing_id: z.string().uuid(),
-  image_url: z.string(),
-  display_order: z.number().int(),
-});
+const HousingImageSchema = registry.register(
+  'ListingImage',
+  z.object({
+    id: z.string().uuid(),
+    urls: z.object({ thumb: z.string(), medium: z.string(), large: z.string() }),
+    width: z.number().int(),
+    height: z.number().int(),
+    display_order: z.number().int().openapi({ description: '0 = cover' }),
+  }),
+);
 
 const DestinationSchema = registry.register(
   'Destination',
@@ -182,7 +186,6 @@ const HousingInputSchema = registry.register(
     size_m2: z.number().positive(),
     description: z.string().nullable().optional(),
     housing_type: z.enum(['studio', 'private_apartment', 'shared_apartment', 'family_apartment']),
-    images: z.array(z.string()).optional(),
     amenities: z.array(z.string()).optional(),
   }),
 );
@@ -196,7 +199,7 @@ const HousingUpdateInputSchema = registry.register(
 
 const ListingInputSchema = registry.register(
   'ListingInput',
-  HousingInputSchema.omit({ images: true, amenities: true }).extend({
+  HousingInputSchema.omit({ amenities: true }).extend({
     amenity_ids: z.array(z.string().uuid()).max(100).optional().openapi({
       description: 'Amenity catalogue ids; on PATCH replaces the whole set',
     }),

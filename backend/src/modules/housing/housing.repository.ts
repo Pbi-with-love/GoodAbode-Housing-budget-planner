@@ -4,9 +4,12 @@ import type {
   HousingOption,
   HousingDraft,
   HousingImage,
+  ImageRecord,
   Amenity,
   ListingStatus,
 } from './housing.model.js';
+import { toListingImage } from './housing.model.js';
+import type { StorageDriver } from '../media/index.js';
 import type { ListingPatchFields, ListingSearch, ListingSort } from './housing.schema.js';
 import { AppError } from '../../shared/errors.js';
 import { offsetOf } from '../../shared/pagination.js';
@@ -42,12 +45,7 @@ interface HousingRow {
   owner_listing_count: number;
 }
 
-interface ImageRow {
-  id: string;
-  housing_id: string;
-  image_url: string;
-  display_order: number;
-}
+type ImageRow = { housing_id: string } & ImageRecord;
 
 interface AmenityRow {
   housing_id: string;
@@ -112,7 +110,10 @@ function toHousingOption(
 export type ListingFilters = ListingSearch & { total_below?: number };
 
 export class HousingRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  constructor(
+    private readonly sql: postgres.Sql,
+    private readonly storage: Pick<StorageDriver, 'publicUrl'>,
+  ) {}
 
   /** Loads the images of many options in one query instead of one query per option. */
   private async loadImagesFor(housingIds: string[]): Promise<Map<string, HousingImage[]>> {
@@ -122,19 +123,14 @@ export class HousingRepository {
     }
 
     const rows = await this.sql<ImageRow[]>`
-      SELECT id, housing_id, image_url, display_order
+      SELECT id, housing_id, storage_key, width, height, display_order
       FROM housing_images
       WHERE housing_id = ANY(${this.sql.array(housingIds)}::uuid[])
       ORDER BY housing_id, display_order, id
     `;
     for (const row of rows) {
       const images = grouped.get(row.housing_id) ?? [];
-      images.push({
-        id: row.id,
-        housing_id: row.housing_id,
-        image_url: row.image_url,
-        display_order: row.display_order,
-      });
+      images.push(toListingImage(this.storage, row));
       grouped.set(row.housing_id, images);
     }
     return grouped;
@@ -380,14 +376,6 @@ export class HousingRepository {
         )
       `;
 
-      // 3. Insert images
-      for (const image of draft.images) {
-        await tx`
-          INSERT INTO housing_images (id, housing_id, image_url, display_order)
-          VALUES (${crypto.randomUUID()}, ${housingId}, ${image.image_url}, ${image.display_order})
-        `;
-      }
-
       // 4. Handle amenities
       for (const amenity of draft.amenities) {
         const amenityRows = await tx<{ id: string }[]>`
@@ -505,17 +493,6 @@ export class HousingRepository {
             updated_at = NOW()
         WHERE id = ${housingId}
       `;
-
-      // 4. Delete old images
-      await tx`DELETE FROM housing_images WHERE housing_id = ${housingId}`;
-
-      // 5. Insert new images
-      for (const image of draft.images) {
-        await tx`
-          INSERT INTO housing_images (id, housing_id, image_url, display_order)
-          VALUES (${crypto.randomUUID()}, ${housingId}, ${image.image_url}, ${image.display_order})
-        `;
-      }
 
       // 6. Delete old amenity associations
       await tx`DELETE FROM housing_amenities WHERE housing_id = ${housingId}`;
