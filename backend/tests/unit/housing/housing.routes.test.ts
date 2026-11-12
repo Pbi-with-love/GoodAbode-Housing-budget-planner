@@ -191,7 +191,8 @@ describe('/api/listings', () => {
       expect(res.body).toMatchObject({ page: 1, page_size: 20, total: 1 });
       expect(res.body.options).toBeUndefined();
       expect(res.body.items[0].budget_status).toBe('no_budget');
-      expect(t.service.search).toHaveBeenCalledWith(expect.objectContaining({ sort: 'price_asc' }));
+      expect(t.service.search).toHaveBeenCalledWith(expect.objectContaining({ sort: 'price_asc' }), undefined);
+      expect(t.amountFor).not.toHaveBeenCalled();
     });
 
     it('uses the signed-in budget and rejects a bad token', async () => {
@@ -201,6 +202,30 @@ describe('/api/listings', () => {
       const bad = await get(setup(), 'bad', '/api/listings');
       expect(bad.status).toBe(401);
       expect(bad.body.code).toBe('session_invalid');
+    });
+
+    it('passes the session budget to search with a single lookup', async () => {
+      const t = setup();
+      await get(t, 'good', '/api/listings');
+      expect(t.service.search).toHaveBeenCalledWith(expect.anything(), { budget: 1000 });
+      expect(t.amountFor).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps commute and sets budget_status', async () => {
+      const t = setup();
+      t.service.search.mockResolvedValue({ items: [{ ...option, commute: { distance_km: 1 } }], page: 1, page_size: 20, total: 1 });
+      const res = await get(t, 'good', '/api/listings?destination=tamk-main');
+      expect(res.body.items[0].commute).toEqual({ distance_km: 1 });
+      expect(res.body.items[0].budget_status).toBe('within');
+    });
+
+    it.each([
+      [AppError.unauthorized('Log in to filter by budget.'), 401],
+      [AppError.notFound('Destination was not found.'), 404],
+    ])('passes through %s', async (err, status) => {
+      const t = setup();
+      t.service.search.mockRejectedValue(err);
+      expect((await get(t, undefined, '/api/listings')).status).toBe(status);
     });
 
     it('returns the service 400 message', async () => {

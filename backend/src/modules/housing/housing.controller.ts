@@ -81,8 +81,10 @@ export class HousingController {
   }
 
   searchListings = async (req: Request, res: Response): Promise<void> => {
-    const page = await this.service.search(req.query);
-    res.status(200).json({ ...page, items: await this.enrichOptions(page.items, req) });
+    const userId = (req as Partial<AuthenticatedRequest>).user?.id;
+    const budget = userId ? await this.budgetService.amountFor(userId) : undefined;
+    const page = await this.service.search(req.query, userId ? { budget } : undefined);
+    res.status(200).json({ ...page, items: page.items.map((o) => summarize(o, budget)) });
   };
 
   getListing = async (req: Request, res: Response): Promise<void> => {

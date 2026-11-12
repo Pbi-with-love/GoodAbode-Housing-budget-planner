@@ -2,26 +2,63 @@ import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
 import { canSave, canView, type HousingOption, type Viewer } from './housing.model.js';
 import type { HousingRepository } from './housing.repository.js';
-import type { Page } from '../../shared/pagination.js';
+import { estimate, type Commute } from '../destination/destination.model.js';
+import type { DestinationService } from '../destination/destination.service.js';
+import { offsetOf, type Page } from '../../shared/pagination.js';
 import { LISTING_TRANSITIONS, type ListingAction } from './housing.model.js';
 import { CreateHousingInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
 
 const HOUSING_TTL = 300; // 5 minutes
 
 export class HousingService {
-  constructor(private readonly repository: HousingRepository) {}
+  constructor(
+    private readonly repository: HousingRepository,
+    private readonly destinations: DestinationService,
+  ) {}
 
   async list(): Promise<HousingOption[]> {
     return this.repository.list();
   }
 
-  async search(query: unknown): Promise<Page<HousingOption>> {
+  async search(
+    query: unknown,
+    user?: { budget: number | undefined },
+  ): Promise<Page<HousingOption & { commute?: Commute }>> {
     const result = ListingSearchQuery.safeParse(query);
     if (!result.success) {
       throw AppError.badRequest(result.error.errors[0]!.message);
     }
-    const { items, total } = await this.repository.listPublished(result.data);
-    return { items, page: result.data.page, page_size: result.data.page_size, total };
+    const q = result.data;
+    const dest = q.destination === undefined ? undefined : this.destinations.get(q.destination);
+    if (q.destination !== undefined && !dest) {
+      throw AppError.notFound('Destination was not found.');
+    }
+    if (q.within_budget) {
+      if (!user) throw AppError.unauthorized('Log in to filter by budget.');
+      if (user.budget === undefined) return { items: [], page: q.page, page_size: q.page_size, total: 0 };
+    }
+    const filters = { ...q, total_below: q.within_budget ? user!.budget : undefined };
+
+    let items: HousingOption[];
+    let total: number;
+    if (dest && (q.max_commute_min !== undefined || q.sort === 'commute')) {
+      // commute is computed in JS, so it can't sit inside the SQL LIMIT/OFFSET: filter and sort here, then page.
+      const scored = (await this.repository.listPublishedPoints(filters))
+        .map((p) => ({ id: p.id, c: estimate(p, dest) }))
+        .filter((p) => q.max_commute_min === undefined || p.c.transit_minutes <= q.max_commute_min);
+      if (q.sort === 'commute') scored.sort((a, b) => a.c.distance_km - b.c.distance_km); // stable: ties keep newest order
+      total = scored.length;
+      const start = offsetOf(q);
+      items = await this.getMany(scored.slice(start, start + q.page_size).map((p) => p.id));
+    } else {
+      ({ items, total } = await this.repository.listPublished(filters));
+    }
+    return {
+      items: dest ? items.map((o) => ({ ...o, commute: estimate(o.location, dest) })) : items,
+      page: q.page,
+      page_size: q.page_size,
+      total,
+    };
   }
 
   async get(id: string): Promise<HousingOption> {

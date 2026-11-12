@@ -11,6 +11,7 @@ vi.mock('../../../src/infrastructure/redis.js', () => ({
 
 const { canSave } = await import('../../../src/modules/housing/housing.model.js');
 const { HousingService } = await import('../../../src/modules/housing/housing.service.js');
+const { DestinationService } = await import('../../../src/modules/destination/destination.service.js');
 
 function make(status: string, ownerId: string | null): HousingOption {
   return {
@@ -37,7 +38,7 @@ describe('canSave', () => {
 
 describe('HousingService.getSavable', () => {
   const repo = { get: vi.fn() };
-  const service = new HousingService(repo as never);
+  const service = new HousingService(repo as never, new DestinationService());
 
   beforeEach(() => repo.get.mockReset());
 
