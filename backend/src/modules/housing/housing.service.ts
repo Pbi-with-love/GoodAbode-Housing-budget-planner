@@ -1,6 +1,9 @@
+import crypto from 'node:crypto';
 import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
-import { canSave, canView, type HousingOption, type Viewer } from './housing.model.js';
+import { canSave, canView, MAX_IMAGES_PER_LISTING, type HousingImage, type HousingOption, type Viewer } from './housing.model.js';
+import { deleteVariants, processImage, saveVariants, type StorageDriver } from '../media/index.js';
+import { requiredUuid } from '../../shared/query.js';
 import type { HousingRepository } from './housing.repository.js';
 import { estimate, type Commute } from '../destination/destination.model.js';
 import type { DestinationService } from '../destination/destination.service.js';
@@ -8,7 +11,7 @@ import { offsetOf, type Page } from '../../shared/pagination.js';
 import type { PageParams } from '../../shared/pagination.js';
 import type { ListingStatus } from './housing.model.js';
 import { LISTING_TRANSITIONS, type ListingAction } from './housing.model.js';
-import { CreateHousingInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
+import { CreateHousingInput, ImageOrderInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
 
 const HOUSING_TTL = 300; // 5 minutes
 
@@ -16,7 +19,60 @@ export class HousingService {
   constructor(
     private readonly repository: HousingRepository,
     private readonly destinations: DestinationService,
+    private readonly storage: StorageDriver,
   ) {}
+
+  private async uncache(id: string): Promise<void> {
+    try {
+      await redisClient.del(`housing:${id}`);
+    } catch {
+      // Ignore Redis invalidation error
+    }
+  }
+
+  async uploadImage(id: string, file: Buffer | undefined): Promise<HousingImage> {
+    if (!file) throw AppError.badRequest('Upload an image in the "file" field.', 'image_file_required');
+    const { width, height, variants } = await processImage(file);
+    const imageId = crypto.randomUUID();
+    const key = `listings/${id}/${imageId}`;
+    let image: HousingImage | 'image_limit' | undefined;
+    try {
+      await saveVariants(this.storage, key, variants);
+      const size_bytes = Object.values(variants).reduce((n, b) => n + b.length, 0);
+      image = await this.repository.addImage(id, { id: imageId, storage_key: key, width, height, size_bytes }, MAX_IMAGES_PER_LISTING);
+    } catch (err) {
+      await deleteVariants(this.storage, key);
+      throw err;
+    }
+    if (image === 'image_limit' || image === undefined) {
+      await deleteVariants(this.storage, key);
+      throw image === undefined
+        ? AppError.notFound('Housing option was not found.')
+        : AppError.conflict(`A listing can have at most ${MAX_IMAGES_PER_LISTING} images.`, 'image_limit');
+    }
+    await this.uncache(id);
+    return image;
+  }
+
+  async deleteImage(id: string, imageId: unknown): Promise<void> {
+    const result = await this.repository.deleteImage(id, requiredUuid(imageId, 'Image ID'));
+    if (result === undefined) throw AppError.notFound('Housing option was not found.');
+    if (result === 'image_not_found') throw AppError.notFound('Image was not found.', 'image_not_found');
+    await deleteVariants(this.storage, result);
+    await this.uncache(id);
+  }
+
+  async reorderImages(id: string, body: unknown): Promise<HousingImage[]> {
+    const parsed = ImageOrderInput.safeParse(body);
+    if (!parsed.success) throw AppError.badRequest(parsed.error.errors[0]!.message);
+    const result = await this.repository.reorderImages(id, parsed.data.image_ids);
+    if (result === undefined) throw AppError.notFound('Housing option was not found.');
+    if (result === 'invalid_image_order') {
+      throw AppError.badRequest('Image IDs must list every image of this listing exactly once.', 'invalid_image_order');
+    }
+    await this.uncache(id);
+    return result;
+  }
 
   async list(): Promise<HousingOption[]> {
     return this.repository.list();
@@ -206,6 +262,7 @@ export class HousingService {
 
   async delete(id: string): Promise<boolean> {
     const keys = await this.repository.delete(id);
+    await Promise.all((keys ?? []).map((k) => deleteVariants(this.storage, k)));
 
     try {
       await redisClient.del(`housing:${id}`);

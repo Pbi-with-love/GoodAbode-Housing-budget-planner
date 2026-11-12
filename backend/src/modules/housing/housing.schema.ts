@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { roundToCents } from '../../shared/utils.js';
 import { PageQuery } from '../../shared/pagination.js';
 import type { HousingDraft, AmenityDraft } from './housing.model.js';
+import { MAX_IMAGES_PER_LISTING } from './housing.model.js';
 
 export const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
 
@@ -365,3 +366,12 @@ export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): 
 
 export type CreateHousingInputType = z.infer<typeof CreateHousingInput>;
 export type UpdateHousingInputType = z.infer<typeof UpdateHousingInput>;
+
+const IMAGE_IDS_MSG = { message: `Image IDs must be a list of at most ${MAX_IMAGES_PER_LISTING} UUIDs.` };
+
+export const ImageOrderInput = z.object({
+  image_ids: z
+    .array(z.string(IMAGE_IDS_MSG).uuid(IMAGE_IDS_MSG), IMAGE_IDS_MSG)
+    .max(MAX_IMAGES_PER_LISTING, IMAGE_IDS_MSG)
+    .transform((ids) => ids.map((s) => s.toLowerCase())),
+}, IMAGE_IDS_MSG);

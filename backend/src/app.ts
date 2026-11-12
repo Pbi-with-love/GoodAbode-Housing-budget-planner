@@ -50,7 +50,7 @@ const destinationService = new DestinationService();
 
 // --- Housing wiring ---
 const housingRepo = new HousingRepository(sql, storage);
-const housingService = new HousingService(housingRepo, destinationService);
+const housingService = new HousingService(housingRepo, destinationService, storage);
 const housingController = new HousingController(housingService, budgetService, destinationService);
 const destinationController = new DestinationController(destinationService, housingService);
 

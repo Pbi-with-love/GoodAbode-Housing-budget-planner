@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../shared/errors.js';
 import type { User } from '../user/user.model.js';
 import type { UserRepository } from '../user/user.repository.js';
-import { processImage, variantKey, IMAGE_SIZES, type ImageSize, type StorageDriver } from '../media/index.js';
+import { processImage, saveVariants, deleteVariants, type StorageDriver } from '../media/index.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { AuthSession } from './auth.model.js';
 import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema, ChangeRoleSchema } from './auth.schema.js';
@@ -98,20 +98,14 @@ export class AuthService {
     }
     const { variants } = await processImage(file);
     const key = `avatars/${userId}/${crypto.randomUUID()}`;
-    const sizes = Object.keys(IMAGE_SIZES) as ImageSize[];
     try {
-      // allSettled: wait for in-flight puts so cleanup cannot race a late write.
-      const puts = await Promise.allSettled(
-        sizes.map((size) => this.storage.put(variantKey(key, size), variants[size], 'image/webp')),
-      );
-      const failed = puts.find((p) => p.status === 'rejected');
-      if (failed) throw (failed as PromiseRejectedResult).reason;
+      await saveVariants(this.storage, key, variants);
       const saved = await this.userRepo.setAvatarKey(userId, key);
       if (!saved) throw AppError.notFound('User was not found.');
-      if (saved.oldKey) await this.deleteVariants(saved.oldKey);
+      if (saved.oldKey) await deleteVariants(this.storage, saved.oldKey);
       return saved.user;
     } catch (err) {
-      await this.deleteVariants(key);
+      await deleteVariants(this.storage, key);
       throw err;
     }
   }
@@ -140,12 +134,6 @@ export class AuthService {
 
   async cleanupExpiredSessions(): Promise<number> {
     return this.authRepo.deleteExpiredSessions();
-  }
-
-  private async deleteVariants(key: string): Promise<void> {
-    await Promise.allSettled(
-      (Object.keys(IMAGE_SIZES) as ImageSize[]).map((size) => this.storage.delete(variantKey(key, size))),
-    );
   }
 
   private async issueSession(user: User): Promise<AuthSession> {
