@@ -197,6 +197,9 @@ const HousingUpdateInputSchema = registry.register(
 const ListingInputSchema = registry.register(
   'ListingInput',
   HousingInputSchema.omit({ images: true, amenities: true }).extend({
+    amenity_ids: z.array(z.string().uuid()).max(100).optional().openapi({
+      description: 'Amenity catalogue ids; on PATCH replaces the whole set',
+    }),
     deposit: z.number().min(0).nullable().optional(),
     available_from: z.string().nullable().optional().openapi({ description: 'YYYY-MM-DD' }),
   }),
@@ -797,6 +800,7 @@ registry.registerPath({
         description: 'YYYY-MM-DD; listings without available_from also match',
       }),
       bbox: z.string().optional().openapi({ description: 'minLng,minLat,maxLng,maxLat' }),
+      amenities: z.string().optional().openapi({ description: 'Comma-separated amenity keys; listing must have all' }),
       destination: z.string().max(100).optional().openapi({
         description: 'Destination id from GET /api/destinations; adds commute to every item',
       }),
@@ -825,7 +829,7 @@ registry.registerPath({
   request: { body: listingBody(ListingInputSchema) },
   responses: {
     201: listingResponse('Listing created'),
-    400: err('Validation error'),
+    400: err('Validation error, or unknown_amenity'),
     401: err('Missing or invalid token'),
     403: err('Landlord or admin role required'),
   },
@@ -840,7 +844,7 @@ registry.registerPath({
   request: { params: listingParams, body: listingBody(ListingPatchSchema) },
   responses: {
     200: listingResponse('Listing updated'),
-    400: err('Validation error'),
+    400: err('Validation error, or unknown_amenity'),
     401: err('Missing or invalid token'),
     403: err('Landlord or admin role required, or listing not owned by caller'),
     404: err('Housing option not found'),

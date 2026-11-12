@@ -8,6 +8,7 @@ import type {
   ListingStatus,
 } from './housing.model.js';
 import type { ListingPatchFields, ListingSearch, ListingSort } from './housing.schema.js';
+import { AppError } from '../../shared/errors.js';
 import { offsetOf } from '../../shared/pagination.js';
 import type { PageParams } from '../../shared/pagination.js';
 import type { Location } from '../location/location.model.js';
@@ -236,6 +237,7 @@ export class HousingRepository {
       ${p.min_size_m2 !== undefined ? sql`AND h.size_m2 >= ${p.min_size_m2}::numeric` : sql``}
       ${p.available_by !== undefined ? sql`AND (h.available_from IS NULL OR h.available_from <= ${p.available_by}::date)` : sql``}
       ${p.total_below !== undefined ? sql`AND (h.rent + h.utilities + h.internet) < ${p.total_below}::numeric` : sql``}
+      ${p.amenities !== undefined ? sql`AND h.id IN (SELECT ha.housing_id FROM housing_amenities ha JOIN amenities a ON a.id = ha.amenity_id WHERE a.key = ANY(${sql.array(p.amenities)}::text[]) GROUP BY ha.housing_id HAVING COUNT(*) = ${p.amenities.length}::int)` : sql``}
       ${b !== undefined ? sql`AND l.longitude BETWEEN ${b.minLng}::numeric AND ${b.maxLng}::numeric AND l.latitude BETWEEN ${b.minLat}::numeric AND ${b.maxLat}::numeric` : sql``}
     `;
   }
@@ -402,15 +404,17 @@ export class HousingRepository {
           ON CONFLICT DO NOTHING
         `;
       }
+
+      if (draft.amenity_ids?.length) await this.replaceAmenities(tx, housingId, draft.amenity_ids);
     });
 
     const option = await this.get(housingId);
     return option!;
   }
 
-  /** Partial update: only the given columns change; images, amenities, status and owner are never touched. */
+  /** Partial update: only the given columns change; images, status and owner are never touched; amenities change only when amenity_ids is given. */
   async patch(id: string, fields: ListingPatchFields): Promise<HousingOption | undefined> {
-    const { location, ...columns } = fields;
+    const { location, amenity_ids, ...columns } = fields;
 
     const found = await this.sql.begin(async (tx) => {
       const rows =
@@ -427,10 +431,24 @@ export class HousingRepository {
       if (location) {
         await tx`UPDATE locations SET ${tx(location)}, updated_at = NOW() WHERE id = ${rows[0]!.location_id}`;
       }
+      if (amenity_ids !== undefined) await this.replaceAmenities(tx, id, amenity_ids);
       return true;
     });
 
     return found ? this.get(id) : undefined;
+  }
+
+  /** Replaces all links of a listing; throws on an unknown id so the surrounding sql.begin rolls back. */
+  private async replaceAmenities(tx: postgres.TransactionSql, housingId: string, ids: string[]): Promise<void> {
+    await tx`DELETE FROM housing_amenities WHERE housing_id = ${housingId}`;
+    if (ids.length === 0) return;
+    const rows = await tx<{ amenity_id: string }[]>`
+      INSERT INTO housing_amenities (housing_id, amenity_id)
+      SELECT ${housingId}, a.id FROM amenities a WHERE a.id = ANY(${tx.array(ids)}::uuid[])
+      RETURNING amenity_id`;
+    const found = new Set(rows.map((r) => r.amenity_id));
+    const missing = ids.find((id) => !found.has(id));
+    if (missing) throw AppError.badRequest(`Amenity ${missing} was not found.`, 'unknown_amenity');
   }
 
   async transition(id: string, from: ListingStatus[], to: ListingStatus): Promise<HousingOption | undefined> {

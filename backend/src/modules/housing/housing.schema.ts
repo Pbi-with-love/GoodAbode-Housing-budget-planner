@@ -65,6 +65,11 @@ export const ListingSearchQuery = PageQuery.extend({
         : BAD;
     },
   ),
+  amenities: filterParam<string[]>('Amenities must be a comma-separated list of amenity keys (a-z, 0-9, _).', (v) => {
+    const items = [...new Set(v.split(',').map((t) => t.trim()).filter(Boolean))];
+    if (items.length === 0) return undefined;
+    return items.every((t) => /^[a-z0-9_]{1,50}$/.test(t)) ? items : BAD;
+  }),
   min_rent: numberParam('Min rent must be a number from 0 to 1000000.', 0, 1_000_000),
   max_rent: numberParam('Max rent must be a number from 0 to 1000000.', 0, 1_000_000),
   max_total: numberParam('Max total must be a number from 0 to 1000000.', 0, 1_000_000),
@@ -290,7 +295,14 @@ const housingBodySchema = z.object({
 
 export const CreateHousingInput = housingBodySchema;
 
+const AMENITY_IDS_MSG = { message: 'Amenity IDs must be a list of at most 100 UUIDs.' };
+
 export const ListingInput = housingBodySchema.omit({ images: true, amenities: true }).extend({
+  amenity_ids: z
+    .array(z.string(AMENITY_IDS_MSG).uuid(AMENITY_IDS_MSG), AMENITY_IDS_MSG)
+    .max(100, AMENITY_IDS_MSG)
+    .transform((ids) => [...new Set(ids.map((s) => s.toLowerCase()))])
+    .optional(),
   deposit: z
     .number({ message: 'Deposit must be a number.' })
     .min(0, { message: 'Deposit must be at least 0.' })

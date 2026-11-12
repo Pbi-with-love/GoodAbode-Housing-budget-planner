@@ -123,6 +123,20 @@ describe('openApiDocument listings paths', () => {
     expect(schemas.ListingPatch.required).toBeUndefined();
   });
 
+  it('documents amenity_ids and the amenities filter', () => {
+    const a = schemas.ListingInput.properties.amenity_ids;
+    expect(a.type).toBe('array');
+    expect(a.items.format).toBe('uuid');
+    expect(a.maxItems).toBe(100);
+    expect(schemas.ListingInput.required).not.toContain('amenity_ids');
+    expect(schemas.ListingPatch.properties.amenity_ids).toBeDefined();
+    const param = paths['/api/listings']!.get.parameters.find((x: any) => x.name === 'amenities');
+    expect(param).toMatchObject({ in: 'query', schema: { type: 'string' } });
+    expect(param.required).not.toBe(true);
+    expect(ops.post.responses[400].description).toContain('unknown_amenity');
+    expect(ops.patch.responses[400].description).toContain('unknown_amenity');
+  });
+
   it('/api/distance allows optional auth and documents 401', () => {
     const get = paths['/api/distance']!.get;
     expect(get.responses[401]).toBeDefined();
