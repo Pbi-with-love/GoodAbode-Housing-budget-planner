@@ -1,4 +1,5 @@
-import { ListingSearchQuery, ListingInput, ListingPatch, CreateHousingInput, UpdateHousingInput, toDraft } from '../../../src/modules/housing/housing.schema.js';
+import * as housingSchema from '../../../src/modules/housing/housing.schema.js';
+import { ListingSearchQuery, ListingInput, ListingPatch, CreateHousingInput, toDraft } from '../../../src/modules/housing/housing.schema.js';
 
 function validInput(overrides: Record<string, unknown> = {}) {
   return {
@@ -149,17 +150,9 @@ describe('CreateHousingInput', () => {
   });
 });
 
-describe('UpdateHousingInput', () => {
-  it('requires id field', () => {
-    const result = UpdateHousingInput.safeParse(validInput());
-    expect(result.success).toBe(false);
-  });
-
-  it('parses when id is provided', () => {
-    const result = UpdateHousingInput.safeParse(
-      validInput({ id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' }),
-    );
-    expect(result.success).toBe(true);
+describe('v1 update schema', () => {
+  it('is no longer exported', () => {
+    expect((housingSchema as Record<string, unknown>).UpdateHousingInput).toBeUndefined();
   });
 });
 

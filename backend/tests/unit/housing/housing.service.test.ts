@@ -14,7 +14,6 @@ const mockRepo = {
   list: vi.fn(),
   get: vi.fn(),
   create: vi.fn(),
-  update: vi.fn(),
   delete: vi.fn(),
   patch: vi.fn(),
   listPublished: vi.fn(),
@@ -292,34 +291,8 @@ describe('HousingService', () => {
     });
   });
 
-  describe('update()', () => {
-    it('validates input with id, calls repo.update, and returns option', async () => {
-      const option = makeSampleOption();
-      mockRepo.update.mockResolvedValue(option);
-
-      const result = await service.update(
-        validBody({ id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' }),
-      );
-
-      expect(mockRepo.update).toHaveBeenCalledOnce();
-      expect(result).toEqual(option);
-      expect(redisClient.del).toHaveBeenCalledWith('housing:a1b2c3d4-e5f6-7890-abcd-ef1234567890');
-    });
-
-    it('throws AppError 404 when not found', async () => {
-      mockRepo.update.mockResolvedValue(undefined);
-
-      await expect(
-        service.update(validBody({ id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })),
-      ).rejects.toThrow(AppError);
-
-      try {
-        await service.update(validBody({ id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' }));
-      } catch (err) {
-        expect(err).toBeInstanceOf(AppError);
-        expect((err as AppError).statusCode).toBe(404);
-      }
-    });
+  it('has no v1 update() method', () => {
+    expect((service as unknown as Record<string, unknown>).update).toBeUndefined();
   });
 
   describe('createListing()', () => {

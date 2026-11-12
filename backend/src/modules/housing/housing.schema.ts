@@ -322,20 +322,6 @@ export const ListingPatch = ListingInput.partial().refine((v) => Object.keys(v).
 });
 export type ListingPatchFields = z.infer<typeof ListingPatch>;
 
-export const UpdateHousingInput = housingBodySchema.extend({
-  id: z.preprocess(
-    (val) => {
-      if (val === undefined || val === null) return undefined;
-      if (typeof val === 'string') return val.trim();
-      return val;
-    },
-    z
-      .string({ message: 'Housing ID is required.' })
-      .min(1, { message: 'Housing ID is required.' })
-      .uuid({ message: 'Housing ID must be a valid UUID.' }),
-  ),
-});
-
 export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): HousingDraft {
   // The join table has a composite primary key, so a repeated amenity in the
   // payload would otherwise violate it and fail the whole request.
@@ -365,7 +351,6 @@ export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): 
 }
 
 export type CreateHousingInputType = z.infer<typeof CreateHousingInput>;
-export type UpdateHousingInputType = z.infer<typeof UpdateHousingInput>;
 
 const IMAGE_IDS_MSG = { message: `Image IDs must be a list of at most ${MAX_IMAGES_PER_LISTING} UUIDs.` };
 
