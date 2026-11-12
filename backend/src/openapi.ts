@@ -1016,17 +1016,25 @@ registry.registerPath({
 
 // ─── Favorites endpoints ─────────────────────────────────────────────────────
 
+const savedPageQuery = z.object({
+  page: z.number().int().min(1).max(10000).optional(),
+  page_size: z.number().int().min(1).max(100).optional(),
+});
+
 registry.registerPath({
   method: 'get',
   path: '/api/favorites',
   tags: ['Favorites'],
-  description: 'List the current user saved housing options as budget summaries',
+  description:
+    'List the current user saved housing options as budget summaries, newest saved first. Rented listings are shown; archived listings and other owners drafts are hidden.',
   security: [{ [bearerAuth.name]: [] }],
+  request: { query: savedPageQuery },
   responses: {
     200: {
-      description: 'Saved housing options',
-      content: { 'application/json': { schema: housingOptionsResponse } },
+      description: 'A page of saved housing options',
+      content: { 'application/json': { schema: ListingPageSchema } },
     },
+    400: err('Invalid page or page_size'),
     401: {
       description: 'Unauthorized',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -1073,6 +1081,7 @@ registry.registerPath({
       description: 'Validation error',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    404: err('Housing option not found'),
     401: {
       description: 'Unauthorized',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -1205,16 +1214,19 @@ registry.registerPath({
   method: 'get',
   path: '/api/collections/{id}/items',
   tags: ['Collections'],
-  description: 'List the housing options in a collection',
+  description:
+    'List the housing options in a collection, newest added first. Rented listings are shown; archived listings and other owners drafts are hidden.',
   security: [{ [bearerAuth.name]: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
+    query: savedPageQuery,
   },
   responses: {
     200: {
-      description: 'Collection housing options',
-      content: { 'application/json': { schema: housingOptionsResponse } },
+      description: 'A page of collection housing options',
+      content: { 'application/json': { schema: ListingPageSchema } },
     },
+    400: err('Invalid page or page_size'),
     404: {
       description: 'Collection not found',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -1243,7 +1255,7 @@ registry.registerPath({
   responses: {
     204: { description: 'Added' },
     404: {
-      description: 'Collection not found',
+      description: 'Collection or housing option not found',
       content: { 'application/json': { schema: ErrorSchema } },
     },
     401: {
