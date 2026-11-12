@@ -155,6 +155,32 @@ export function readOptions(value: unknown): HousingOption[] {
   return value.options;
 }
 
+export type OptionPage = {
+  items: HousingOption[];
+  page: number;
+  page_size: number;
+  total: number;
+};
+
+/** Reads the backend page `{ items, page, page_size, total }`. */
+export function readOptionPage(value: unknown): OptionPage {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.items) ||
+    typeof value.page !== "number" ||
+    typeof value.page_size !== "number" ||
+    typeof value.total !== "number"
+  ) {
+    throw new Error("The server returned an invalid housing options response.");
+  }
+
+  if (!value.items.every(isHousingOption)) {
+    throw new Error("The server returned an invalid housing option.");
+  }
+
+  return value as OptionPage;
+}
+
 export function readOption(value: unknown): HousingOption | null {
   return readOptions(value)[0] ?? null;
 }

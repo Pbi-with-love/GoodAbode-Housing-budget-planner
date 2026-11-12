@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readOptions } from "./housing";
+import { readOptionPage, readOptions } from "./housing";
 
 const option = {
   id: "h1",
@@ -54,5 +54,27 @@ describe("readOptions", () => {
       updated_at: "2026-01-02T03:04:05.000Z",
     };
     expect(readOptions({ options: [listing] })).toEqual([listing]);
+  });
+});
+
+describe("readOptionPage", () => {
+  const pageBody = { items: [option], page: 1, page_size: 100, total: 1 };
+
+  it("accepts a page of options", () => {
+    expect(readOptionPage(pageBody)).toEqual(pageBody);
+  });
+
+  it("rejects the old options shape and non-numeric totals", () => {
+    const message = "The server returned an invalid housing options response.";
+    expect(() => readOptionPage({ options: [option] })).toThrow(message);
+    expect(() => readOptionPage({ ...pageBody, total: "1" })).toThrow(message);
+  });
+
+  it("rejects an invalid item", () => {
+    const bad: Record<string, unknown> = { ...option };
+    delete bad.budget_status;
+    expect(() => readOptionPage({ ...pageBody, items: [bad] })).toThrow(
+      "The server returned an invalid housing option.",
+    );
   });
 });
