@@ -870,11 +870,11 @@ registry.registerPath({
   },
 });
 
-for (const [action, summary] of [
-  ['publish', 'draft or rented → published; sets published_at'],
-  ['mark-rented', 'published → rented'],
-  ['archive', 'draft, published or rented → archived (final)'],
-]) {
+for (const [action, summary, conflict] of [
+  ['publish', 'draft or rented → published; sets published_at; needs ≥ 1 image', 'invalid_status_transition or listing_has_no_images'],
+  ['mark-rented', 'published → rented', 'invalid_status_transition'],
+  ['archive', 'draft, published or rented → archived (final)', 'invalid_status_transition'],
+] as const) {
   registry.registerPath({
     method: 'post',
     path: `/api/listings/{id}/${action}`,
@@ -888,7 +888,7 @@ for (const [action, summary] of [
       401: err('Missing or invalid token'),
       403: err('Landlord or admin role required, or listing not owned by caller'),
       404: err('Housing option not found'),
-      409: err('invalid_status_transition'),
+      409: err(conflict),
     },
   });
 }

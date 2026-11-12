@@ -171,6 +171,9 @@ export class HousingService {
       // Re-read from the DB, not the cache, to tell 404 from 409.
       const current = await this.repository.get(id);
       if (!current) throw AppError.notFound('Housing option was not found.');
+      if (to === 'published' && from.includes(current.status) && current.images.length === 0) {
+        throw AppError.conflict('Add at least one image before publishing.', 'listing_has_no_images');
+      }
       throw AppError.conflict(`Listing cannot go from ${current.status} to ${to}.`, 'invalid_status_transition');
     }
     try {

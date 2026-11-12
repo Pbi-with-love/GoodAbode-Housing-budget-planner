@@ -445,7 +445,8 @@ export class HousingRepository {
       to === 'published'
         ? await this.sql<{ id: string }[]>`
             UPDATE housing_options SET status = ${to}, published_at = NOW(), updated_at = NOW()
-            WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[]) RETURNING id`
+            WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[])
+              AND EXISTS (SELECT 1 FROM housing_images WHERE housing_id = ${id}) RETURNING id`
         : await this.sql<{ id: string }[]>`
             UPDATE housing_options SET status = ${to}, updated_at = NOW()
             WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[]) RETURNING id`;
