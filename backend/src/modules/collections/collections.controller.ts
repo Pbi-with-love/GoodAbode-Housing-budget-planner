@@ -35,8 +35,7 @@ export class CollectionsController {
   listCollectionItems = async (req: Request, res: Response): Promise<void> => {
     const { user } = req as AuthenticatedRequest;
     const id = requiredUuid(req.params.id, 'Collection ID');
-    const options = await this.service.listItems(user.id, id);
-    res.status(200).json({ options });
+    res.status(200).json(await this.service.listItems(user.id, id, req.query));
   };
 
   addCollectionItem = async (req: Request, res: Response): Promise<void> => {

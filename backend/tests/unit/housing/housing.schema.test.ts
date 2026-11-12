@@ -1,4 +1,4 @@
-import { CreateHousingInput, UpdateHousingInput, toDraft } from '../../../src/modules/housing/housing.schema.js';
+import { ListingSearchQuery, CreateHousingInput, UpdateHousingInput, toDraft } from '../../../src/modules/housing/housing.schema.js';
 
 function validInput(overrides: Record<string, unknown> = {}) {
   return {
@@ -191,5 +191,107 @@ describe('toDraft()', () => {
     const draft = toDraft(parsed);
 
     expect(draft.amenities).toEqual([{ name: 'WiFi' }, { name: 'Parking' }]);
+  });
+});
+
+describe('ListingSearchQuery filters', () => {
+  const full = {
+    city: ' Tampere ', housing_type: 'studio, shared_apartment,studio,', min_rent: '400', max_rent: '900',
+    max_total: '1000', bedrooms_min: '1', min_size_m2: '25', available_by: '2027-01-01', bbox: '23.6,61.4,23.9,61.6',
+  };
+  const msg = {
+    city: 'City must be text of at most 100 characters.',
+    housing_type: 'Housing type must be a comma-separated list of: studio, private_apartment, shared_apartment, family_apartment.',
+    min_rent: 'Min rent must be a number from 0 to 1000000.',
+    max_rent: 'Max rent must be a number from 0 to 1000000.',
+    max_total: 'Max total must be a number from 0 to 1000000.',
+    bedrooms_min: 'Minimum bedrooms must be a whole number from 0 to 100.',
+    min_size_m2: 'Min size must be a number from 0 to 100000.',
+    available_by: 'Available by must be a date (YYYY-MM-DD).',
+    bbox: 'Bbox must be minLng,minLat,maxLng,maxLat with longitudes from -180 to 180, latitudes from -90 to 90 and min <= max.',
+  };
+
+  it('applies defaults with no filters', () => {
+    expect(ListingSearchQuery.parse({})).toEqual({ page: 1, page_size: 20, sort: 'newest' });
+  });
+
+  it('parses every filter', () => {
+    expect(ListingSearchQuery.parse(full)).toMatchObject({
+      city: 'Tampere', housing_type: ['studio', 'shared_apartment'], min_rent: 400, max_rent: 900, max_total: 1000,
+      bedrooms_min: 1, min_size_m2: 25, available_by: '2027-01-01',
+      bbox: { minLng: 23.6, minLat: 61.4, maxLng: 23.9, maxLat: 61.6 },
+    });
+  });
+
+  it.each([
+    { city: '' }, { city: '  ' }, { housing_type: '' }, { housing_type: ',' },
+    { min_rent: '' }, { bbox: '' }, { available_by: '' },
+  ])('treats blank %o as absent', (q) => {
+    const key = Object.keys(q)[0] as keyof typeof q;
+    expect(ListingSearchQuery.parse(q)[key]).toBeUndefined();
+  });
+
+  it('keeps min_rent 0', () => {
+    expect(ListingSearchQuery.parse({ min_rent: '0' }).min_rent).toBe(0);
+  });
+
+  it.each([
+    ['city', 'x'.repeat(101)], ['city', ['a', 'b']],
+    ['housing_type', 'loft'], ['housing_type', 'studio,loft'], ['housing_type', ['studio', 'studio']],
+    ['min_rent', '-1'], ['min_rent', 'abc'], ['min_rent', '1000001'], ['max_rent', 'abc'], ['max_total', '-5'],
+    ['bedrooms_min', '1.5'], ['bedrooms_min', '-1'], ['bedrooms_min', '101'], ['min_size_m2', '100001'],
+    ['available_by', '2027-13-01'], ['available_by', '01.01.2027'],
+    ['bbox', '1,2,3'], ['bbox', '1,2,3,4,5'], ['bbox', 'a,2,3,4'], ['bbox', '-181,0,0,1'],
+    ['bbox', '0,-91,1,0'], ['bbox', '2,0,1,1'], ['bbox', '0,2,1,1'],
+  ] as [keyof typeof msg, unknown][])('rejects %s=%j', (key, value) => {
+    const result = ListingSearchQuery.safeParse({ [key]: value });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.errors[0]!.message).toBe(msg[key]);
+  });
+
+  it('rejects min_rent above max_rent', () => {
+    const result = ListingSearchQuery.safeParse({ min_rent: '900', max_rent: '400' });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.errors[0]!.message).toBe('Min rent must not be greater than max rent.');
+  });
+
+  it('accepts equal min_rent and max_rent', () => {
+    expect(ListingSearchQuery.safeParse({ min_rent: '400', max_rent: '400' }).success).toBe(true);
+  });
+});
+
+describe('ListingSearchQuery destination', () => {
+  const msg = (q: object) => {
+    const r = ListingSearchQuery.safeParse(q);
+    return r.success ? null : r.error.errors[0]!.message;
+  };
+
+  it('defaults to undefined', () => {
+    const q = ListingSearchQuery.parse({});
+    expect([q.destination, q.max_commute_min, q.within_budget, q.sort]).toEqual([undefined, undefined, undefined, 'newest']);
+  });
+
+  it('parses valid values', () => {
+    expect(
+      ListingSearchQuery.parse({ destination: ' tuni-hervanta ', max_commute_min: '30', within_budget: 'true', sort: 'commute' }),
+    ).toMatchObject({ destination: 'tuni-hervanta', max_commute_min: 30, within_budget: true, sort: 'commute' });
+    expect(ListingSearchQuery.parse({ within_budget: 'false' }).within_budget).toBe(false);
+    const q = ListingSearchQuery.parse({ destination: '', max_commute_min: '', within_budget: '' });
+    expect([q.destination, q.max_commute_min, q.within_budget]).toEqual([undefined, undefined, undefined]);
+  });
+
+  const DEST = 'Destination must be text of at most 100 characters.';
+  const MAX = 'Max commute must be a whole number from 1 to 300.';
+  const WB = 'Within budget must be true or false.';
+  it.each([
+    [{ destination: 'x'.repeat(101) }, DEST],
+    [{ destination: ['a', 'b'] }, DEST],
+    ...['0', '301', '2.5', 'abc'].map((v) => [{ destination: 'tamk-main', max_commute_min: v }, MAX] as [object, string]),
+    ...['yes', '1', ['true', 'true']].map((v) => [{ within_budget: v }, WB] as [object, string]),
+    [{ sort: 'distance' }, 'Sort must be one of newest, price_asc, price_desc, size_desc, commute.'],
+    [{ max_commute_min: '30' }, 'Max commute needs a destination.'],
+    [{ sort: 'commute' }, 'Sort by commute needs a destination.'],
+  ] as [object, string][])('rejects %j', (q, m) => {
+    expect(msg(q)).toBe(m);
   });
 });

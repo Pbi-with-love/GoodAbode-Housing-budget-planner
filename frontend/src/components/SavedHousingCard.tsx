@@ -67,7 +67,7 @@ export default function SavedHousingCard({
 
         <div className="saved-card__status">
           <BudgetStatus
-            status={option.status}
+            status={option.budget_status}
             remaining={option.remaining}
             over_by={option.over_by}
           />

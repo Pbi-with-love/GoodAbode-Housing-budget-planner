@@ -1,5 +1,5 @@
 // Client-side types and helpers for the housing/budget backend. The backend is
-// the source of truth for totals and status; these helpers only parse and
+// the source of truth for totals and budget status; these helpers only parse and
 // format what it returns.
 
 export type BudgetStatus = "no_budget" | "within" | "over";
@@ -56,7 +56,7 @@ export type HousingOption = {
   images: HousingImage[];
   amenities: Amenity[];
   total: number;
-  status: BudgetStatus;
+  budget_status: BudgetStatus;
   remaining?: number;
   over_by?: number;
 };
@@ -117,9 +117,9 @@ export function isHousingOption(value: unknown): value is HousingOption {
   }
 
   const validStatus =
-    value.status === "no_budget" ||
-    value.status === "within" ||
-    value.status === "over";
+    value.budget_status === "no_budget" ||
+    value.budget_status === "within" ||
+    value.budget_status === "over";
 
   return (
     typeof value.id === "string" &&
@@ -153,6 +153,32 @@ export function readOptions(value: unknown): HousingOption[] {
   }
 
   return value.options;
+}
+
+export type OptionPage = {
+  items: HousingOption[];
+  page: number;
+  page_size: number;
+  total: number;
+};
+
+/** Reads the backend page `{ items, page, page_size, total }`. */
+export function readOptionPage(value: unknown): OptionPage {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.items) ||
+    typeof value.page !== "number" ||
+    typeof value.page_size !== "number" ||
+    typeof value.total !== "number"
+  ) {
+    throw new Error("The server returned an invalid housing options response.");
+  }
+
+  if (!value.items.every(isHousingOption)) {
+    throw new Error("The server returned an invalid housing option.");
+  }
+
+  return value as OptionPage;
 }
 
 export function readOption(value: unknown): HousingOption | null {

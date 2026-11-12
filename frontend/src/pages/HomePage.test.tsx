@@ -82,7 +82,7 @@ function makeOption(overrides: Partial<HousingOption> & { id: string }): Housing
     ],
     amenities: [],
     total: 680,
-    status: "no_budget",
+    budget_status: "no_budget",
     ...overrides,
   };
 }

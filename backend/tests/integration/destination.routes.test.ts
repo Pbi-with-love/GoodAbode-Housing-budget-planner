@@ -60,13 +60,17 @@ describe('destination routes', () => {
     expect(missingOrigin.status).toBe(400);
     expect(missingOrigin.body).toEqual({
       error: 'Provide housing_id or both latitude and longitude.',
+      code: 'bad_request',
     });
 
     const unknownDestination = await request(app)
       .get('/api/distance')
       .query({ latitude: '61.5', longitude: '23.8', destination: 'mars' });
     expect(unknownDestination.status).toBe(404);
-    expect(unknownDestination.body).toEqual({ error: 'Destination was not found.' });
+    expect(unknownDestination.body).toEqual({
+      error: 'Destination was not found.',
+      code: 'not_found',
+    });
   });
 
   it('rejects an unknown housing destination before querying the database', async () => {
@@ -75,7 +79,10 @@ describe('destination routes', () => {
       .query({ destination: 'mars' });
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: 'Destination was not found.' });
+    expect(response.body).toEqual({
+      error: 'Destination was not found.',
+      code: 'not_found',
+    });
   });
 
   it('rejects malformed housing ids before querying the database', async () => {
@@ -84,6 +91,26 @@ describe('destination routes', () => {
       .query({ id: 'not-a-uuid' });
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: 'Housing ID must be a valid UUID.' });
+    expect(response.body).toEqual({
+      error: 'Housing ID must be a valid UUID.',
+      code: 'bad_request',
+    });
+  });
+
+  it('returns a coded 400 for malformed JSON', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{bad');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: 'Invalid JSON', code: 'invalid_json' });
+  });
+
+  it('returns a coded 404 for unknown routes', async () => {
+    const response = await request(app).get('/api/does-not-exist');
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: 'Not found', code: 'not_found' });
   });
 });

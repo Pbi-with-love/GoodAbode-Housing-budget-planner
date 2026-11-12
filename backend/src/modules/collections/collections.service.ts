@@ -1,5 +1,6 @@
 import { AppError } from '../../shared/errors.js';
-import type { HousingOption } from '../housing/housing.model.js';
+import { PageQuery, type Page } from '../../shared/pagination.js';
+import type { HousingSummary } from '../housing/housing.model.js';
 import { summarize } from '../housing/housing.model.js';
 import type { HousingService } from '../housing/housing.service.js';
 import type { BudgetService } from '../budget/budget.service.js';
@@ -49,12 +50,16 @@ export class CollectionsService {
     }
   }
 
-  async listItems(userId: string, id: string): Promise<HousingOption[]> {
+  async listItems(userId: string, id: string, query: unknown): Promise<Page<HousingSummary>> {
     await this.requireOwned(userId, id);
-    const ids = await this.repository.listItemIds(id);
+    const params = PageQuery.safeParse(query);
+    if (!params.success) {
+      throw AppError.badRequest(params.error.errors[0]!.message);
+    }
+    const { ids, total } = await this.repository.listItemPage(id, userId, params.data);
     const options = await this.housingService.getMany(ids);
     const budgetAmount = await this.budgetService.amountFor(userId);
-    return options.map((option) => summarize(option, budgetAmount));
+    return { items: options.map((option) => summarize(option, budgetAmount)), ...params.data, total };
   }
 
   async addItem(userId: string, id: string, body: unknown): Promise<void> {
@@ -63,6 +68,7 @@ export class CollectionsService {
     if (!parsed.success) {
       throw AppError.badRequest(parsed.error.errors[0]!.message);
     }
+    await this.housingService.getSavable(parsed.data.housing_id, userId);
     await this.repository.addItem(id, parsed.data.housing_id);
   }
 

@@ -27,6 +27,8 @@ function makeOption(overrides: Partial<HousingOption> = {}): HousingOption {
     housing_type: 'private_apartment',
     images: [],
     amenities: [],
+    status: 'published',
+    owner: null,
     ...overrides,
   };
 }
@@ -44,7 +46,7 @@ function mockResponse() {
 function createController() {
   const service = {
     list: vi.fn().mockResolvedValue([makeOption()]),
-    get: vi.fn().mockResolvedValue(makeOption()),
+    getVisible: vi.fn().mockResolvedValue(makeOption()),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -122,5 +124,74 @@ describe('HousingController summaries', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(AppError);
     }
+  });
+});
+
+describe('HousingController session budget', () => {
+  const U = { id: 'u1' };
+
+  it("uses the session user's budget", async () => {
+    const { controller, budgetService } = createController();
+    budgetService.amountFor.mockResolvedValue(1000);
+    const res = mockResponse();
+    await controller.getHousingOption({ query: {}, user: U } as unknown as Request, res as unknown as Response);
+    expect(budgetService.amountFor).toHaveBeenCalledTimes(1);
+    expect(budgetService.amountFor).toHaveBeenCalledWith('u1');
+    const o = (res.json.mock.calls[0]![0] as { options: Record<string, unknown>[] }).options[0]!;
+    expect(o.budget_status).toBe('within');
+    expect(o.remaining).toBe(70);
+
+    budgetService.amountFor.mockResolvedValue(900);
+    const res2 = mockResponse();
+    await controller.getHousingOption({ query: {}, user: U } as unknown as Request, res2 as unknown as Response);
+    const o2 = (res2.json.mock.calls[0]![0] as { options: Record<string, unknown>[] }).options[0]!;
+    expect(o2.budget_status).toBe('over');
+    expect(o2.over_by).toBe(30);
+  });
+
+  it('ignores ?user_id for anonymous requests', async () => {
+    const { controller, budgetService } = createController();
+    const res = mockResponse();
+    await controller.getHousingOption(
+      { query: { user_id: '11111111-1111-4111-8111-111111111111' } } as unknown as Request,
+      res as unknown as Response,
+    );
+    expect(budgetService.amountFor).not.toHaveBeenCalled();
+    const o = (res.json.mock.calls[0]![0] as { options: Record<string, unknown>[] }).options[0]!;
+    expect(o.budget_status).toBe('no_budget');
+    expect('remaining' in o).toBe(false);
+    expect('over_by' in o).toBe(false);
+  });
+
+  it('does not validate a leftover user_id', async () => {
+    const { controller } = createController();
+    const res = mockResponse();
+    await controller.getHousingOption(
+      { query: { user_id: 'not-a-uuid' } } as unknown as Request,
+      res as unknown as Response,
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it("create/update use the writer's budget", async () => {
+    const { controller, service, budgetService } = createController();
+    service.create.mockResolvedValue(makeOption());
+    service.update.mockResolvedValue(makeOption());
+    const req = { query: {}, body: {}, user: U } as unknown as Request;
+    await controller.createHousingOption(req, mockResponse() as unknown as Response);
+    await controller.updateHousingOption(req, mockResponse() as unknown as Response);
+    expect(budgetService.amountFor).toHaveBeenCalledTimes(2);
+    expect(budgetService.amountFor).toHaveBeenCalledWith('u1');
+  });
+});
+
+describe('HousingController create owner', () => {
+  const U = { id: 'u1', role: 'landlord' };
+  it('create passes the session user as owner', async () => {
+    const { controller, service } = createController();
+    service.create.mockResolvedValue(makeOption());
+    const req = { query: {}, body: {}, user: U } as unknown as Request;
+    await controller.createHousingOption(req, mockResponse() as unknown as Response);
+    expect(service.create).toHaveBeenCalledWith({}, 'u1');
   });
 });

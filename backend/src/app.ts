@@ -1,18 +1,21 @@
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { errorHandler } from './middleware/error-handler.js';
-import { createAuthMiddleware } from './middleware/authenticate.js';
+import { createAuthMiddleware, createOptionalAuthMiddleware } from './middleware/authenticate.js';
 import { AppError } from './shared/errors.js';
 import { LocationRepository, LocationService, LocationController, createLocationRouter } from './modules/location/index.js';
 import { BudgetRepository, BudgetService, BudgetController, createBudgetRouter } from './modules/budget/index.js';
 import { HousingRepository, HousingService, HousingController, createHousingRouter } from './modules/housing/index.js';
 import { DestinationService, DestinationController, createDestinationRouter } from './modules/destination/index.js';
+import { AmenitiesRepository, AmenitiesService, AmenitiesController, createAmenitiesRouter } from './modules/amenities/index.js';
 import { FavoritesRepository, FavoritesService, FavoritesController, createFavoritesRouter } from './modules/favorites/index.js';
 import { CollectionsRepository, CollectionsService, CollectionsController, createCollectionsRouter } from './modules/collections/index.js';
 import { HealthController, createHealthRouter } from './modules/health/index.js';
 import { sql } from './infrastructure/database.js';
 import { UserRepository } from './modules/user/index.js';
 import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
+import { LocalDiskStorage } from './modules/media/index.js';
+import { config } from './config.js';
 import { openApiDocument } from './openapi.js';
 
 const app = express();
@@ -24,11 +27,13 @@ app.use('/swagger-ui', swaggerUi.serve, swaggerUi.setup(openApiDocument));
 app.get('/api-doc/openapi.json', (_req, res) => { res.json(openApiDocument); });
 
 // --- Dependency wiring ---
-const userRepo = new UserRepository(sql);
-const authRepo = new AuthRepository(sql);
-const authService = new AuthService(userRepo, authRepo);
+const storage = new LocalDiskStorage(config.mediaRoot, config.mediaBaseUrl);
+const userRepo = new UserRepository(sql, storage);
+const authRepo = new AuthRepository(sql, storage);
+const authService = new AuthService(userRepo, authRepo, storage);
 const authController = new AuthController(authService);
 const authenticate = createAuthMiddleware(authService);
+const optionalAuth = createOptionalAuthMiddleware(authService);
 
 // --- Location wiring ---
 const locationRepo = new LocationRepository(sql);
@@ -45,9 +50,14 @@ const destinationService = new DestinationService();
 
 // --- Housing wiring ---
 const housingRepo = new HousingRepository(sql);
-const housingService = new HousingService(housingRepo);
+const housingService = new HousingService(housingRepo, destinationService);
 const housingController = new HousingController(housingService, budgetService, destinationService);
 const destinationController = new DestinationController(destinationService, housingService);
+
+// --- Amenities wiring ---
+const amenitiesRepo = new AmenitiesRepository(sql);
+const amenitiesService = new AmenitiesService(amenitiesRepo);
+const amenitiesController = new AmenitiesController(amenitiesService);
 
 // --- Favorites + collections wiring (both reuse the housing service) ---
 const favoritesRepo = new FavoritesRepository(sql);
@@ -63,13 +73,14 @@ const healthController = new HealthController(sql);
 
 // --- Routes ---
 app.use(createHealthRouter(healthController));
-app.use(createDestinationRouter(destinationController));
+app.use(createDestinationRouter(destinationController, optionalAuth));
 app.use(createAuthRouter(authController, authenticate));
 app.use(createLocationRouter(locationController, authenticate));
 app.use(createBudgetRouter(budgetController, authenticate));
-app.use(createHousingRouter(housingController, authenticate));
+app.use(createHousingRouter(housingController, authenticate, optionalAuth, housingService));
 app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
+app.use(createAmenitiesRouter(amenitiesController, authenticate));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {

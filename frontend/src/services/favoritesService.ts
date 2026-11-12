@@ -7,7 +7,7 @@ import {
 } from "../lib/favorites";
 import {
   readErrorMessage,
-  readOptions,
+  readOptionPage,
   type HousingOption,
 } from "../lib/housing";
 import { authenticatedFetch } from "./authService";
@@ -39,6 +39,29 @@ async function requireCollection(payload: unknown): Promise<Collection> {
   return collection;
 }
 
+const PAGE_SIZE = 100;
+
+/** Reads every page so callers still get the full list. */
+async function fetchAllPages(
+  session: AuthSession,
+  url: string,
+): Promise<HousingOption[]> {
+  const all: HousingOption[] = [];
+
+  for (let page = 1; ; page++) {
+    const response = await authenticatedFetch(
+      session,
+      `${url}?page=${page}&page_size=${PAGE_SIZE}`,
+    );
+    const result = readOptionPage(await requireSuccess(response));
+    all.push(...result.items);
+
+    if (all.length >= result.total || result.items.length === 0) {
+      return all;
+    }
+  }
+}
+
 export async function fetchFavoriteIds(session: AuthSession): Promise<string[]> {
   const response = await authenticatedFetch(session, `${FAVORITES_API}/ids`);
   return readFavoriteIds(await requireSuccess(response));
@@ -47,8 +70,7 @@ export async function fetchFavoriteIds(session: AuthSession): Promise<string[]> 
 export async function fetchFavorites(
   session: AuthSession,
 ): Promise<HousingOption[]> {
-  const response = await authenticatedFetch(session, FAVORITES_API);
-  return readOptions(await requireSuccess(response));
+  return fetchAllPages(session, FAVORITES_API);
 }
 
 export async function addFavorite(
@@ -138,11 +160,10 @@ export async function fetchCollectionItems(
   session: AuthSession,
   id: string,
 ): Promise<HousingOption[]> {
-  const response = await authenticatedFetch(
+  return fetchAllPages(
     session,
     `${COLLECTIONS_API}/${encodeURIComponent(id)}/items`,
   );
-  return readOptions(await requireSuccess(response));
 }
 
 export async function addToCollection(

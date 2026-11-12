@@ -123,7 +123,7 @@ describe("AccountPage", () => {
       images: [],
       amenities: [],
       total: 680,
-      status: "within",
+      budget_status: "within",
     };
     vi.mocked(fetchFavorites).mockResolvedValue([option]);
     vi.mocked(fetchCollections).mockRejectedValue(new Error("collections down"));

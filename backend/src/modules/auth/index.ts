@@ -5,3 +5,4 @@ export { AuthRepository } from './auth.repository.js';
 export { AuthService } from './auth.service.js';
 export { AuthController } from './auth.controller.js';
 export { createAuthRouter } from './auth.routes.js';
+export { startSessionCleanup } from './session-cleanup.js';

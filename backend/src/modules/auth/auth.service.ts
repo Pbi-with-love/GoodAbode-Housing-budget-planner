@@ -1,23 +1,23 @@
 import crypto from 'node:crypto';
 import argon2 from 'argon2';
-import { redisClient } from '../../infrastructure/redis.js';
+import { z } from 'zod';
 import { AppError } from '../../shared/errors.js';
 import type { User } from '../user/user.model.js';
 import type { UserRepository } from '../user/user.repository.js';
+import { processImage, variantKey, IMAGE_SIZES, type ImageSize, type StorageDriver } from '../media/index.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { AuthSession } from './auth.model.js';
-import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema } from './auth.schema.js';
-
-const SESSION_TTL = 900; // 15 minutes in seconds
+import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema, ChangeRoleSchema } from './auth.schema.js';
 
 export class AuthService {
   constructor(
     private readonly userRepo: UserRepository,
     private readonly authRepo: AuthRepository,
+    private readonly storage: StorageDriver,
   ) {}
 
-  async register(name: unknown, email: unknown, password: unknown): Promise<AuthSession> {
-    const parsed = RegisterInputSchema.safeParse({ name, email, password });
+  async register(name: unknown, email: unknown, password: unknown, role?: unknown): Promise<AuthSession> {
+    const parsed = RegisterInputSchema.safeParse({ name, email, password, role });
     if (!parsed.success) {
       throw AppError.badRequest(parsed.error.errors[0]!.message);
     }
@@ -26,7 +26,7 @@ export class AuthService {
 
     let user: User;
     try {
-      user = await this.userRepo.createUser(parsed.data.name, parsed.data.email, passwordHash);
+      user = await this.userRepo.createUser(parsed.data.name, parsed.data.email, passwordHash, parsed.data.role ?? 'tenant');
     } catch (err: unknown) {
       if (isPostgresError(err) && err.code === '23505') {
         throw AppError.conflict('A user with this email already exists.');
@@ -57,6 +57,9 @@ export class AuthService {
       id: credentials.id,
       name: credentials.name,
       email: credentials.email,
+      role: credentials.role,
+      phone: credentials.phone,
+      avatar_url: credentials.avatar_url,
       created_at: credentials.created_at,
     };
 
@@ -65,59 +68,84 @@ export class AuthService {
 
   async authenticate(token: string): Promise<User> {
     const tokenHash = hashToken(token);
-    const cacheKey = `session:${tokenHash}`;
-
-    // Check Redis cache first
-    try {
-      const cached = await redisClient.get(cacheKey);
-      if (cached) {
-        return JSON.parse(cached) as User;
-      }
-    } catch {
-      // Redis unavailable — fall through to DB
+    // No cache: a revoked session or changed user must take effect on the next request.
+    const session = await this.authRepo.getSessionForToken(tokenHash);
+    if (!session) {
+      throw AppError.unauthorized('Session was not found or has expired.', 'session_invalid');
     }
-
-    // Cache miss or Redis error — query database
-    const user = await this.authRepo.getUserForToken(tokenHash);
-    if (!user) {
-      throw AppError.unauthorized('Session was not found or has expired.');
+    if (session.needsRenewal) {
+      await this.authRepo.renewSession(tokenHash);
     }
-
-    // Cache the result in Redis
-    try {
-      await redisClient.set(cacheKey, JSON.stringify(user), { EX: SESSION_TTL });
-    } catch {
-      // Best-effort caching — ignore Redis write failures
-    }
-
-    return user;
+    return session.user;
   }
 
-  async updateName(userId: string, body: unknown): Promise<User> {
+  async updateAccount(userId: string, body: unknown): Promise<User> {
     const parsed = UpdateProfileSchema.safeParse(body);
     if (!parsed.success) {
       throw AppError.badRequest(parsed.error.errors[0]!.message);
     }
 
-    const user = await this.userRepo.updateName(userId, parsed.data.name);
+    const user = await this.userRepo.updateAccount(userId, parsed.data);
     if (!user) {
       throw AppError.notFound('User was not found.');
     }
     return user;
   }
 
-  async logout(token: string): Promise<boolean> {
-    const tokenHash = hashToken(token);
-    const deleted = await this.authRepo.deleteSession(tokenHash);
-
-    // Best-effort cache invalidation
-    try {
-      await redisClient.del(`session:${tokenHash}`);
-    } catch {
-      // Ignore Redis errors on logout
+  async updateAvatar(userId: string, file: Buffer | undefined): Promise<User> {
+    if (!file) {
+      throw AppError.badRequest('Upload an image in the "file" field.', 'avatar_file_required');
     }
+    const { variants } = await processImage(file);
+    const key = `avatars/${userId}/${crypto.randomUUID()}`;
+    const sizes = Object.keys(IMAGE_SIZES) as ImageSize[];
+    try {
+      // allSettled: wait for in-flight puts so cleanup cannot race a late write.
+      const puts = await Promise.allSettled(
+        sizes.map((size) => this.storage.put(variantKey(key, size), variants[size], 'image/webp')),
+      );
+      const failed = puts.find((p) => p.status === 'rejected');
+      if (failed) throw (failed as PromiseRejectedResult).reason;
+      const saved = await this.userRepo.setAvatarKey(userId, key);
+      if (!saved) throw AppError.notFound('User was not found.');
+      if (saved.oldKey) await this.deleteVariants(saved.oldKey);
+      return saved.user;
+    } catch (err) {
+      await this.deleteVariants(key);
+      throw err;
+    }
+  }
 
-    return deleted;
+  async changeRole(actorId: string, targetId: string, body: unknown): Promise<User> {
+    const notFound = () => AppError.notFound('User was not found.', 'user_not_found');
+    if (!z.string().uuid().safeParse(targetId).success) throw notFound();
+    const parsed = ChangeRoleSchema.safeParse(body);
+    if (!parsed.success) throw AppError.badRequest(parsed.error.errors[0]!.message);
+    if (targetId === actorId) {
+      throw AppError.forbidden('You cannot change your own role.', 'cannot_change_own_role');
+    }
+    const user = await this.userRepo.updateRole(targetId, parsed.data.role);
+    if (!user) throw notFound();
+    await this.revokeAllSessions(targetId);
+    return user;
+  }
+
+  async logout(token: string): Promise<boolean> {
+    return this.authRepo.deleteSession(hashToken(token));
+  }
+
+  async revokeAllSessions(userId: string): Promise<number> {
+    return this.authRepo.deleteUserSessions(userId);
+  }
+
+  async cleanupExpiredSessions(): Promise<number> {
+    return this.authRepo.deleteExpiredSessions();
+  }
+
+  private async deleteVariants(key: string): Promise<void> {
+    await Promise.allSettled(
+      (Object.keys(IMAGE_SIZES) as ImageSize[]).map((size) => this.storage.delete(variantKey(key, size))),
+    );
   }
 
   private async issueSession(user: User): Promise<AuthSession> {

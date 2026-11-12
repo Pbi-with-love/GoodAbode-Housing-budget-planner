@@ -1,4 +1,4 @@
-import { total, summarize } from '../../../src/modules/housing/housing.model.js';
+import { total, summarize, canView } from '../../../src/modules/housing/housing.model.js';
 import type { HousingOption } from '../../../src/modules/housing/housing.model.js';
 
 function makeOption(overrides: Partial<HousingOption> = {}): HousingOption {
@@ -22,8 +22,15 @@ function makeOption(overrides: Partial<HousingOption> = {}): HousingOption {
     size_m2: 54.5,
     description: null,
     housing_type: 'private_apartment',
+    owner: null,
+    status: 'published',
+    deposit: null,
+    available_from: null,
+    published_at: null,
     images: [],
     amenities: [],
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
     ...overrides,
   };
 }
@@ -63,7 +70,8 @@ describe('summarize()', () => {
     const option = makeOption();
     const result = summarize(option);
 
-    expect(result.status).toBe('no_budget');
+    expect(result.budget_status).toBe('no_budget');
+    expect(result.status).toBe('published');
     expect(result.total).toBe(930);
     expect('remaining' in result).toBe(false);
     expect('over_by' in result).toBe(false);
@@ -73,7 +81,8 @@ describe('summarize()', () => {
     const option = makeOption();
     const result = summarize(option, 1000);
 
-    expect(result.status).toBe('within');
+    expect(result.budget_status).toBe('within');
+    expect(result.status).toBe('published');
     expect(result.total).toBe(930);
     expect(result.remaining).toBe(70);
     expect('over_by' in result).toBe(false);
@@ -83,7 +92,8 @@ describe('summarize()', () => {
     const option = makeOption();
     const result = summarize(option, 900);
 
-    expect(result.status).toBe('over');
+    expect(result.budget_status).toBe('over');
+    expect(result.status).toBe('published');
     expect(result.total).toBe(930);
     expect(result.over_by).toBe(30);
     expect('remaining' in result).toBe(false);
@@ -93,9 +103,16 @@ describe('summarize()', () => {
     const option = makeOption();
     const result = summarize(option, 930);
 
-    expect(result.status).toBe('over');
+    expect(result.budget_status).toBe('over');
+    expect(result.status).toBe('published');
     expect(result.over_by).toBe(0);
     expect('remaining' in result).toBe(false);
+  });
+
+  it('keeps the lifecycle status next to budget_status', () => {
+    const result = summarize(makeOption({ status: 'published' }), 1000);
+    expect(result.status).toBe('published');
+    expect(result.budget_status).toBe('within');
   });
 
   it('does not include remaining or over_by keys when not applicable', () => {
@@ -108,5 +125,32 @@ describe('summarize()', () => {
 
     const over = summarize(makeOption(), 900);
     expect('remaining' in over).toBe(false);
+  });
+});
+
+describe('canView()', () => {
+  const owned = (status: HousingOption['status']) =>
+    makeOption({ status, owner: { id: 'l1', name: 'n', avatar_url: null, listing_count: 1 } });
+  const tenant = { id: 't1', role: 'tenant' as const };
+  const owner = { id: 'l1', role: 'landlord' as const };
+  const other = { id: 'l2', role: 'landlord' as const };
+  const admin = { id: 'a1', role: 'admin' as const };
+
+  it.each([[undefined], [tenant], [other]])('shows published to %o', (viewer) => {
+    expect(canView(owned('published'), viewer)).toBe(true);
+  });
+
+  it.each(['draft', 'rented', 'archived'] as const)('%s: owner and admin only', (status) => {
+    expect(canView(owned(status), owner)).toBe(true);
+    expect(canView(owned(status), admin)).toBe(true);
+    expect(canView(owned(status), other)).toBe(false);
+    expect(canView(owned(status), undefined)).toBe(false);
+  });
+
+  it('an ownerless draft is not visible to anonymous or tenants, but to admins', () => {
+    const draft = makeOption({ status: 'draft', owner: null });
+    expect(canView(draft, undefined)).toBe(false);
+    expect(canView(draft, tenant)).toBe(false);
+    expect(canView(draft, admin)).toBe(true);
   });
 });

@@ -58,7 +58,7 @@ const option: HousingOption = {
   images: [],
   amenities: [],
   total: 680,
-  status: "within",
+  budget_status: "within",
   remaining: 220,
 };
 
@@ -73,6 +73,26 @@ function mockFetch(body: unknown, status = 200): void {
     ),
   );
 }
+
+function mockPages(...bodies: unknown[]): void {
+  const fn = vi.fn();
+  for (const body of bodies) {
+    fn.mockResolvedValueOnce(
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  }
+  vi.stubGlobal("fetch", fn);
+}
+
+const pageOf = (items: HousingOption[], page: number, total: number) => ({
+  items,
+  page,
+  page_size: 100,
+  total,
+});
 
 describe("favoritesService", () => {
   beforeEach(() => {
@@ -94,11 +114,30 @@ describe("favoritesService", () => {
     );
   });
 
-  it("fetches saved housing options", async () => {
-    mockFetch({ options: [option] });
+  it("reads every page of saved housing options", async () => {
+    const a = { ...option, id: "a" };
+    const b = { ...option, id: "b" };
+    mockPages(pageOf([a], 1, 2), pageOf([b], 2, 2));
+
+    await expect(fetchFavorites(session)).resolves.toEqual([a, b]);
+    expect(vi.mocked(fetch).mock.calls.map((call) => call[0])).toEqual([
+      "/api/favorites?page=1&page_size=100",
+      "/api/favorites?page=2&page_size=100",
+    ]);
+  });
+
+  it("makes one request when everything fits in the first page", async () => {
+    mockPages(pageOf([option], 1, 1));
 
     await expect(fetchFavorites(session)).resolves.toEqual([option]);
-    expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/favorites");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops on an empty page even if total is larger", async () => {
+    mockPages(pageOf([option], 1, 5), pageOf([], 2, 5));
+
+    await expect(fetchFavorites(session)).resolves.toEqual([option]);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("adds a favorite with the housing_id contract", async () => {
@@ -172,13 +211,13 @@ describe("favoritesService collections", () => {
   });
 
   it("fetches a collection's items", async () => {
-    mockFetch({ options: [option] });
+    mockPages(pageOf([option], 1, 1));
 
     await expect(fetchCollectionItems(session, "col-1")).resolves.toEqual([
       option,
     ]);
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
-      "/api/collections/col-1/items",
+      "/api/collections/col-1/items?page=1&page_size=100",
     );
   });
 

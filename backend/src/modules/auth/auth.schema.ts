@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { NameSchema, EmailSchema, PasswordSchema } from '../user/user.schema.js';
+import { NameSchema, EmailSchema, PasswordSchema, PhoneSchema } from '../user/user.schema.js';
 
 export const RegisterInputSchema = z.object({
   name: NameSchema,
   email: EmailSchema,
   password: PasswordSchema,
+  role: z.enum(['tenant', 'landlord'], { message: 'Role must be tenant or landlord.' }).optional(),
 });
 
 export const LoginInputSchema = z.object({
@@ -12,8 +13,15 @@ export const LoginInputSchema = z.object({
   password: PasswordSchema,
 });
 
-export const UpdateProfileSchema = z.object({
-  name: NameSchema,
+export const UpdateProfileSchema = z
+  .object({
+    name: NameSchema.optional(),
+    phone: PhoneSchema.optional(),
+  })
+  .refine((v) => v.name !== undefined || v.phone !== undefined, 'Provide name or phone to update.');
+
+export const ChangeRoleSchema = z.object({
+  role: z.enum(['tenant', 'landlord', 'admin'], { message: 'Role must be tenant, landlord or admin.' }),
 });
 
 export type RegisterInput = z.infer<typeof RegisterInputSchema>;

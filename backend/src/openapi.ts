@@ -1,5 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { LISTING_SORTS } from './modules/housing/housing.schema.js';
 
 extendZodWithOpenApi(z);
 
@@ -19,6 +20,9 @@ const UserSchema = registry.register(
     id: z.string().uuid(),
     name: z.string(),
     email: z.string().email(),
+    role: z.enum(['tenant', 'landlord', 'admin']),
+    phone: z.string().nullable(),
+    avatar_url: z.string().nullable(),
     created_at: z.string(),
   }),
 );
@@ -72,6 +76,17 @@ const AmenitySchema = z.object({
   name: z.string(),
 });
 
+const CatalogueAmenitySchema = registry.register(
+  'CatalogueAmenity',
+  z.object({
+    id: z.string().uuid(),
+    key: z.string(),
+    name: z.string(),
+    category: z.enum(['basic', 'kitchen', 'building', 'outdoor', 'safety']),
+    icon: z.string().nullable(),
+  }),
+);
+
 const HousingImageSchema = z.object({
   id: z.string().uuid(),
   housing_id: z.string().uuid(),
@@ -103,15 +118,29 @@ const CommuteSchema = registry.register(
   }),
 );
 
+const PublicUserSchema = registry.register(
+  'PublicUser',
+  z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    avatar_url: z.string().nullable(),
+    listing_count: z.number().int(),
+  }),
+);
+
 const HousingSummarySchema = registry.register(
   'HousingSummary',
   z.object({
     id: z.string().uuid(),
     name: z.string(),
+    owner: PublicUserSchema.nullable(),
+    status: z.enum(['draft', 'published', 'rented', 'archived']),
     location: LocationSchema,
     rent: z.number(),
     utilities: z.number(),
     internet: z.number(),
+    deposit: z.number().nullable(),
+    available_from: z.string().nullable().openapi({ description: 'YYYY-MM-DD' }),
     bedrooms: z.number().int(),
     bathrooms: z.number().int(),
     size_m2: z.number(),
@@ -119,9 +148,12 @@ const HousingSummarySchema = registry.register(
     housing_type: z.enum(['studio', 'private_apartment', 'shared_apartment', 'family_apartment']),
     images: z.array(HousingImageSchema),
     amenities: z.array(AmenitySchema),
+    published_at: z.string().nullable(),
+    created_at: z.string(),
+    updated_at: z.string(),
     total: z.number(),
     cost_per_m2: z.number(),
-    status: z.enum(['no_budget', 'within', 'over']),
+    budget_status: z.enum(['no_budget', 'within', 'over']),
     remaining: z.number().optional(),
     over_by: z.number().optional(),
     commute: CommuteSchema.optional().openapi({
@@ -162,10 +194,21 @@ const HousingUpdateInputSchema = registry.register(
   }),
 );
 
+const ListingInputSchema = registry.register(
+  'ListingInput',
+  HousingInputSchema.omit({ images: true, amenities: true }).extend({
+    deposit: z.number().min(0).nullable().optional(),
+    available_from: z.string().nullable().optional().openapi({ description: 'YYYY-MM-DD' }),
+  }),
+);
+
+const ListingPatchSchema = registry.register('ListingPatch', ListingInputSchema.partial());
+
 const ErrorSchema = registry.register(
   'Error',
   z.object({
     error: z.string(),
+    code: z.string(),
   }),
 );
 
@@ -234,6 +277,7 @@ registry.registerPath({
             name: z.string(),
             email: z.string().email(),
             password: z.string().min(8).max(128),
+            role: z.enum(['tenant', 'landlord']).optional(),
           }),
         },
       },
@@ -317,6 +361,88 @@ registry.registerPath({
   },
 });
 
+// ─── Amenity endpoints ──────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/amenities',
+  tags: ['Amenities'],
+  description: 'Public amenity catalogue, ordered by category then name',
+  responses: {
+    200: {
+      description: 'List of amenities',
+      headers: { 'Cache-Control': { description: 'max-age=3600', schema: { type: 'string' } } },
+      content: { 'application/json': { schema: z.array(CatalogueAmenitySchema) } },
+    },
+    500: {
+      description: 'Server error',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
+const AmenityBodyFields = {
+  name: z.string().min(1).max(100),
+  category: CatalogueAmenitySchema.shape.category,
+  icon: z.string().min(1).max(100).nullable(),
+};
+const AmenityCreateSchema = registry.register(
+  'AmenityInput',
+  z.object({ key: z.string().min(1).max(50).regex(/^[a-z0-9_]+$/), ...AmenityBodyFields, icon: AmenityBodyFields.icon.optional() }),
+);
+const AmenityPatchSchema = registry.register('AmenityPatch', z.object(AmenityBodyFields).partial());
+const amenityIdParams = z.object({ id: z.string().uuid() });
+const err = (description: string) => ({ description, content: { 'application/json': { schema: ErrorSchema } } });
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/amenities',
+  tags: ['Amenities'],
+  description: 'Create an amenity (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { body: { content: { 'application/json': { schema: AmenityCreateSchema } } } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: CatalogueAmenitySchema } } },
+    400: err('Invalid body'),
+    401: err('Unauthorized'),
+    403: err('Forbidden'),
+    409: err('Key or name already taken (amenity_key_taken, amenity_name_taken)'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/amenities/{id}',
+  tags: ['Amenities'],
+  description: 'Update name, category or icon of an amenity (admin only); the key is immutable',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: amenityIdParams, body: { content: { 'application/json': { schema: AmenityPatchSchema } } } },
+  responses: {
+    200: { description: 'Updated', content: { 'application/json': { schema: CatalogueAmenitySchema } } },
+    400: err('Invalid body, empty patch or key_immutable'),
+    401: err('Unauthorized'),
+    403: err('Forbidden'),
+    404: err('amenity_not_found'),
+    409: err('amenity_name_taken'),
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/amenities/{id}',
+  tags: ['Amenities'],
+  description: 'Delete an unused amenity (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: amenityIdParams },
+  responses: {
+    204: { description: 'Deleted' },
+    401: err('Unauthorized'),
+    403: err('Forbidden'),
+    404: err('amenity_not_found'),
+    409: err('amenity_in_use'),
+  },
+});
+
 // ─── Location endpoints ─────────────────────────────────────────────────────
 
 registry.registerPath({
@@ -356,7 +482,8 @@ registry.registerPath({
   method: 'post',
   path: '/api/locations',
   tags: ['Locations'],
-  description: 'Create a new location',
+  description: 'Create a new location (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     body: {
       content: { 'application/json': { schema: LocationInputSchema } },
@@ -371,6 +498,8 @@ registry.registerPath({
       description: 'Validation error',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Missing or invalid token'),
+    403: err('Admin role required'),
   },
 });
 
@@ -378,7 +507,8 @@ registry.registerPath({
   method: 'put',
   path: '/api/locations/{id}',
   tags: ['Locations'],
-  description: 'Update a location',
+  description: 'Update a location (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
     body: {
@@ -398,6 +528,8 @@ registry.registerPath({
       description: 'Location not found',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Missing or invalid token'),
+    403: err('Admin role required'),
   },
 });
 
@@ -405,12 +537,15 @@ registry.registerPath({
   method: 'delete',
   path: '/api/locations/{id}',
   tags: ['Locations'],
-  description: 'Delete a location',
+  description: 'Delete a location (admin only)',
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
   },
   responses: {
     204: { description: 'Location deleted' },
+    401: err('Missing or invalid token'),
+    403: err('Admin role required'),
     404: {
       description: 'Location not found',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -497,11 +632,12 @@ registry.registerPath({
   path: '/api/housing-option',
   tags: ['Housing'],
   description:
-    'List housing options, or get a single option by ID. Add destination to include commute estimates.',
+    'List housing options, or get a single option by ID. Add destination to include commute estimates. With a bearer token, each option includes the caller\'s budget status. Deprecated: use GET /api/listings or GET /api/listings/{id}.',
+  deprecated: true,
+  security: [{ [bearerAuth.name]: [] }, {}],
   request: {
     query: z.object({
       id: z.string().uuid().optional().openapi({ description: 'Filter by housing option ID' }),
-      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
       destination: z
         .string()
         .optional()
@@ -512,6 +648,10 @@ registry.registerPath({
     200: {
       description: 'Housing options with budget summary',
       content: { 'application/json': { schema: housingOptionsResponse } },
+    },
+    401: {
+      description: 'Session token invalid or expired',
+      content: { 'application/json': { schema: ErrorSchema } },
     },
     404: {
       description: 'Housing option not found',
@@ -524,11 +664,10 @@ registry.registerPath({
   method: 'post',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Create a new housing option',
+  description: 'Create a new housing option (landlord or admin; created as a draft owned by the caller). Deprecated: use POST /api/listings.',
+  deprecated: true,
+  security: [{ [bearerAuth.name]: [] }],
   request: {
-    query: z.object({
-      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
-    }),
     body: {
       content: { 'application/json': { schema: HousingInputSchema } },
     },
@@ -542,6 +681,8 @@ registry.registerPath({
       description: 'Validation error',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
   },
 });
 
@@ -549,11 +690,10 @@ registry.registerPath({
   method: 'put',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Update an existing housing option',
+  description: 'Update an existing housing option (landlord or admin; owner or admin). Deprecated: use PATCH /api/listings/{id}.',
+  deprecated: true,
+  security: [{ [bearerAuth.name]: [] }],
   request: {
-    query: z.object({
-      user_id: z.string().uuid().optional().openapi({ description: 'User ID for budget enrichment' }),
-    }),
     body: {
       content: { 'application/json': { schema: HousingUpdateInputSchema } },
     },
@@ -571,6 +711,8 @@ registry.registerPath({
       description: 'Housing option not found',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
   },
 });
 
@@ -578,7 +720,9 @@ registry.registerPath({
   method: 'delete',
   path: '/api/housing-option',
   tags: ['Housing'],
-  description: 'Delete a housing option by ID',
+  description: 'Delete a housing option by ID (landlord or admin; owner or admin). Deprecated: use DELETE /api/listings/{id}.',
+  deprecated: true,
+  security: [{ [bearerAuth.name]: [] }],
   request: {
     query: z.object({
       id: z.string().uuid().openapi({ description: 'Housing option ID to delete' }),
@@ -586,6 +730,9 @@ registry.registerPath({
   },
   responses: {
     204: { description: 'Housing option deleted' },
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
+
     400: {
       description: 'Missing ID',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -596,6 +743,148 @@ registry.registerPath({
     },
   },
 });
+
+const listingBody = (schema: typeof ListingInputSchema | typeof ListingPatchSchema) => ({
+  content: { 'application/json': { schema } },
+});
+const listingResponse = (description: string) => ({
+  description,
+  content: { 'application/json': { schema: HousingSummarySchema } },
+});
+const page = <T extends z.ZodTypeAny>(item: T) =>
+  z.object({ items: z.array(item), page: z.number().int(), page_size: z.number().int(), total: z.number().int() });
+const ListingPageSchema = registry.register('ListingPage', page(HousingSummarySchema));
+const listingParams = z.object({ id: z.string().uuid() });
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/listings/{id}',
+  tags: ['Housing'],
+  description:
+    'Get one listing. Non-published listings are visible to the owner and admins only (404 otherwise).',
+  security: [{ [bearerAuth.name]: [] }, {}],
+  request: { params: listingParams },
+  responses: {
+    200: listingResponse('The listing'),
+    400: err('Invalid listing ID'),
+    401: err('Session token invalid or expired'),
+    404: err('Housing option not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/listings',
+  tags: ['Housing'],
+  description:
+    'Search published listings only (for every caller), paginated and sorted. With destination, each item gets a commute estimate; sort=commute and max_commute_min need it.',
+  security: [{ [bearerAuth.name]: [] }, {}],
+  request: {
+    query: z.object({
+      page: z.number().int().min(1).max(10000).optional(),
+      page_size: z.number().int().min(1).max(100).optional(),
+      sort: z.enum(LISTING_SORTS).optional(),
+      city: z.string().max(100).optional().openapi({ description: 'Exact city name, case-insensitive' }),
+      housing_type: z.string().optional().openapi({
+        description: 'Comma-separated, any of studio, private_apartment, shared_apartment, family_apartment',
+      }),
+      min_rent: z.number().min(0).max(1000000).optional(),
+      max_rent: z.number().min(0).max(1000000).optional(),
+      max_total: z.number().min(0).max(1000000).optional().openapi({ description: 'Max rent + utilities + internet' }),
+      bedrooms_min: z.number().int().min(0).max(100).optional(),
+      min_size_m2: z.number().min(0).max(100000).optional(),
+      available_by: z.string().optional().openapi({
+        description: 'YYYY-MM-DD; listings without available_from also match',
+      }),
+      bbox: z.string().optional().openapi({ description: 'minLng,minLat,maxLng,maxLat' }),
+      destination: z.string().max(100).optional().openapi({
+        description: 'Destination id from GET /api/destinations; adds commute to every item',
+      }),
+      max_commute_min: z.number().int().min(1).max(300).optional().openapi({
+        description: 'Max transit minutes to the destination; needs destination',
+      }),
+      within_budget: z.boolean().optional().openapi({
+        description: 'true keeps listings whose total is below the session budget; needs login',
+      }),
+    }),
+  },
+  responses: {
+    200: { description: 'A page of published listings', content: { 'application/json': { schema: ListingPageSchema } } },
+    400: err('Invalid page, page_size, sort or filter'),
+    401: err('Session token invalid or expired, or within_budget without login'),
+    404: err('Destination not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/listings',
+  tags: ['Housing'],
+  description: 'Create a listing (landlord or admin; created as a draft owned by the caller).',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { body: listingBody(ListingInputSchema) },
+  responses: {
+    201: listingResponse('Listing created'),
+    400: err('Validation error'),
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/listings/{id}',
+  tags: ['Housing'],
+  description: 'Partially update a listing (owner or admin).',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: listingParams, body: listingBody(ListingPatchSchema) },
+  responses: {
+    200: listingResponse('Listing updated'),
+    400: err('Validation error'),
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
+    404: err('Housing option not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/listings/{id}',
+  tags: ['Housing'],
+  description: 'Delete a listing (owner or admin).',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { params: listingParams },
+  responses: {
+    204: { description: 'Listing deleted' },
+    400: err('Invalid listing ID'),
+    401: err('Missing or invalid token'),
+    403: err('Landlord or admin role required, or listing not owned by caller'),
+    404: err('Housing option not found'),
+  },
+});
+
+for (const [action, summary] of [
+  ['publish', 'draft or rented → published; sets published_at'],
+  ['mark-rented', 'published → rented'],
+  ['archive', 'draft, published or rented → archived (final)'],
+]) {
+  registry.registerPath({
+    method: 'post',
+    path: `/api/listings/{id}/${action}`,
+    tags: ['Housing'],
+    description: `Listing status transition: ${summary}. Owner or admin. Other states answer 409 invalid_status_transition.`,
+    security: [{ [bearerAuth.name]: [] }],
+    request: { params: listingParams },
+    responses: {
+      200: listingResponse('The updated listing'),
+      400: err('Invalid listing ID'),
+      401: err('Missing or invalid token'),
+      403: err('Landlord or admin role required, or listing not owned by caller'),
+      404: err('Housing option not found'),
+      409: err('invalid_status_transition'),
+    },
+  });
+}
 
 // ─── Health endpoint ────────────────────────────────────────────────────────
 
@@ -640,7 +929,8 @@ registry.registerPath({
   path: '/api/distance',
   tags: ['Destinations'],
   description:
-    'Estimate the straight-line distance and travel times from a point or a stored housing option. ',
+    'Estimate the straight-line distance and travel times from a point or a stored housing option. Non-published listings are visible to the owner and admins only.',
+  security: [{ [bearerAuth.name]: [] }, {}],
   request: {
     query: z.object({
       latitude: z
@@ -675,6 +965,7 @@ registry.registerPath({
       description: 'Invalid origin or coordinates',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    401: err('Session token invalid or expired'),
     404: {
       description: 'Destination or housing option not found',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -688,11 +979,11 @@ registry.registerPath({
   method: 'patch',
   path: '/api/account',
   tags: ['Authentication'],
-  description: 'Update the current user display name',
+  description: "Update the current user's name and/or phone",
   security: [{ [bearerAuth.name]: [] }],
   request: {
     body: {
-      content: { 'application/json': { schema: z.object({ name: z.string() }) } },
+      content: { 'application/json': { schema: z.object({ name: z.string().optional(), phone: z.string().nullable().optional() }) } },
     },
   },
   responses: {
@@ -711,19 +1002,90 @@ registry.registerPath({
   },
 });
 
+registry.registerPath({
+  method: 'put',
+  path: '/api/account/avatar',
+  tags: ['Authentication'],
+  description: "Upload or replace the current user's avatar",
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        'multipart/form-data': {
+          schema: z.object({ file: z.any().openapi({ type: 'string', format: 'binary' }) }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: { description: 'Updated user', content: { 'application/json': { schema: UserSchema } } },
+    400: { description: 'Missing file or invalid multipart body', content: { 'application/json': { schema: ErrorSchema } } },
+    401: { description: 'Unauthorized', content: { 'application/json': { schema: ErrorSchema } } },
+    404: { description: 'User was not found (not_found)', content: { 'application/json': { schema: ErrorSchema } } },
+    413: { description: 'Image too large', content: { 'application/json': { schema: ErrorSchema } } },
+    415: { description: 'Unsupported image type', content: { 'application/json': { schema: ErrorSchema } } },
+  },
+});
+
+// ─── Admin endpoints ─────────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/admin/users/{id}/role',
+  tags: ['Admin'],
+  description: "Change a user's role and end all of their sessions (admin only)",
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: {
+      content: { 'application/json': { schema: z.object({ role: z.enum(['tenant', 'landlord', 'admin']) }) } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Updated user',
+      content: { 'application/json': { schema: UserSchema } },
+    },
+    400: {
+      description: 'Invalid role',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    403: {
+      description: 'Not an admin (forbidden) or own role (cannot_change_own_role)',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    404: {
+      description: 'user_not_found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
 // ─── Favorites endpoints ─────────────────────────────────────────────────────
+
+const savedPageQuery = z.object({
+  page: z.number().int().min(1).max(10000).optional(),
+  page_size: z.number().int().min(1).max(100).optional(),
+});
 
 registry.registerPath({
   method: 'get',
   path: '/api/favorites',
   tags: ['Favorites'],
-  description: 'List the current user saved housing options as budget summaries',
+  description:
+    'List the current user saved housing options as budget summaries, newest saved first. Rented listings are shown; archived listings and other owners drafts are hidden.',
   security: [{ [bearerAuth.name]: [] }],
+  request: { query: savedPageQuery },
   responses: {
     200: {
-      description: 'Saved housing options',
-      content: { 'application/json': { schema: housingOptionsResponse } },
+      description: 'A page of saved housing options',
+      content: { 'application/json': { schema: ListingPageSchema } },
     },
+    400: err('Invalid page or page_size'),
     401: {
       description: 'Unauthorized',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -770,6 +1132,7 @@ registry.registerPath({
       description: 'Validation error',
       content: { 'application/json': { schema: ErrorSchema } },
     },
+    404: err('Housing option not found'),
     401: {
       description: 'Unauthorized',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -902,16 +1265,19 @@ registry.registerPath({
   method: 'get',
   path: '/api/collections/{id}/items',
   tags: ['Collections'],
-  description: 'List the housing options in a collection',
+  description:
+    'List the housing options in a collection, newest added first. Rented listings are shown; archived listings and other owners drafts are hidden.',
   security: [{ [bearerAuth.name]: [] }],
   request: {
     params: z.object({ id: z.string().uuid() }),
+    query: savedPageQuery,
   },
   responses: {
     200: {
-      description: 'Collection housing options',
-      content: { 'application/json': { schema: housingOptionsResponse } },
+      description: 'A page of collection housing options',
+      content: { 'application/json': { schema: ListingPageSchema } },
     },
+    400: err('Invalid page or page_size'),
     404: {
       description: 'Collection not found',
       content: { 'application/json': { schema: ErrorSchema } },
@@ -940,7 +1306,7 @@ registry.registerPath({
   responses: {
     204: { description: 'Added' },
     404: {
-      description: 'Collection not found',
+      description: 'Collection or housing option not found',
       content: { 'application/json': { schema: ErrorSchema } },
     },
     401: {
