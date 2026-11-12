@@ -24,6 +24,9 @@ const mockUser: User = {
   created_at: '2025-01-01T00:00:00.000Z',
 };
 
+const ADMIN = '11111111-1111-4111-8111-111111111111';
+const TARGET = mockUser.id;
+
 const mockCredentials: UserCredentials = {
   ...mockUser,
   password_hash: '$argon2id$hashed',
@@ -34,6 +37,7 @@ function createMockRepos() {
     createUser: vi.fn().mockResolvedValue(mockUser),
     getUserCredentials: vi.fn().mockResolvedValue(mockCredentials),
     updateAccount: vi.fn().mockResolvedValue({ ...mockUser, name: 'Jane' }),
+    updateRole: vi.fn().mockResolvedValue({ ...mockUser, role: 'landlord' }),
   };
   const authRepo = {
     createSession: vi.fn().mockResolvedValue('2025-02-01T00:00:00.000Z'),
@@ -336,6 +340,62 @@ describe('AuthService', () => {
           return true;
         },
       );
+    });
+  });
+
+  describe('changeRole()', () => {
+    const expectNoRepoCalls = () => {
+      expect(userRepo.updateRole).not.toHaveBeenCalled();
+      expect(authRepo.deleteUserSessions).not.toHaveBeenCalled();
+    };
+
+    it('updates the role, then ends the target sessions', async () => {
+      const user = await service.changeRole(ADMIN, TARGET, { role: 'landlord' });
+
+      expect(userRepo.updateRole).toHaveBeenCalledOnce();
+      expect(userRepo.updateRole).toHaveBeenCalledWith(TARGET, 'landlord');
+      expect(authRepo.deleteUserSessions).toHaveBeenCalledOnce();
+      expect(authRepo.deleteUserSessions).toHaveBeenCalledWith(TARGET);
+      expect(userRepo.updateRole.mock.invocationCallOrder[0]!).toBeLessThan(
+        authRepo.deleteUserSessions.mock.invocationCallOrder[0]!,
+      );
+      expect(user.role).toBe('landlord');
+    });
+
+    it('404 user_not_found for a non-UUID target, no repo calls', async () => {
+      await expect(service.changeRole(ADMIN, 'abc', { role: 'admin' })).rejects.toMatchObject({
+        statusCode: 404,
+        code: 'user_not_found',
+      });
+      expectNoRepoCalls();
+    });
+
+    it('404 user_not_found when the user does not exist, sessions untouched', async () => {
+      userRepo.updateRole.mockResolvedValueOnce(undefined);
+
+      await expect(service.changeRole(ADMIN, TARGET, { role: 'admin' })).rejects.toMatchObject({
+        statusCode: 404,
+        code: 'user_not_found',
+      });
+      expect(authRepo.deleteUserSessions).not.toHaveBeenCalled();
+    });
+
+    it('400 for an invalid role, no repo calls', async () => {
+      await expect(service.changeRole(ADMIN, TARGET, { role: 'owner' })).rejects.toMatchObject({
+        statusCode: 400,
+        code: 'bad_request',
+        message: 'Role must be tenant, landlord or admin.',
+      });
+      expectNoRepoCalls();
+    });
+
+    it('403 cannot_change_own_role, no repo calls', async () => {
+      await expect(service.changeRole(TARGET, TARGET, { role: 'admin' })).rejects.toMatchObject({
+        statusCode: 403,
+        code: 'cannot_change_own_role',
+        message: 'You cannot change your own role.',
+      });
+      expectNoRepoCalls();
     });
   });
 });

@@ -20,6 +20,10 @@ export const UpdateProfileSchema = z
   })
   .refine((v) => v.name !== undefined || v.phone !== undefined, 'Provide name or phone to update.');
 
+export const ChangeRoleSchema = z.object({
+  role: z.enum(['tenant', 'landlord', 'admin'], { message: 'Role must be tenant, landlord or admin.' }),
+});
+
 export type RegisterInput = z.infer<typeof RegisterInputSchema>;
 export type LoginInput = z.infer<typeof LoginInputSchema>;
 export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;

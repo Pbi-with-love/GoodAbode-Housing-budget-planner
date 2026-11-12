@@ -41,6 +41,12 @@ export class AuthController {
     const updated = await this.authService.updateAccount(user.id, req.body);
     res.status(200).json(updated);
   };
+
+  changeRole = async (req: Request, res: Response): Promise<void> => {
+    const { user } = req as AuthenticatedRequest;
+    const updated = await this.authService.changeRole(user.id, req.params.id as string, req.body);
+    res.status(200).json(updated);
+  };
 }
 
 function extractBearerToken(req: Request): string {

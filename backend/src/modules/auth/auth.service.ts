@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
 import argon2 from 'argon2';
+import { z } from 'zod';
 import { AppError } from '../../shared/errors.js';
 import type { User } from '../user/user.model.js';
 import type { UserRepository } from '../user/user.repository.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { AuthSession } from './auth.model.js';
-import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema } from './auth.schema.js';
+import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema, ChangeRoleSchema } from './auth.schema.js';
 
 export class AuthService {
   constructor(
@@ -86,6 +87,20 @@ export class AuthService {
     if (!user) {
       throw AppError.notFound('User was not found.');
     }
+    return user;
+  }
+
+  async changeRole(actorId: string, targetId: string, body: unknown): Promise<User> {
+    const notFound = () => AppError.notFound('User was not found.', 'user_not_found');
+    if (!z.string().uuid().safeParse(targetId).success) throw notFound();
+    const parsed = ChangeRoleSchema.safeParse(body);
+    if (!parsed.success) throw AppError.badRequest(parsed.error.errors[0]!.message);
+    if (targetId === actorId) {
+      throw AppError.forbidden('You cannot change your own role.', 'cannot_change_own_role');
+    }
+    const user = await this.userRepo.updateRole(targetId, parsed.data.role);
+    if (!user) throw notFound();
+    await this.revokeAllSessions(targetId);
     return user;
   }
 

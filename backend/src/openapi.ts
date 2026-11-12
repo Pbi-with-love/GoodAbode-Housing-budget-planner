@@ -824,6 +824,44 @@ registry.registerPath({
   },
 });
 
+// ─── Admin endpoints ─────────────────────────────────────────────────────────
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/admin/users/{id}/role',
+  tags: ['Admin'],
+  description: "Change a user's role and end all of their sessions (admin only)",
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: {
+      content: { 'application/json': { schema: z.object({ role: z.enum(['tenant', 'landlord', 'admin']) }) } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Updated user',
+      content: { 'application/json': { schema: UserSchema } },
+    },
+    400: {
+      description: 'Invalid role',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    403: {
+      description: 'Not an admin (forbidden) or own role (cannot_change_own_role)',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    404: {
+      description: 'user_not_found',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+  },
+});
+
 // ─── Favorites endpoints ─────────────────────────────────────────────────────
 
 registry.registerPath({

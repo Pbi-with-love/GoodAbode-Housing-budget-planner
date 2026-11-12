@@ -1,4 +1,4 @@
-import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema } from '../../../src/modules/auth/auth.schema.js';
+import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema, ChangeRoleSchema } from '../../../src/modules/auth/auth.schema.js';
 import { NameSchema, EmailSchema, PasswordSchema, PhoneSchema } from '../../../src/modules/user/user.schema.js';
 
 describe('NameSchema', () => {
@@ -284,3 +284,19 @@ describe('UpdateProfileSchema', () => {
   });
 });
 
+
+describe('ChangeRoleSchema', () => {
+  it.each(['tenant', 'landlord', 'admin'])('accepts %s', (role) => {
+    expect(ChangeRoleSchema.safeParse({ role }).success).toBe(true);
+  });
+
+  it('strips unknown keys', () => {
+    expect(ChangeRoleSchema.parse({ role: 'admin', x: 1 })).toEqual({ role: 'admin' });
+  });
+
+  it.each([{}, { role: 'owner' }, { role: null }, { role: 1 }])('rejects %j', (input) => {
+    const r = ChangeRoleSchema.safeParse(input);
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.errors[0]!.message).toBe('Role must be tenant, landlord or admin.');
+  });
+});
