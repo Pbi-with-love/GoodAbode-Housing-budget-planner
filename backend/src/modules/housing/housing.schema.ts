@@ -3,10 +3,36 @@ import { roundToCents } from '../../shared/utils.js';
 import { PageQuery } from '../../shared/pagination.js';
 import type { HousingDraft, HousingImageDraft, AmenityDraft } from './housing.model.js';
 
-const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
+export const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
 
 export const LISTING_SORTS = ['newest', 'price_asc', 'price_desc', 'size_desc'] as const;
 export type ListingSort = (typeof LISTING_SORTS)[number];
+
+const BAD = Symbol('bad');
+
+// Query values arrive as strings (or arrays for repeated keys). parse returns BAD to reject; blank = absent.
+function filterParam<T>(message: string, parse: (v: string) => T | typeof BAD | undefined) {
+  return z
+    .unknown()
+    .transform((v, ctx): T | undefined => {
+      if (v === undefined || v === '') return undefined;
+      const out = typeof v === 'string' ? parse(v) : BAD;
+      if (out === BAD) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+        return z.NEVER;
+      }
+      return out;
+    });
+}
+
+function numberParam(message: string, min: number, max: number, int = false) {
+  return filterParam<number>(message, (v) => {
+    const n = v.trim() === '' ? NaN : Number(v);
+    return Number.isFinite(n) && n >= min && n <= max && (!int || Number.isInteger(n)) ? n : BAD;
+  });
+}
+
+type HousingType = (typeof HOUSING_TYPES)[number];
 
 export const ListingSearchQuery = PageQuery.extend({
   sort: z.preprocess(
@@ -17,7 +43,47 @@ export const ListingSearchQuery = PageQuery.extend({
       })
       .default('newest'),
   ),
+  city: filterParam<string>('City must be text of at most 100 characters.', (v) => {
+    const t = v.trim();
+    return t === '' ? undefined : t.length > 100 ? BAD : t;
+  }),
+  housing_type: filterParam<HousingType[]>(
+    'Housing type must be a comma-separated list of: studio, private_apartment, shared_apartment, family_apartment.',
+    (v) => {
+      const items = [...new Set(v.split(',').map((t) => t.trim()).filter(Boolean))];
+      if (items.length === 0) return undefined;
+      return items.every((t): t is HousingType => (HOUSING_TYPES as readonly string[]).includes(t))
+        ? (items as HousingType[])
+        : BAD;
+    },
+  ),
+  min_rent: numberParam('Min rent must be a number from 0 to 1000000.', 0, 1_000_000),
+  max_rent: numberParam('Max rent must be a number from 0 to 1000000.', 0, 1_000_000),
+  max_total: numberParam('Max total must be a number from 0 to 1000000.', 0, 1_000_000),
+  bedrooms_min: numberParam('Minimum bedrooms must be a whole number from 0 to 100.', 0, 100, true),
+  min_size_m2: numberParam('Min size must be a number from 0 to 100000.', 0, 100_000),
+  available_by: filterParam<string>('Available by must be a date (YYYY-MM-DD).', (v) =>
+    z.string().date().safeParse(v).success ? v : BAD,
+  ),
+  bbox: filterParam<{ minLng: number; minLat: number; maxLng: number; maxLat: number }>(
+    'Bbox must be minLng,minLat,maxLng,maxLat with longitudes from -180 to 180, latitudes from -90 to 90 and min <= max.',
+    (v) => {
+      const parts = v.split(',');
+      const nums = parts.map((p) => (p.trim() === '' ? NaN : Number(p)));
+      if (nums.length !== 4 || !nums.every(Number.isFinite)) return BAD;
+      const [minLng, minLat, maxLng, maxLat] = nums as [number, number, number, number];
+      const ok =
+        Math.abs(minLng) <= 180 && Math.abs(maxLng) <= 180 && Math.abs(minLat) <= 90 && Math.abs(maxLat) <= 90 &&
+        minLng <= maxLng && minLat <= maxLat;
+      return ok ? { minLng, minLat, maxLng, maxLat } : BAD;
+    },
+  ),
+}).superRefine((q, ctx) => {
+  if (q.min_rent !== undefined && q.max_rent !== undefined && q.min_rent > q.max_rent) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Min rent must not be greater than max rent.' });
+  }
 });
+export type ListingSearch = z.infer<typeof ListingSearchQuery>;
 
 function parseText(label: string) {
   return z

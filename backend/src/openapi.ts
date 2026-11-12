@@ -779,11 +779,24 @@ registry.registerPath({
       page: z.number().int().min(1).max(10000).optional(),
       page_size: z.number().int().min(1).max(100).optional(),
       sort: z.enum(LISTING_SORTS).optional(),
+      city: z.string().max(100).optional().openapi({ description: 'Exact city name, case-insensitive' }),
+      housing_type: z.string().optional().openapi({
+        description: 'Comma-separated, any of studio, private_apartment, shared_apartment, family_apartment',
+      }),
+      min_rent: z.number().min(0).max(1000000).optional(),
+      max_rent: z.number().min(0).max(1000000).optional(),
+      max_total: z.number().min(0).max(1000000).optional().openapi({ description: 'Max rent + utilities + internet' }),
+      bedrooms_min: z.number().int().min(0).max(100).optional(),
+      min_size_m2: z.number().min(0).max(100000).optional(),
+      available_by: z.string().optional().openapi({
+        description: 'YYYY-MM-DD; listings without available_from also match',
+      }),
+      bbox: z.string().optional().openapi({ description: 'minLng,minLat,maxLng,maxLat' }),
     }),
   },
   responses: {
     200: { description: 'A page of published listings', content: { 'application/json': { schema: ListingPageSchema } } },
-    400: err('Invalid page, page_size or sort'),
+    400: err('Invalid page, page_size, sort or filter'),
     401: err('Session token invalid or expired'),
   },
 });

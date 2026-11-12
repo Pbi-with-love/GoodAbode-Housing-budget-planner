@@ -133,6 +133,21 @@ describe('openApiDocument GET /api/listings', () => {
     expect(path.post).toBeDefined();
   });
 
+  it('documents the search filters', () => {
+    const params = path.get.parameters as { name: string; in: string; required?: boolean; schema: { type?: string } }[];
+    const types: Record<string, string> = {
+      city: 'string', housing_type: 'string', available_by: 'string', bbox: 'string', bedrooms_min: 'integer',
+      min_rent: 'number', max_rent: 'number', max_total: 'number', min_size_m2: 'number',
+    };
+    for (const [name, type] of Object.entries(types)) {
+      const p = params.find((x) => x.name === name)!;
+      expect(p, name).toBeDefined();
+      expect(p.in).toBe('query');
+      expect(p.required).not.toBe(true);
+      expect(p.schema.type).toBe(type);
+    }
+  });
+
   it('returns a ListingPage of HousingSummary', () => {
     expect(path.get.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/ListingPage');
     const page = (openApiDocument.components?.schemas as Record<string, any>).ListingPage;
