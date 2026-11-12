@@ -1065,6 +1065,58 @@ registry.registerPath({
   },
 });
 
+// ─── Users endpoints ─────────────────────────────────────────────────────────
+
+const userPageQuery = z.object({
+  page: z.number().int().min(1).max(10000).optional(),
+  page_size: z.number().int().min(1).max(100).optional(),
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/{id}',
+  tags: ['Users'],
+  description: 'Public profile (no email or phone). listing_count counts published listings.',
+  request: { params: z.object({ id: z.string().uuid() }) },
+  responses: {
+    200: { description: 'The public profile', content: { 'application/json': { schema: PublicUserSchema } } },
+    400: err('Invalid user id'),
+    404: err('User not found (user_not_found)'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/{id}/listings',
+  tags: ['Users'],
+  description: "A user's published listings, paginated.",
+  security: [{ [bearerAuth.name]: [] }, {}],
+  request: { params: z.object({ id: z.string().uuid() }), query: userPageQuery },
+  responses: {
+    200: { description: 'A page of listings', content: { 'application/json': { schema: ListingPageSchema } } },
+    400: err('Invalid user id, page or page_size'),
+    401: err('Invalid bearer token'),
+    404: err('User not found (user_not_found)'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/me/listings',
+  tags: ['Users'],
+  description: "The caller's own listings in every status (landlord or admin), optional ?status= filter.",
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    query: userPageQuery.extend({ status: z.enum(['draft', 'published', 'rented', 'archived']).optional() }),
+  },
+  responses: {
+    200: { description: 'A page of listings', content: { 'application/json': { schema: ListingPageSchema } } },
+    400: err('Invalid status, page or page_size'),
+    401: err('Unauthorized'),
+    403: err('Not a landlord or admin'),
+  },
+});
+
 // ─── Favorites endpoints ─────────────────────────────────────────────────────
 
 const savedPageQuery = z.object({
