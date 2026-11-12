@@ -1,5 +1,6 @@
 import type postgres from 'postgres';
-import { toUser, type Role, type User, type UserCredentials, type UserRow } from './user.model.js';
+import { avatarUrl, toUser, type Role, type User, type UserCredentials, type UserRow } from './user.model.js';
+import type { PublicUser } from '../housing/housing.model.js';
 import type { StorageDriver } from '../media/index.js';
 
 export class UserRepository {
@@ -56,5 +57,17 @@ export class UserRepository {
       RETURNING id, name, email, role, phone, avatar_key, created_at
     `;
     return rows[0] ? toUser(rows[0], this.storage) : undefined;
+  }
+
+  async getPublic(id: string): Promise<PublicUser | undefined> {
+    const rows = await this.sql<{ id: string; name: string; avatar_key: string | null; listing_count: number }[]>`
+      SELECT u.id, u.name, u.avatar_key,
+             (SELECT COUNT(*)::int FROM housing_options o
+              WHERE o.owner_id = u.id AND o.status = 'published') AS listing_count
+      FROM users u
+      WHERE u.id = ${id}
+    `;
+    const r = rows[0];
+    return r && { id: r.id, name: r.name, avatar_url: avatarUrl(this.storage, r.avatar_key), listing_count: r.listing_count };
   }
 }

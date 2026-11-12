@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PageQuery } from '../../shared/pagination.js';
 
 export const NameSchema = z
   .string()
@@ -40,3 +41,13 @@ export const PhoneSchema = z
     return /^\+?[0-9 ()-]+$/.test(s) && s.length <= 30 && digits >= 6 && digits <= 15;
   }, PHONE_INVALID)
   .nullable();
+
+export const MyListingsQuery = PageQuery.extend({
+  status: z
+    .preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.enum(['draft', 'published', 'rented', 'archived'], {
+        errorMap: () => ({ message: 'Status must be one of draft, published, rented, archived.' }),
+      }).optional(),
+    ),
+});

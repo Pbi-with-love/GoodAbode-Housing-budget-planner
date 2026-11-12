@@ -12,7 +12,7 @@ import { FavoritesRepository, FavoritesService, FavoritesController, createFavor
 import { CollectionsRepository, CollectionsService, CollectionsController, createCollectionsRouter } from './modules/collections/index.js';
 import { HealthController, createHealthRouter } from './modules/health/index.js';
 import { sql } from './infrastructure/database.js';
-import { UserRepository } from './modules/user/index.js';
+import { UserRepository, UserService, UserController, createUserRouter } from './modules/user/index.js';
 import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
 import { LocalDiskStorage } from './modules/media/index.js';
 import { config } from './config.js';
@@ -68,6 +68,9 @@ const collectionsRepo = new CollectionsRepository(sql);
 const collectionsService = new CollectionsService(collectionsRepo, housingService, budgetService);
 const collectionsController = new CollectionsController(collectionsService);
 
+const userService = new UserService(userRepo, housingService, budgetService);
+const userController = new UserController(userService);
+
 // --- Health wiring ---
 const healthController = new HealthController(sql);
 
@@ -81,6 +84,7 @@ app.use(createHousingRouter(housingController, authenticate, optionalAuth, housi
 app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
 app.use(createAmenitiesRouter(amenitiesController, authenticate));
+app.use(createUserRouter(userController, authenticate, optionalAuth));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {
