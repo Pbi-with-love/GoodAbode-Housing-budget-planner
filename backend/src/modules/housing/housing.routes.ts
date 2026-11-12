@@ -32,5 +32,12 @@ export function createHousingRouter(
     controller.deleteHousingOption,
   );
 
+  // Path-id (v2) routes
+  const owner = requireListingOwner(housing, (req) => req.params.id);
+  router.get('/api/listings/:id', optionalAuth, controller.getListing);
+  router.post('/api/listings', ...writer, controller.createListing);
+  router.patch('/api/listings/:id', ...writer, owner, controller.patchListing);
+  router.delete('/api/listings/:id', ...writer, owner, controller.deleteListing);
+
   return router;
 }

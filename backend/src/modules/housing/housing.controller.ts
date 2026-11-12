@@ -75,6 +75,33 @@ export class HousingController {
     res.status(200).json({ options: enriched });
   };
 
+  private async one(option: HousingOption, req: Request) {
+    return (await this.enrichOptions([option], req))[0];
+  }
+
+  getListing = async (req: Request, res: Response): Promise<void> => {
+    const id = requiredUuid(req.params.id, 'Housing ID');
+    const option = await this.service.getVisible(id, (req as Partial<AuthenticatedRequest>).user);
+    res.status(200).json(await this.one(option, req));
+  };
+
+  createListing = async (req: Request, res: Response): Promise<void> => {
+    const option = await this.service.createListing(req.body, (req as AuthenticatedRequest).user.id);
+    res.status(201).json(await this.one(option, req));
+  };
+
+  patchListing = async (req: Request, res: Response): Promise<void> => {
+    const option = await this.service.patch(req.params.id as string, req.body);
+    res.status(200).json(await this.one(option, req));
+  };
+
+  deleteListing = async (req: Request, res: Response): Promise<void> => {
+    if (!(await this.service.delete(req.params.id as string))) {
+      throw AppError.notFound('Housing option was not found.');
+    }
+    res.status(204).send();
+  };
+
   deleteHousingOption = async (req: Request, res: Response): Promise<void> => {
     const id = requiredUuid(req.query.id, 'Housing ID');
     const deleted = await this.service.delete(id);
