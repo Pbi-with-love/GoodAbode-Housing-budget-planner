@@ -7,7 +7,8 @@ import type {
   Amenity,
   ListingStatus,
 } from './housing.model.js';
-import type { ListingPatchFields } from './housing.schema.js';
+import type { ListingPatchFields, ListingSort } from './housing.schema.js';
+import { offsetOf, type PageParams } from '../../shared/pagination.js';
 import type { Location } from '../location/location.model.js';
 
 interface HousingRow {
@@ -157,6 +158,18 @@ export class HousingRepository {
     return grouped;
   }
 
+  private async hydrate(rows: HousingRow[]): Promise<HousingOption[]> {
+    const housingIds = rows.map((row) => row.id);
+    const [images, amenities] = await Promise.all([
+      this.loadImagesFor(housingIds),
+      this.loadAmenitiesFor(housingIds),
+    ]);
+
+    return rows.map((row) =>
+      toHousingOption(row, images.get(row.id) ?? [], amenities.get(row.id) ?? []),
+    );
+  }
+
   private async fetchOptions(id?: string): Promise<HousingOption[]> {
     let rows: HousingRow[];
 
@@ -199,19 +212,58 @@ export class HousingRepository {
       `;
     }
 
-    const housingIds = rows.map((row) => row.id);
-    const [images, amenities] = await Promise.all([
-      this.loadImagesFor(housingIds),
-      this.loadAmenitiesFor(housingIds),
-    ]);
-
-    return rows.map((row) =>
-      toHousingOption(row, images.get(row.id) ?? [], amenities.get(row.id) ?? []),
-    );
+    return this.hydrate(rows);
   }
 
   async list(): Promise<HousingOption[]> {
     return this.fetchOptions();
+  }
+
+  /** Published listings only, sorted and paged in SQL. The sort fragment never comes from raw input. */
+  async listPublished(
+    params: PageParams & { sort: ListingSort },
+  ): Promise<{ items: HousingOption[]; total: number }> {
+    let order;
+    switch (params.sort) {
+      case 'price_asc':
+        order = this.sql`(h.rent + h.utilities + h.internet) ASC, h.id`;
+        break;
+      case 'price_desc':
+        order = this.sql`(h.rent + h.utilities + h.internet) DESC, h.id`;
+        break;
+      case 'size_desc':
+        order = this.sql`h.size_m2 DESC, h.id`;
+        break;
+      default:
+        order = this.sql`h.published_at DESC NULLS LAST, h.id`;
+    }
+
+    const [rows, counts] = await Promise.all([
+      this.sql<HousingRow[]>`
+        SELECT h.id, h.location_id, h.name,
+               h.rent, h.utilities, h.internet,
+               h.bedrooms, h.bathrooms, h.size_m2,
+               h.description, h.housing_type,
+               l.address, l.city, l.postal_code, l.country,
+               l.latitude, l.longitude,
+               h.status, h.deposit, to_char(h.available_from, 'YYYY-MM-DD') AS available_from,
+               h.published_at, h.created_at, h.updated_at,
+               h.owner_id, u.name AS owner_name,
+               (SELECT COUNT(*)::int FROM housing_options o
+                WHERE o.owner_id = h.owner_id AND o.status = 'published') AS owner_listing_count
+        FROM housing_options h
+        JOIN locations l ON l.id = h.location_id
+        LEFT JOIN users u ON u.id = h.owner_id
+        WHERE h.status = 'published'
+        ORDER BY ${order}
+        LIMIT ${params.page_size} OFFSET ${offsetOf(params)}
+      `,
+      this.sql<{ total: number }[]>`
+        SELECT COUNT(*)::int AS total FROM housing_options WHERE status = 'published'
+      `,
+    ]);
+
+    return { items: await this.hydrate(rows), total: counts[0]!.total };
   }
 
   async get(id: string): Promise<HousingOption | undefined> {
@@ -243,15 +295,7 @@ export class HousingRepository {
       WHERE h.id = ANY(${this.sql.array(ids)}::uuid[])
     `;
 
-    const housingIds = rows.map((row) => row.id);
-    const [images, amenities] = await Promise.all([
-      this.loadImagesFor(housingIds),
-      this.loadAmenitiesFor(housingIds),
-    ]);
-
-    return rows.map((row) =>
-      toHousingOption(row, images.get(row.id) ?? [], amenities.get(row.id) ?? []),
-    );
+    return this.hydrate(rows);
   }
 
   async create(draft: HousingDraft, ownerId: string): Promise<HousingOption> {

@@ -17,6 +17,7 @@ const mockRepo = {
   update: vi.fn(),
   delete: vi.fn(),
   patch: vi.fn(),
+  listPublished: vi.fn(),
 };
 
 const { redisClient } = await import('../../../src/infrastructure/redis.js');
@@ -91,6 +92,41 @@ describe('HousingService', () => {
 
       expect(mockRepo.list).toHaveBeenCalledOnce();
       expect(result).toEqual(options);
+    });
+
+    it('reads the repository every time and never touches redis', async () => {
+      mockRepo.list.mockResolvedValue([]);
+      await service.list();
+      await service.list();
+      expect(mockRepo.list).toHaveBeenCalledTimes(2);
+      expect(redisClient.get).not.toHaveBeenCalled();
+      expect(redisClient.set).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('search()', () => {
+    it('applies defaults and returns the page', async () => {
+      const opt = makeSampleOption();
+      mockRepo.listPublished.mockResolvedValue({ items: [opt], total: 1 });
+      const result = await service.search({});
+      expect(mockRepo.listPublished).toHaveBeenCalledWith({ page: 1, page_size: 20, sort: 'newest' });
+      expect(result).toEqual({ items: [opt], page: 1, page_size: 20, total: 1 });
+      expect(redisClient.get).not.toHaveBeenCalled();
+      expect(redisClient.set).not.toHaveBeenCalled();
+    });
+
+    it('coerces query strings', async () => {
+      mockRepo.listPublished.mockResolvedValue({ items: [], total: 0 });
+      await service.search({ sort: 'size_desc', page: '2', page_size: '5' });
+      expect(mockRepo.listPublished).toHaveBeenCalledWith({ page: 2, page_size: 5, sort: 'size_desc' });
+    });
+
+    it.each([
+      [{ sort: 'commute' }, 'Sort must be one of newest, price_asc, price_desc, size_desc.'],
+      [{ page_size: '101' }, 'Page size must be a whole number from 1 to 100.'],
+    ])('rejects %o', async (query, message) => {
+      await expect(service.search(query)).rejects.toMatchObject({ statusCode: 400, message });
+      expect(mockRepo.listPublished).not.toHaveBeenCalled();
     });
   });
 
@@ -176,6 +212,7 @@ describe('HousingService', () => {
 
       expect(mockRepo.update).toHaveBeenCalledOnce();
       expect(result).toEqual(option);
+      expect(redisClient.del).toHaveBeenCalledWith('housing:a1b2c3d4-e5f6-7890-abcd-ef1234567890');
     });
 
     it('throws AppError 404 when not found', async () => {
@@ -205,7 +242,7 @@ describe('HousingService', () => {
       expect(draft).toMatchObject({ images: [], amenities: [], deposit: 650, available_from: '2027-01-01' });
       expect(draft).not.toHaveProperty('status');
       expect(owner).toBe('l1');
-      expect(redisClient.del).toHaveBeenCalledWith('housing:list');
+      expect(redisClient.del).not.toHaveBeenCalled();
     });
 
     it('leaves deposit and available_from empty when missing', async () => {
@@ -231,7 +268,7 @@ describe('HousingService', () => {
       await service.patch('id', { rent: 900 });
       expect(mockRepo.patch).toHaveBeenCalledWith('id', { rent: 900 });
       expect(Object.keys(mockRepo.patch.mock.calls[0]![1])).toEqual(['rent']);
-      expect(redisClient.del).toHaveBeenCalledWith(['housing:list', 'housing:id']);
+      expect(redisClient.del).toHaveBeenCalledWith('housing:id');
     });
 
     it('allows clearing a nullable field', async () => {
@@ -267,6 +304,7 @@ describe('HousingService', () => {
 
       expect(mockRepo.delete).toHaveBeenCalledWith('opt-1');
       expect(result).toBe(true);
+      expect(redisClient.del).toHaveBeenCalledWith('housing:opt-1');
     });
   });
 });

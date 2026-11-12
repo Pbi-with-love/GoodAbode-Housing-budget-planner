@@ -2,33 +2,25 @@ import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
 import { canView, type HousingOption, type Viewer } from './housing.model.js';
 import type { HousingRepository } from './housing.repository.js';
-import { CreateHousingInput, ListingInput, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
+import type { Page } from '../../shared/pagination.js';
+import { CreateHousingInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
 
-const HOUSING_LIST_KEY = 'housing:list';
 const HOUSING_TTL = 300; // 5 minutes
 
 export class HousingService {
   constructor(private readonly repository: HousingRepository) {}
 
   async list(): Promise<HousingOption[]> {
-    try {
-      const cached = await redisClient.get(HOUSING_LIST_KEY);
-      if (cached) {
-        return JSON.parse(cached) as HousingOption[];
-      }
-    } catch {
-      // Redis error — fall through to DB
+    return this.repository.list();
+  }
+
+  async search(query: unknown): Promise<Page<HousingOption>> {
+    const result = ListingSearchQuery.safeParse(query);
+    if (!result.success) {
+      throw AppError.badRequest(result.error.errors[0]!.message);
     }
-
-    const options = await this.repository.list();
-
-    try {
-      await redisClient.set(HOUSING_LIST_KEY, JSON.stringify(options), { EX: HOUSING_TTL });
-    } catch {
-      // Ignore Redis write error
-    }
-
-    return options;
+    const { items, total } = await this.repository.listPublished(result.data);
+    return { items, page: result.data.page, page_size: result.data.page_size, total };
   }
 
   async get(id: string): Promise<HousingOption> {
@@ -88,12 +80,6 @@ export class HousingService {
     const draft = toDraft(result.data);
     const option = await this.repository.create(draft, ownerId);
 
-    try {
-      await redisClient.del(HOUSING_LIST_KEY);
-    } catch {
-      // Ignore Redis invalidation error
-    }
-
     return option;
   }
 
@@ -106,12 +92,6 @@ export class HousingService {
       { ...result.data, images: [], amenities: [] },
       ownerId,
     );
-
-    try {
-      await redisClient.del(HOUSING_LIST_KEY);
-    } catch {
-      // Ignore Redis invalidation error
-    }
 
     return option;
   }
@@ -127,7 +107,7 @@ export class HousingService {
     }
 
     try {
-      await redisClient.del([HOUSING_LIST_KEY, `housing:${id}`]);
+      await redisClient.del(`housing:${id}`);
     } catch {
       // Ignore Redis invalidation error
     }
@@ -147,7 +127,7 @@ export class HousingService {
     }
 
     try {
-      await redisClient.del([HOUSING_LIST_KEY, `housing:${result.data.id}`]);
+      await redisClient.del(`housing:${result.data.id}`);
     } catch {
       // Ignore Redis invalidation error
     }
@@ -159,7 +139,7 @@ export class HousingService {
     const deleted = await this.repository.delete(id);
 
     try {
-      await redisClient.del([HOUSING_LIST_KEY, `housing:${id}`]);
+      await redisClient.del(`housing:${id}`);
     } catch {
       // Ignore Redis invalidation error
     }
