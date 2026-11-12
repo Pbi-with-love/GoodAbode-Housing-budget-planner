@@ -250,3 +250,41 @@ describe('HousingRepository.patch', () => {
     expect(await repo.patch('h1', { rent: 900 })).toBeUndefined();
   });
 });
+
+describe('HousingRepository total_below and listPublishedPoints', () => {
+  const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+  const TB = 'AND (h.rent + h.utilities + h.internet) < ?::numeric';
+  const tb = (calls: { text: string }[]) => calls.filter((c) => squash(c.text) === TB);
+
+  it('adds total_below to the page and count queries', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished({ page: 1, page_size: 20, sort: 'newest', total_below: 1000 });
+    expect(tb(calls)).toHaveLength(2);
+    tb(calls).forEach((c) => expect(c.values).toEqual([1000]));
+  });
+
+  it('omits total_below when unset', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished({ page: 1, page_size: 20, sort: 'newest' });
+    expect(tb(calls)).toHaveLength(0);
+  });
+
+  it('loads unpaged points with numeric coordinates', async () => {
+    const { repo, calls } = makeRepo([{ id: 'h1', latitude: '61.5', longitude: '23.8' }]);
+    const pts = await repo.listPublishedPoints({ page: 1, page_size: 20, sort: 'commute', total_below: 1000 });
+    expect(pts).toEqual([{ id: 'h1', latitude: 61.5, longitude: 23.8 }]);
+    const q = calls.find((c) => c.text.includes('SELECT h.id, l.latitude, l.longitude'))!;
+    expect(q.text).toContain("h.status = 'published'");
+    expect(q.text).not.toContain('LIMIT');
+    expect(q.text).not.toContain('OFFSET');
+    const texts = calls.map((c) => squash(c.text));
+    expect(texts.filter((t) => t === 'h.published_at DESC NULLS LAST, h.id')).toHaveLength(1);
+    expect(tb(calls)).toHaveLength(1);
+  });
+
+  it('orders points by the sql sort', async () => {
+    const { repo, calls } = makeRepo([]);
+    await repo.listPublishedPoints({ page: 1, page_size: 20, sort: 'price_asc' });
+    expect(calls.map((c) => squash(c.text))).toContain('(h.rent + h.utilities + h.internet) ASC, h.id');
+  });
+});

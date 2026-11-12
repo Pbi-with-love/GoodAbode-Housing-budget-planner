@@ -7,7 +7,7 @@ import type {
   Amenity,
   ListingStatus,
 } from './housing.model.js';
-import type { ListingPatchFields, ListingSearch } from './housing.schema.js';
+import type { ListingPatchFields, ListingSearch, ListingSort } from './housing.schema.js';
 import { offsetOf } from '../../shared/pagination.js';
 import type { Location } from '../location/location.model.js';
 
@@ -106,6 +106,8 @@ function toHousingOption(
     updated_at: row.updated_at,
   };
 }
+
+export type ListingFilters = ListingSearch & { total_below?: number };
 
 export class HousingRepository {
   constructor(private readonly sql: postgres.Sql) {}
@@ -220,7 +222,7 @@ export class HousingRepository {
   }
 
   /** Optional filter conditions; every value is a bound parameter. Build one per query, never share. */
-  private searchFilters(p: ListingSearch) {
+  private searchFilters(p: ListingFilters) {
     const sql = this.sql;
     const b = p.bbox;
     return sql`
@@ -232,29 +234,29 @@ export class HousingRepository {
       ${p.bedrooms_min !== undefined ? sql`AND h.bedrooms >= ${p.bedrooms_min}::int` : sql``}
       ${p.min_size_m2 !== undefined ? sql`AND h.size_m2 >= ${p.min_size_m2}::numeric` : sql``}
       ${p.available_by !== undefined ? sql`AND (h.available_from IS NULL OR h.available_from <= ${p.available_by}::date)` : sql``}
+      ${p.total_below !== undefined ? sql`AND (h.rent + h.utilities + h.internet) < ${p.total_below}::numeric` : sql``}
       ${b !== undefined ? sql`AND l.longitude BETWEEN ${b.minLng}::numeric AND ${b.maxLng}::numeric AND l.latitude BETWEEN ${b.minLat}::numeric AND ${b.maxLat}::numeric` : sql``}
     `;
   }
 
-  /** Published listings only, filtered, sorted and paged in SQL. The sort fragment never comes from raw input. */
-  async listPublished(
-    params: ListingSearch,
-  ): Promise<{ items: HousingOption[]; total: number }> {
-    let order;
-    switch (params.sort) {
+  /** The sort fragment never comes from raw input; 'commute' is ordered in JS, so SQL uses newest. */
+  private orderBy(sort: ListingSort) {
+    switch (sort) {
       case 'price_asc':
-        order = this.sql`(h.rent + h.utilities + h.internet) ASC, h.id`;
-        break;
+        return this.sql`(h.rent + h.utilities + h.internet) ASC, h.id`;
       case 'price_desc':
-        order = this.sql`(h.rent + h.utilities + h.internet) DESC, h.id`;
-        break;
+        return this.sql`(h.rent + h.utilities + h.internet) DESC, h.id`;
       case 'size_desc':
-        order = this.sql`h.size_m2 DESC, h.id`;
-        break;
+        return this.sql`h.size_m2 DESC, h.id`;
       default:
-        order = this.sql`h.published_at DESC NULLS LAST, h.id`;
+        return this.sql`h.published_at DESC NULLS LAST, h.id`;
     }
+  }
 
+  /** Published listings only, filtered, sorted and paged in SQL. */
+  async listPublished(
+    params: ListingFilters,
+  ): Promise<{ items: HousingOption[]; total: number }> {
     const [rows, counts] = await Promise.all([
       this.sql<HousingRow[]>`
         SELECT h.id, h.location_id, h.name,
@@ -272,7 +274,7 @@ export class HousingRepository {
         JOIN locations l ON l.id = h.location_id
         LEFT JOIN users u ON u.id = h.owner_id
         WHERE h.status = 'published' ${this.searchFilters(params)}
-        ORDER BY ${order}
+        ORDER BY ${this.orderBy(params.sort)}
         LIMIT ${params.page_size} OFFSET ${offsetOf(params)}
       `,
       this.sql<{ total: number }[]>`
@@ -284,6 +286,20 @@ export class HousingRepository {
     ]);
 
     return { items: await this.hydrate(rows), total: counts[0]!.total };
+  }
+
+  // shortcut: loads every filtered published point; add a SQL distance prefilter when listings reach thousands.
+  async listPublishedPoints(
+    params: ListingFilters,
+  ): Promise<{ id: string; latitude: number; longitude: number }[]> {
+    const rows = await this.sql<{ id: string; latitude: string | number; longitude: string | number }[]>`
+      SELECT h.id, l.latitude, l.longitude
+      FROM housing_options h
+      JOIN locations l ON l.id = h.location_id
+      WHERE h.status = 'published' ${this.searchFilters(params)}
+      ORDER BY ${this.orderBy(params.sort)}
+    `;
+    return rows.map((r) => ({ id: r.id, latitude: pf(r.latitude), longitude: pf(r.longitude) }));
   }
 
   async get(id: string): Promise<HousingOption | undefined> {
