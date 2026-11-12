@@ -1,14 +1,20 @@
 import type { AuthSession } from "../lib/auth";
 import {
+  readCatalogueAmenities,
   readErrorMessage,
-  readOptions,
+  readListing,
+  readOptionPage,
+  type CatalogueAmenity,
   type HousingOption,
   type HousingType,
 } from "../lib/housing";
 import { authenticatedFetch } from "./authService";
 
-const HOUSING_API = "/api/housing-option";
+const LISTINGS_API = "/api/listings";
+const AMENITIES_API = "/api/amenities";
+const PAGE_SIZE = 100;
 
+// The form collects amenity names, while the v2 API takes catalogue ids.
 export type HousingDraft = {
   location: {
     address: string;
@@ -48,9 +54,8 @@ async function requireSuccess(response: Response): Promise<unknown> {
   return payload;
 }
 
-function requireOneOption(payload: unknown): HousingOption {
-  // Create and update responses use the same `{ options: [...] }` envelope.
-  const option = readOptions(payload)[0];
+function requireOneListing(payload: unknown): HousingOption {
+  const option = readListing(payload);
 
   if (!option) {
     throw new Error("The server returned an invalid housing option.");
@@ -59,37 +64,104 @@ function requireOneOption(payload: unknown): HousingOption {
   return option;
 }
 
-export async function listHousingOptions(session?: AuthSession | null): Promise<HousingOption[]> {
-  const response = session ? await authenticatedFetch(session, HOUSING_API) : await fetch(HOUSING_API);
-  const payload = await requireSuccess(response);
+function pageUrl(page: number): string {
+  return `${LISTINGS_API}?page=${page}&page_size=${PAGE_SIZE}`;
+}
 
-  return readOptions(payload);
+export async function listHousingOptions(session?: AuthSession | null): Promise<HousingOption[]> {
+  // The v2 search is paginated; callers elsewhere still expect the full list,
+  // so every page is read here.
+  const all: HousingOption[] = [];
+
+  for (let page = 1; ; page++) {
+    const url = pageUrl(page);
+    const response = session
+      ? await authenticatedFetch(session, url)
+      : await fetch(url);
+    const result = readOptionPage(await requireSuccess(response));
+    all.push(...result.items);
+
+    if (all.length >= result.total || result.items.length === 0) {
+      return all;
+    }
+  }
+}
+
+let catalogue: Promise<CatalogueAmenity[]> | null = null;
+
+/** Reads the public amenity catalogue once per page load. */
+export function fetchAmenities(): Promise<CatalogueAmenity[]> {
+  catalogue ??= fetch(AMENITIES_API)
+    .then(async (response) => readCatalogueAmenities(await requireSuccess(response)))
+    .catch((error: unknown) => {
+      catalogue = null;
+      throw error;
+    });
+
+  return catalogue;
+}
+
+async function amenityIdsFor(names: string[]): Promise<string[]> {
+  const wanted = [...new Set(names.map((name) => name.trim()).filter(Boolean))];
+
+  if (wanted.length === 0) {
+    return [];
+  }
+
+  const available = await fetchAmenities();
+  const byName = new Map(
+    available.flatMap((amenity) => [
+      [amenity.name.toLowerCase(), amenity.id] as const,
+      [amenity.key.toLowerCase(), amenity.id] as const,
+    ]),
+  );
+
+  return wanted.map((name) => {
+    const id = byName.get(name.toLowerCase());
+
+    if (!id) {
+      throw new Error(`Unknown amenity: ${name}.`);
+    }
+
+    return id;
+  });
+}
+
+async function listingInput(draft: HousingDraft) {
+  const { amenities, ...fields } = draft;
+
+  return { ...fields, amenity_ids: await amenityIdsFor(amenities) };
 }
 
 export async function createHousingOption(
   session: AuthSession,
   draft: HousingDraft,
 ): Promise<HousingOption> {
-  const response = await authenticatedFetch(session, HOUSING_API, {
+  const response = await authenticatedFetch(session, LISTINGS_API, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(draft),
+    body: JSON.stringify(await listingInput(draft)),
   });
 
-  return requireOneOption(await requireSuccess(response));
+  return requireOneListing(await requireSuccess(response));
 }
 
 export async function updateHousingOption(
   session: AuthSession,
   update: HousingUpdate,
 ): Promise<HousingOption> {
-  const response = await authenticatedFetch(session, HOUSING_API, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(update),
-  });
+  const { id, ...draft } = update;
+  const response = await authenticatedFetch(
+    session,
+    `${LISTINGS_API}/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(await listingInput(draft)),
+    },
+  );
 
-  return requireOneOption(await requireSuccess(response));
+  return requireOneListing(await requireSuccess(response));
 }
 
 export async function deleteHousingOption(
@@ -98,7 +170,7 @@ export async function deleteHousingOption(
 ): Promise<void> {
   const response = await authenticatedFetch(
     session,
-    `${HOUSING_API}?id=${encodeURIComponent(id)}`,
+    `${LISTINGS_API}/${encodeURIComponent(id)}`,
     { method: "DELETE" },
   );
 

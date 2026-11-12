@@ -1,26 +1,191 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { listHousingOptions } from "./housingService";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuthSession } from "../lib/auth";
+import type { HousingOption } from "../lib/housing";
+import type { HousingDraft } from "./housingService";
+
+type HousingService = typeof import("./housingService");
+
+let service: HousingService;
+
+// Each test gets a fresh module so the amenity catalogue cache does not leak
+// between cases.
+beforeEach(async () => {
+  vi.resetModules();
+  service = await import("./housingService");
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("housing budget integration", () => {
-  it("sends the bearer token instead of user_id", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ options: [] })));
+const session: AuthSession = {
+  access_token: "tok",
+  token_type: "Bearer",
+  expires_at: "2099-01-01T00:00:00Z",
+  user: { id: "u1", name: "S", email: "s@example.com", created_at: "2026-01-01" },
+};
+
+const listing: HousingOption = {
+  id: "housing-1",
+  location: {
+    id: "location-1",
+    address: "Insinoorinkatu 1",
+    city: "Tampere",
+    postal_code: "33720",
+    country: "Finland",
+    latitude: 61.45,
+    longitude: 23.86,
+  },
+  name: "Hervanta apartment",
+  rent: 620,
+  utilities: 40,
+  internet: 20,
+  bedrooms: 1,
+  bathrooms: 1,
+  size_m2: 35,
+  housing_type: "studio",
+  description: null,
+  images: [],
+  amenities: [],
+  total: 680,
+  budget_status: "within",
+};
+
+const draft: HousingDraft = {
+  location: {
+    address: "Insinoorinkatu 1",
+    city: "Tampere",
+    postal_code: "33720",
+    country: "Finland",
+    latitude: 61.45,
+    longitude: 23.86,
+  },
+  name: "Hervanta apartment",
+  rent: 620,
+  utilities: 40,
+  internet: 20,
+  bedrooms: 1,
+  bathrooms: 1,
+  size_m2: 35,
+  housing_type: "studio",
+  amenities: ["Sauna"],
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+function page(items: unknown[], total = items.length, pageNo = 1): Response {
+  return json({ items, page: pageNo, page_size: 100, total });
+}
+
+describe("listing requests", () => {
+  it("reads published listings from the v2 endpoint with the bearer token", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(page([]));
     vi.stubGlobal("fetch", fetchMock);
-    await listHousingOptions({
-      access_token: "tok",
-      token_type: "Bearer",
-      expires_at: "2099-01-01T00:00:00Z",
-      user: { id: "u1", name: "S", email: "s@example.com", created_at: "2026-01-01" },
-    } as never);
-    expect(fetchMock.mock.calls[0]![0]).toBe("/api/housing-option");
-    expect(new Headers(fetchMock.mock.calls[0]![1].headers).get("Authorization")).toBe("Bearer tok");
+
+    await expect(service.listHousingOptions(session)).resolves.toEqual([]);
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/listings?page=1&page_size=100");
+    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok");
   });
+
   it("keeps anonymous housing browsing available", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ options: [] })));
+    const fetchMock = vi.fn().mockResolvedValue(page([]));
     vi.stubGlobal("fetch", fetchMock);
-    await listHousingOptions();
-    expect(fetchMock).toHaveBeenCalledWith("/api/housing-option");
+
+    await service.listHousingOptions();
+
     expect(fetchMock.mock.calls[0]).toHaveLength(1);
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/listings?page=1&page_size=100");
+  });
+
+  it("follows the page links until every listing is loaded", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(page([listing, listing], 3, 1))
+      .mockResolvedValueOnce(page([listing], 3, 2));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(service.listHousingOptions(session)).resolves.toHaveLength(3);
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "/api/listings?page=1&page_size=100",
+      "/api/listings?page=2&page_size=100",
+    ]);
+  });
+
+  it("creates a draft listing with amenity ids instead of names", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json([
+          { id: "amenity-1", key: "sauna", name: "Sauna", category: "building", icon: null },
+        ]),
+      )
+      .mockResolvedValueOnce(json(listing, 201));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await service.createHousingOption(session, draft);
+
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/amenities");
+    const [url, init] = fetchMock.mock.calls[1]!;
+    expect(url).toBe("/api/listings");
+    expect(init.method).toBe("POST");
+    const body = JSON.parse(init.body as string);
+    expect(body.amenity_ids).toEqual(["amenity-1"]);
+    expect(body).not.toHaveProperty("amenities");
+  });
+
+  it("rejects an amenity that is not in the catalogue", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(json([]));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(service.createHousingOption(session, draft)).rejects.toThrow(
+      "Unknown amenity: Sauna.",
+    );
+  });
+
+  it("patches a listing by id", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(json({ ...listing, name: "Hervanta penthouse" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    // No amenities to resolve, so the catalogue is not fetched again.
+    await service.updateHousingOption(session, {
+      id: "housing-1",
+      ...draft,
+      amenities: [],
+    });
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/listings/housing-1");
+    expect(init.method).toBe("PATCH");
+    const body = JSON.parse(init.body as string);
+    expect(body).not.toHaveProperty("id");
+    expect(body.amenity_ids).toEqual([]);
+  });
+
+  it("deletes a listing by id", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await service.deleteHousingOption(session, "housing-1");
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/listings/housing-1");
+    expect(init.method).toBe("DELETE");
+  });
+
+  it("surfaces the backend error message", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        json({ error: "Listing was not found.", code: "listing_not_found" }, 404),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(service.deleteHousingOption(session, "housing-1")).rejects.toThrow(
+      "Listing was not found.",
+    );
   });
 });

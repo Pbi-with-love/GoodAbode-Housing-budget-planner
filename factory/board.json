@@ -1,0 +1,802 @@
+{
+  "jobs": [
+    {
+      "id": "001-split-migration-0003",
+      "title": "P0-1 Split migration 0003",
+      "branch": "factory/001-split-migration-0003",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as 5cecf6f (not pushed); 205 tests pass on merged main",
+      "builder": "builder-001-split-migration-0003",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-migration-0003-roles-listing-lifecycle.md",
+        "tickets/02-migrations-0004-0005-amenities-images.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "round-1/review-api.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T19:56:54Z"
+    },
+    {
+      "id": "002-error-codes",
+      "title": "P0-2 Error responses carry a code",
+      "branch": "factory/002-error-codes",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "APPROVE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as 9a821e7 (not pushed)",
+      "builder": "builder-002-error-codes",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-apperror-codes.md",
+        "tickets/02-openapi-error-code.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "round-1/review-api.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T18:41:17Z"
+    },
+    {
+      "id": "003-budget-status-rename",
+      "title": "P2-1 Rename budget status to budget_status",
+      "branch": "factory/003-budget-status-rename",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as df2b9cd (not pushed); backend 206 + frontend 126 tests pass on merged main; AC6 waived by human",
+      "builder": "builder-003-budget-status-rename",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-backend-budget-status.md",
+        "tickets/02-frontend-budget-status.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "round-1/review-api.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T19:58:57Z"
+    },
+    {
+      "id": "004-session-lifecycle",
+      "title": "P1-1 Session lifecycle: immediate role/lock, sliding renewal, cleanup",
+      "branch": "factory/004-session-lifecycle",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as a2f20e7 (not pushed)",
+      "builder": "builder-004-session-lifecycle",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-db-session-lookup-and-renewal.md",
+        "tickets/02-revoke-and-expire-sessions.md",
+        "tickets/03-daily-session-cleanup.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "round-1/review-security.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T22:43:36Z"
+    },
+    {
+      "id": "005-listing-response-shape",
+      "title": "P2-2 Listing response shape (status, owner, deposit, dates)",
+      "branch": "factory/005-listing-response-shape",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as fc6bc60 (not pushed); apply 0003 to live DB before push",
+      "builder": "builder-005-listing-response-shape",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-backend-listing-fields.md",
+        "tickets/02-openapi-public-user.md",
+        "tickets/03-frontend-parser-accepts-listing-fields.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "round-1/review-security.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T22:45:03Z"
+    },
+    {
+      "id": "006-image-storage-pipeline",
+      "title": "P4-1 Image storage driver + sharp pipeline",
+      "branch": "factory/006-image-storage-pipeline",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as fc61a59 (not pushed); HEIC → 415 accepted",
+      "builder": "builder-006-image-storage-pipeline",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-media-config.md",
+        "tickets/02-apperror-413-415.md",
+        "tickets/03-storage-driver.md",
+        "tickets/04-sharp-image-pipeline.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T22:43:36Z"
+    },
+    {
+      "id": "007-user-roles",
+      "title": "P1-2 Roles: role on User, register tenant|landlord, session returns role",
+      "branch": "factory/007-user-roles",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) (not pushed)",
+      "builder": "builder-007-user-roles",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-role-on-user-and-register.md",
+        "tickets/02-role-in-session-and-openapi.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T22:51:17Z"
+    },
+    {
+      "id": "008-amenity-catalogue-read",
+      "title": "P3-1 (part) Amenity catalogue: migration 0004 tightening + public GET /api/amenities",
+      "branch": "factory/008-amenity-catalogue-read",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) (not pushed); apply 0004 by hand after 0003",
+      "builder": "builder-008-amenity-catalogue-read",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-migration-0004.md",
+        "tickets/02-amenities-module.md",
+        "tickets/03-wire-and-openapi.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T22:54:32Z"
+    },
+    {
+      "id": "009-auth-middlewares",
+      "title": "P1-3 Auth middlewares: optional auth, requireAuth, requireRole",
+      "branch": "factory/009-auth-middlewares",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) (not pushed)",
+      "builder": "builder-009-auth-middlewares",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-session-invalid-and-optional-auth.md",
+        "tickets/02-require-role.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T22:58:51Z"
+    },
+    {
+      "id": "010-account-phone-avatar",
+      "title": "P2-10 PATCH /api/account {name?, phone?}; session returns phone + avatar_url",
+      "branch": "factory/010-account-phone-avatar",
+      "stage": "merged",
+      "round": 2,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "CHANGES",
+          "api": "PASS"
+        },
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as c553234 (not pushed); apply 0003 before deploy",
+      "builder": "builder-010-account-phone-avatar",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-user-phone-avatar-read-side.md",
+        "tickets/02-patch-account-name-phone.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "round-1/review-security.md",
+        "round-2/review-security.md",
+        "round-2/review-api.md",
+        "round-2/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T23:05:41Z"
+    },
+    {
+      "id": "011-amenity-admin-crud",
+      "title": "P3-1 Amenity admin POST / PATCH / DELETE",
+      "branch": "factory/011-amenity-admin-crud",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as c9e80a2 (not pushed)",
+      "builder": "builder-011-amenity-admin-crud",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-repository-writes.md",
+        "tickets/02-service-and-controller.md",
+        "tickets/03-admin-routes-wiring-openapi.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T23:11:02Z"
+    },
+    {
+      "id": "012-housing-session-budget",
+      "title": "P1-4 Housing budget enrichment uses the session user",
+      "branch": "factory/012-housing-session-budget",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as fd49893 (not pushed); merged main: backend 374 + frontend 127 tests pass",
+      "builder": "builder-012-housing-session-budget",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-backend-session-budget.md",
+        "tickets/02-frontend-bearer-housing-list.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-11T23:12:58Z"
+    },
+    {
+      "id": "013-admin-user-role",
+      "title": "P2-11 PATCH /api/admin/users/{id}/role (admin only, ends sessions)",
+      "branch": "factory/013-admin-user-role",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "APPROVE (human, approver skipped)",
+      "note": "human-approved without approver run; merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as 943647a (not pushed); merged main: 395 tests pass",
+      "builder": "builder-013-admin-user-role",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-change-role-service.md",
+        "tickets/02-admin-role-route-and-openapi.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md"
+      ],
+      "updated": "2026-11-12T08:46:04Z"
+    },
+    {
+      "id": "014-account-avatar-upload",
+      "title": "P4-3 PUT /api/account/avatar reusing the image pipeline",
+      "branch": "factory/014-account-avatar-upload",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as ddc1b15 (not pushed); merged main: 413 tests pass; needs 0003 + writable MEDIA_ROOT",
+      "builder": "builder-014-account-avatar-upload",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-avatar-url-read-side.md",
+        "tickets/02-avatar-write-service.md",
+        "tickets/03-avatar-route-multipart-openapi.md",
+        "build.md",
+        "round-1/review-code.md",
+        "round-1/review-api.md",
+        "round-1/review-security.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T08:51:15Z"
+    },
+    {
+      "id": "015-listing-ownership",
+      "title": "P1-5 requireListingOwner; landlord/admin housing writes; owner_id on create; admin-only location writes",
+      "branch": "factory/015-listing-ownership",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as 6e87dd8 (not pushed); merged main: 458 tests pass; existing listings need owner_id set by hand",
+      "builder": "builder-015-listing-ownership",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-require-listing-owner.md",
+        "tickets/02-create-sets-owner.md",
+        "tickets/03-housing-write-gates.md",
+        "tickets/04-location-writes-admin-only.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T09:05:09Z"
+    },
+    {
+      "id": "016-avatar-followups",
+      "title": "P4-4 Avatar follow-ups: updateRole avatar_url + openapi 404",
+      "branch": "factory/016-avatar-followups",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "APPROVE",
+      "note": "approver APPROVE; merged into local main (since moved to integrate_backend c2c1daf; main reset to origin/main) as c2c1daf (not pushed); merged main: 459 tests pass",
+      "builder": "builder-016-avatar-followups",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-update-role-avatar-url.md",
+        "tickets/02-openapi-avatar-404.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "round-1/review-api.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T09:07:37Z"
+    },
+    {
+      "id": "017-listings-crud",
+      "title": "P2-3 /api/listings CRUD with path ids + visibility (incl. /api/distance)",
+      "branch": "factory/017-listings-crud",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local integrate_backend as 24a1379 (not pushed); 527 tests pass on merged branch",
+      "builder": "builder-017-listings-crud",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-visibility-get-and-distance.md",
+        "tickets/02-listing-input-and-patch.md",
+        "tickets/03-listings-routes.md",
+        "tickets/04-openapi-listings-distance.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T09:20:40Z"
+    },
+    {
+      "id": "018-listings-search-page",
+      "title": "P2-5 GET /api/listings: published only, page() pagination, sort; drop housing:list cache",
+      "branch": "factory/018-listings-search-page",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local integrate_backend as 938d7f3 (not pushed); 556 tests pass on merged branch",
+      "builder": "builder-018-listings-search-page",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-shared-pagination.md",
+        "tickets/02-repository-list-published.md",
+        "tickets/03-service-search-drop-list-cache.md",
+        "tickets/04-route-and-openapi.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T09:31:29Z"
+    },
+    {
+      "id": "019-listing-search-filters",
+      "title": "P2-6 Listing search filters (city, type, rent, total, bedrooms, size, available_by, bbox)",
+      "branch": "factory/019-listing-search-filters",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local integrate_backend as 994ff8a (not pushed); 638 backend tests pass with 019+020 together",
+      "builder": "builder-019-listing-search-filters",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-search-query-filters.md",
+        "tickets/02-repository-sql-filters.md",
+        "tickets/03-openapi-filter-params.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T09:49:29Z"
+    },
+    {
+      "id": "020-saved-pagination",
+      "title": "P2-8 page() on favorites and collection items with listing visibility + frontend lib",
+      "branch": "factory/020-saved-pagination",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human-approved; merged into local integrate_backend as bebaa2f (not pushed); backend 588 + frontend 132 tests pass on merged branch",
+      "builder": "builder-020-saved-pagination",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-savable-rule-and-adds.md",
+        "tickets/02-favorites-page.md",
+        "tickets/03-collection-items-page.md",
+        "tickets/04-openapi-saved-lists.md",
+        "tickets/05-frontend-read-pages.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T09:47:48Z"
+    },
+    {
+      "id": "021-listing-status-transitions",
+      "title": "P2-4 Status transitions publish / mark-rented / archive (409 invalid_status_transition)",
+      "branch": "factory/021-listing-status-transitions",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "APPROVE",
+      "note": "approver APPROVE; merged into local integrate_backend as 41be4c2 (not pushed); 680 tests pass",
+      "builder": "builder-021-listing-status-transitions",
+      "files": [
+        "grill.md",
+        "answers-1.md",
+        "spec.md",
+        "tickets/01-transition-service.md",
+        "tickets/02-transition-routes-openapi.md",
+        "build.md",
+        "round-1/review-api.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T09:51:23Z"
+    },
+    {
+      "id": "022-destination-search",
+      "title": "P2-7 Listing search by destination: per-item commute, max_commute_min, sort=commute, within_budget",
+      "branch": "factory/022-destination-search",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human approved; merged into integrate_backend as 8178f3d (not pushed); backend 711 tests pass on merged branch",
+      "builder": "builder-022-destination-search",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-search-query-destination-params.md",
+        "tickets/02-repository-budget-filter-and-points.md",
+        "tickets/03-service-controller-destination-search.md",
+        "tickets/04-openapi-destination-params.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "round-1/review-api.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T14:52:00Z"
+    },
+    {
+      "id": "023-public-users",
+      "title": "P2-9 Public users: GET /api/users/{id}, /api/users/{id}/listings, /api/me/listings",
+      "branch": "factory/023-public-users",
+      "stage": "merged",
+      "round": 2,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        },
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human approved; merged into integrate_backend as 59b98d6 (not pushed); backend 747 tests pass on merged branch",
+      "builder": "builder-023-public-users",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-housing-list-by-owner.md",
+        "tickets/02-user-public-service.md",
+        "tickets/03-user-routes-wiring.md",
+        "tickets/04-openapi-users.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md",
+        "rework-1.md",
+        "round-2/review-security.md",
+        "round-2/review-api.md",
+        "round-2/review-code.md"
+      ],
+      "updated": "2026-11-12T15:58:00Z"
+    },
+    {
+      "id": "024-listing-images",
+      "title": "P4-2 Listing images: migration 0005, upload/delete/reorder, URLs at response time, publish needs ≥1 image",
+      "branch": "factory/024-listing-images",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "ESCALATE",
+      "note": "human approved; merged into integrate_backend as f3cca0e (not pushed); backend 871 tests pass; apply 0005+0006 with this code; frontend-plan.md pending",
+      "builder": "builder-024-listing-images",
+      "files": [
+        "grill.md",
+        "answers-1.md",
+        "spec.md",
+        "frontend-plan.md",
+        "tickets/01-migrations-0005-0006.md",
+        "tickets/02-image-read-model.md",
+        "tickets/03-publish-requires-image.md",
+        "tickets/04-image-repository-writes.md",
+        "tickets/05-image-endpoints.md",
+        "tickets/06-openapi-image-endpoints.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-code.md",
+        "round-1/review-api.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T17:35:00Z"
+    },
+    {
+      "id": "025-housing-option-aliases",
+      "title": "P2-12 v1 /api/housing-option deprecated aliases",
+      "branch": "factory/025-housing-option-aliases",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "APPROVE",
+      "note": "merged into integrate_backend as e2ccee4 (not pushed); backend 716 tests pass on merged branch",
+      "builder": "builder-025-housing-option-aliases",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-v1-deprecation-header.md",
+        "tickets/02-openapi-deprecated.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T15:20:00Z"
+    },
+    {
+      "id": "026-listing-amenities",
+      "title": "P3-2 Listing amenity_ids and amenities= filter",
+      "branch": "factory/026-listing-amenities",
+      "stage": "merged",
+      "round": 1,
+      "rounds": [
+        {
+          "security": "PASS",
+          "code": "PASS",
+          "api": "PASS"
+        }
+      ],
+      "decision": "APPROVE",
+      "note": "merged into integrate_backend as 6fc21a0 (not pushed); backend 779 tests pass; ?amenities= needs migration 0004 on live DB",
+      "builder": "builder-026-listing-amenities",
+      "files": [
+        "grill.md",
+        "spec.md",
+        "tickets/01-listing-amenity-ids.md",
+        "tickets/02-amenities-search-filter.md",
+        "build.md",
+        "round-1/review-security.md",
+        "round-1/review-api.md",
+        "round-1/review-code.md",
+        "decision.md"
+      ],
+      "updated": "2026-11-12T16:32:00Z"
+    }
+  ]
+}
