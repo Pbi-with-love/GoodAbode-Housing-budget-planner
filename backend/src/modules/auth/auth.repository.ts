@@ -1,8 +1,12 @@
 import type postgres from 'postgres';
-import type { User } from '../user/user.model.js';
+import { toUser, type User, type UserRow } from '../user/user.model.js';
+import type { StorageDriver } from '../media/index.js';
 
 export class AuthRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  constructor(
+    private readonly sql: postgres.Sql,
+    private readonly storage: StorageDriver,
+  ) {}
 
   async createSession(userId: string, tokenHash: string): Promise<string> {
     const rows = await this.sql<{ expires_at: string }[]>`
@@ -16,8 +20,8 @@ export class AuthRepository {
   async getSessionForToken(
     tokenHash: string,
   ): Promise<{ user: User; needsRenewal: boolean } | null> {
-    const rows = await this.sql<(User & { needs_renewal: boolean })[]>`
-      SELECT u.id, u.name, u.email, u.role, u.phone, NULL AS avatar_url, u.created_at,
+    const rows = await this.sql<(UserRow & { needs_renewal: boolean })[]>`
+      SELECT u.id, u.name, u.email, u.role, u.phone, u.avatar_key, u.created_at,
         s.expires_at < NOW() + INTERVAL '7 days' AS needs_renewal
       FROM auth_sessions s
       JOIN users u ON u.id = s.user_id
@@ -25,7 +29,7 @@ export class AuthRepository {
     `;
     if (!rows[0]) return null;
     const { needs_renewal, ...user } = rows[0];
-    return { user, needsRenewal: needs_renewal };
+    return { user: toUser(user, this.storage), needsRenewal: needs_renewal };
   }
 
   async renewSession(tokenHash: string): Promise<void> {
