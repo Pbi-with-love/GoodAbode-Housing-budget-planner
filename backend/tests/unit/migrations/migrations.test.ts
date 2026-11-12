@@ -107,7 +107,10 @@ describe('0004_amenity_catalogue.sql', () => {
 describe('0005_housing_image_metadata.sql', () => {
   const FILE = '0005_housing_image_metadata.sql';
   it('follows the idempotent migration style', () => expectMigrationStyle(FILE));
-  it('warns that it waits for phase 4', () => expect(read(FILE)).toContain('Do not apply'));
+  it('is applied with job 024 and points to 0006', () => {
+    expect(read(FILE)).not.toContain('Do not apply');
+    expect(read(FILE)).toContain('0006_drop_legacy_image_urls.sql');
+  });
 
   it('renames image_url to storage_key only while image_url exists', () => {
     const sql = code(read(FILE));
@@ -121,4 +124,16 @@ describe('0005_housing_image_metadata.sql', () => {
     }
     expect(sql).not.toMatch(/\busers\b|\bhousing_options\b|\bamenities\b/);
   });
+});
+
+describe('0006_drop_legacy_image_urls.sql', () => {
+  const FILE = '0006_drop_legacy_image_urls.sql';
+  it('follows the idempotent migration style', () => expectMigrationStyle(FILE));
+  it('only deletes housing_images rows without a listings/ key', () => {
+    const sql = code(read(FILE));
+    expect(sql).toMatch(/DELETE FROM housing_images\s+WHERE storage_key NOT LIKE 'listings\/%';/);
+    expect(count(sql, /;/g)).toBe(3); // BEGIN; DELETE; COMMIT;
+    expect(sql).not.toMatch(/\busers\b|\bhousing_options\b|\bamenities\b|DROP|ALTER/);
+  });
+  it('says it runs after 0005', () => expect(read(FILE)).toContain('0005_housing_image_metadata.sql'));
 });

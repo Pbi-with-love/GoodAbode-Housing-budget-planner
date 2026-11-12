@@ -1,9 +1,8 @@
 -- Image storage keys and metadata (API-PLAN-02 §7 Images, §8 phase 4):
 -- renames housing_images.image_url to storage_key and adds width, height
 -- and size_bytes.
--- Do not apply before phase-4 code stops reading housing_images.image_url
--- (housing.repository.ts); existing rows keep their v1 URLs in storage_key
--- until that job handles them.
+-- Apply at the same deploy as the job-024 code (it reads storage_key), then apply
+-- 0006_drop_legacy_image_urls.sql to remove rows that still hold v1 URLs.
 -- Safe to run more than once: the rename only runs while image_url exists.
 -- Apply with:
 --   psql "$DATABASE_URL" -f backend/migrations/0005_housing_image_metadata.sql
