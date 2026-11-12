@@ -55,7 +55,7 @@ describe('HousingService.getSavable', () => {
     });
   });
 
-  it('resolves the user's own draft', async () => {
+  it('resolves the own draft of the user', async () => {
     const option = make('draft', 'u1');
     repo.get.mockResolvedValue(option);
     await expect(service.getSavable('opt-1', 'u1')).resolves.toBe(option);

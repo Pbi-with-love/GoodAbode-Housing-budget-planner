@@ -8,8 +8,7 @@ export class FavoritesController {
 
   listFavorites = async (req: Request, res: Response): Promise<void> => {
     const { user } = req as AuthenticatedRequest;
-    const options = await this.service.list(user.id);
-    res.status(200).json({ options });
+    res.status(200).json(await this.service.list(user.id, req.query));
   };
 
   listFavoriteIds = async (req: Request, res: Response): Promise<void> => {
