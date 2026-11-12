@@ -231,6 +231,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.housing-option-list__error {
+  margin-top: 8px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.housing-option-list__item[aria-busy="true"] {
+  opacity: 0.75;
+}
+
 .housing-option-list__actions {
   display: flex;
   align-items: center;

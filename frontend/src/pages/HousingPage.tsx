@@ -7,6 +7,7 @@ import {
   money,
   type FormStatus,
   type HousingOption,
+  type ListingAction,
   type ListingStatus,
 } from "../lib/housing";
 import {
@@ -14,6 +15,7 @@ import {
   deleteHousingOption,
   fetchMyListings,
   listHousingOptions,
+  transitionListing,
   updateHousingOption,
   type HousingDraft,
 } from "../services/housingService";
@@ -21,11 +23,27 @@ import "./HousingPage.css";
 
 type ListStatus = "loading" | "success" | "error";
 
+type RowError = { id: string; message: string };
+
 const STATUS_LABELS: Record<ListingStatus, string> = {
   draft: "Draft",
   published: "Published",
   rented: "Rented",
   archived: "Archived",
+};
+
+const ACTION_LABELS: Record<ListingAction, string> = {
+  publish: "Publish",
+  "mark-rented": "Mark rented",
+  archive: "Archive",
+};
+
+// API-PLAN-02 §5: anything outside this table answers 409.
+const ALLOWED_ACTIONS: Record<ListingStatus, ListingAction[]> = {
+  draft: ["publish", "archive"],
+  published: ["mark-rented", "archive"],
+  rented: ["publish", "archive"],
+  archived: [],
 };
 
 // The own-listings endpoint answers 403 for tenants; the page then browses the
@@ -95,6 +113,8 @@ function HousingPage() {
   const [formError, setFormError] = useState("");
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [transitioningId, setTransitioningId] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<RowError | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -175,6 +195,47 @@ function HousingPage() {
           ? error.message
           : "Unable to save housing option.",
       );
+    }
+  }
+
+  function actionsFor(option: HousingOption): ListingAction[] {
+    if (!option.status) {
+      return [];
+    }
+
+    const ownsListing =
+      option.owner == null || option.owner.id === user?.id;
+
+    if (role !== "admin" && !ownsListing) {
+      return [];
+    }
+
+    return ALLOWED_ACTIONS[option.status];
+  }
+
+  async function handleTransition(id: string, action: ListingAction) {
+    setTransitioningId(id);
+    setRowError(null);
+
+    try {
+      if (!session) {
+        throw new Error("You must be logged in to update a listing.");
+      }
+
+      const updated = await transitionListing(session, id, action);
+      setOptions((current) =>
+        current.map((option) => (option.id === updated.id ? updated : option)),
+      );
+    } catch (error) {
+      setRowError({
+        id,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Unable to update the listing.",
+      });
+    } finally {
+      setTransitioningId(null);
     }
   }
 
@@ -286,7 +347,11 @@ function HousingPage() {
           {listStatus === "success" && options.length > 0 && (
             <ul className="housing-option-list">
               {options.map((option) => (
-                <li key={option.id} className="housing-option-list__item">
+                <li
+                  key={option.id}
+                  className="housing-option-list__item"
+                  aria-busy={transitioningId === option.id}
+                >
                   <div className="housing-option-list__summary">
                     <div className="housing-option-list__title">
                       <h3>{option.name}</h3>
@@ -304,12 +369,36 @@ function HousingPage() {
                     <p className="housing-option-list__total">
                       {money(option.total)} / month
                     </p>
+
+                    {rowError?.id === option.id && (
+                      <p
+                        className="housing-option-list__error"
+                        role="alert"
+                      >
+                        {rowError.message}
+                      </p>
+                    )}
                   </div>
 
                   <div className="housing-option-list__actions">
+                    {actionsFor(option).map((action) => (
+                      <button
+                        key={action}
+                        type="button"
+                        className="secondary"
+                        disabled={transitioningId === option.id}
+                        onClick={() => {
+                          void handleTransition(option.id, action);
+                        }}
+                      >
+                        {ACTION_LABELS[action]}
+                      </button>
+                    ))}
+
                     <button
                       type="button"
                       className="secondary"
+                      disabled={transitioningId === option.id}
                       onClick={() => {
                         setEditing(option);
                         setFormStatus("idle");
@@ -322,7 +411,9 @@ function HousingPage() {
                     <button
                       type="button"
                       className="housing-option-list__delete"
-                      disabled={deletingId === option.id}
+                      disabled={
+                        deletingId === option.id || transitioningId === option.id
+                      }
                       onClick={() => {
                         void handleDelete(option.id);
                       }}
