@@ -39,6 +39,7 @@ function makeRepo(rows: object[]) {
       const text = (strings as TemplateStringsArray).join('?');
       queries.push(text);
       calls.push({ text, values });
+      if (text.includes('COUNT(*)') && !text.includes('JOIN locations')) return Promise.resolve([{ total: 7 }]);
       return Promise.resolve(text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows);
     },
     { array: (v: unknown[]) => v, begin: (fn: (tx: unknown) => unknown) => fn(sql) },
@@ -81,15 +82,50 @@ describe('HousingRepository listing fields', () => {
     await repo.list();
     await repo.get('h1');
     await repo.listByIds(['h1']);
+    await repo.listPublished({ page: 1, page_size: 20, sort: 'newest' });
 
-    const housingQueries = queries.filter((q) => q.includes('FROM housing_options'));
-    expect(housingQueries).toHaveLength(3);
+    const housingQueries = queries.filter((q) => q.includes('FROM housing_options') && !q.includes('COUNT(*)::int AS total'));
+    expect(housingQueries).toHaveLength(4);
     for (const q of housingQueries) {
       expect(q).toContain('LEFT JOIN users u ON u.id = h.owner_id');
       expect(q).toContain("to_char(h.available_from, 'YYYY-MM-DD')");
       expect(q).toContain("status = 'published'");
       expect(q).not.toMatch(/\b(email|password_hash|phone|avatar_key|role)\b/);
     }
+  });
+});
+
+describe('HousingRepository.listPublished', () => {
+  const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+
+  it('filters published in SQL, paginates and returns the total', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    const result = await repo.listPublished({ page: 3, page_size: 20, sort: 'newest' });
+
+    const q = calls.find((c) => c.text.includes('FROM housing_options') && c.text.includes('LIMIT'))!;
+    expect(q.text).toContain("h.status = 'published'");
+    expect(q.text).toContain('OFFSET');
+    expect(q.values).toEqual(expect.arrayContaining([20, 40]));
+    expect(result.total).toBe(7);
+    expect(result.items[0]).toEqual((await repo.list())[0]);
+  });
+
+  it.each([
+    ['newest', 'h.published_at DESC NULLS LAST, h.id'],
+    ['price_asc', '(h.rent + h.utilities + h.internet) ASC, h.id'],
+    ['price_desc', '(h.rent + h.utilities + h.internet) DESC, h.id'],
+    ['size_desc', 'h.size_m2 DESC, h.id'],
+  ] as const)('orders by %s', async (sort, fragment) => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished({ page: 1, page_size: 20, sort });
+    expect(calls.map((c) => squash(c.text))).toContain(fragment);
+  });
+
+  it('counts published listings', async () => {
+    const { repo, calls } = makeRepo([baseRow]);
+    await repo.listPublished({ page: 1, page_size: 20, sort: 'newest' });
+    const count = calls.find((c) => c.text.includes('COUNT(*)') && !c.text.includes('JOIN locations'))!;
+    expect(count.text).toContain("status = 'published'");
   });
 });
 

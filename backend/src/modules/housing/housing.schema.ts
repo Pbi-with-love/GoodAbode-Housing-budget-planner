@@ -4,6 +4,9 @@ import type { HousingDraft, HousingImageDraft, AmenityDraft } from './housing.mo
 
 const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
 
+export const LISTING_SORTS = ['newest', 'price_asc', 'price_desc', 'size_desc'] as const;
+export type ListingSort = (typeof LISTING_SORTS)[number];
+
 function parseText(label: string) {
   return z
     .string({ message: `${label} is required.` })
