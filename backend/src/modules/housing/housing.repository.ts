@@ -525,21 +525,79 @@ export class HousingRepository {
     return this.get(housingId);
   }
 
-  async delete(id: string): Promise<boolean> {
+  /** Returns the storage keys of the deleted listing's images (to remove their files), or undefined when there is no listing. */
+  async delete(id: string): Promise<string[] | undefined> {
     return this.sql.begin(async (tx) => {
       const rows = await tx<{ location_id: string }[]>`
         SELECT location_id FROM housing_options WHERE id = ${id} FOR UPDATE
       `;
       const row = rows[0];
       if (!row) {
-        return false;
+        return undefined;
       }
+      const keys = await tx<{ storage_key: string }[]>`SELECT storage_key FROM housing_images WHERE housing_id = ${id}`;
 
       await tx`DELETE FROM housing_options WHERE id = ${id}`;
       // Every option owns the location created with it; leaving the location
       // behind would leak a row for every deleted option.
       await tx`DELETE FROM locations WHERE id = ${row.location_id}`;
-      return true;
+      return keys.map((k) => k.storage_key);
+    });
+  }
+
+  /** Runs fn with the listing row locked; undefined when the listing does not exist. */
+  private async withListingLock<T>(id: string, fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T | undefined> {
+    const out = await this.sql.begin(async (tx) => {
+      const locked = await tx<{ id: string }[]>`SELECT id FROM housing_options WHERE id = ${id} FOR UPDATE`;
+      return locked[0] ? fn(tx) : undefined;
+    });
+    return out as T | undefined;
+  }
+
+  async addImage(
+    housingId: string,
+    image: { id: string; storage_key: string; width: number; height: number; size_bytes: number },
+    limit: number,
+  ): Promise<HousingImage | 'image_limit' | undefined> {
+    return this.withListingLock(housingId, async (tx) => {
+      const [c] = await tx<{ n: number; next: number }[]>`
+        SELECT COUNT(*)::int AS n, COALESCE(MAX(display_order) + 1, 0)::int AS next
+        FROM housing_images WHERE housing_id = ${housingId}`;
+      if (c!.n >= limit) return 'image_limit' as const;
+      await tx`
+        INSERT INTO housing_images (id, housing_id, storage_key, display_order, width, height, size_bytes)
+        VALUES (${image.id}, ${housingId}, ${image.storage_key}, ${c!.next}, ${image.width}, ${image.height}, ${image.size_bytes})`;
+      return toListingImage(this.storage, { ...image, display_order: c!.next });
+    });
+  }
+
+  async deleteImage(housingId: string, imageId: string): Promise<string | 'image_not_found' | undefined> {
+    return this.withListingLock(housingId, async (tx) => {
+      const [gone] = await tx<{ storage_key: string; display_order: number }[]>`
+        DELETE FROM housing_images WHERE id = ${imageId} AND housing_id = ${housingId}
+        RETURNING storage_key, display_order`;
+      if (!gone) return 'image_not_found' as const;
+      await tx`
+        UPDATE housing_images SET display_order = display_order - 1
+        WHERE housing_id = ${housingId} AND display_order > ${gone.display_order}`;
+      return gone.storage_key;
+    });
+  }
+
+  async reorderImages(housingId: string, imageIds: string[]): Promise<HousingImage[] | 'invalid_image_order' | undefined> {
+    return this.withListingLock(housingId, async (tx) => {
+      const current = new Set((await tx<{ id: string }[]>`SELECT id FROM housing_images WHERE housing_id = ${housingId}`).map((r) => r.id));
+      if (imageIds.length !== current.size || new Set(imageIds).size !== imageIds.length || !imageIds.every((i) => current.has(i))) {
+        return 'invalid_image_order' as const;
+      }
+      await tx`
+        UPDATE housing_images SET display_order = ord - 1
+        FROM unnest(${tx.array(imageIds)}::uuid[]) WITH ORDINALITY AS o(id, ord)
+        WHERE housing_images.id = o.id AND housing_images.housing_id = ${housingId}`;
+      const rows = await tx<ImageRecord[]>`
+        SELECT id, storage_key, width, height, display_order FROM housing_images
+        WHERE housing_id = ${housingId} ORDER BY display_order`;
+      return rows.map((r) => toListingImage(this.storage, r));
     });
   }
 

@@ -205,7 +205,7 @@ export class HousingService {
   }
 
   async delete(id: string): Promise<boolean> {
-    const deleted = await this.repository.delete(id);
+    const keys = await this.repository.delete(id);
 
     try {
       await redisClient.del(`housing:${id}`);
@@ -213,7 +213,7 @@ export class HousingService {
       // Ignore Redis invalidation error
     }
 
-    return deleted;
+    return keys !== undefined;
   }
 
   async listByOwner(ownerId: string, params: PageParams & { status?: ListingStatus }): Promise<Page<HousingOption>> {

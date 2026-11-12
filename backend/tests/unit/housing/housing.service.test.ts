@@ -409,13 +409,18 @@ describe('HousingService', () => {
 
   describe('delete()', () => {
     it('delegates to repository and returns boolean', async () => {
-      mockRepo.delete.mockResolvedValue(true);
+      mockRepo.delete.mockResolvedValue([]);
 
       const result = await service.delete('opt-1');
 
       expect(mockRepo.delete).toHaveBeenCalledWith('opt-1');
       expect(result).toBe(true);
       expect(redisClient.del).toHaveBeenCalledWith('housing:opt-1');
+    });
+
+    it('returns false when the repository finds no listing', async () => {
+      mockRepo.delete.mockResolvedValue(undefined);
+      expect(await service.delete('opt-1')).toBe(false);
     });
   });
 });
