@@ -51,10 +51,10 @@ export class UserRepository {
   }
 
   async updateRole(userId: string, role: Role): Promise<User | undefined> {
-    const rows = await this.sql<User[]>`
+    const rows = await this.sql<UserRow[]>`
       UPDATE users SET role = ${role}, updated_at = NOW() WHERE id = ${userId}
-      RETURNING id, name, email, role, phone, NULL AS avatar_url, created_at
+      RETURNING id, name, email, role, phone, avatar_key, created_at
     `;
-    return rows[0];
+    return rows[0] ? toUser(rows[0], this.storage) : undefined;
   }
 }
