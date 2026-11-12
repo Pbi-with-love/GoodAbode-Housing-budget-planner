@@ -79,6 +79,11 @@ export class HousingController {
     return (await this.enrichOptions([option], req))[0];
   }
 
+  searchListings = async (req: Request, res: Response): Promise<void> => {
+    const page = await this.service.search(req.query);
+    res.status(200).json({ ...page, items: await this.enrichOptions(page.items, req) });
+  };
+
   getListing = async (req: Request, res: Response): Promise<void> => {
     const id = requiredUuid(req.params.id, 'Housing ID');
     const option = await this.service.getVisible(id, (req as Partial<AuthenticatedRequest>).user);

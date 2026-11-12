@@ -36,6 +36,7 @@ function setup() {
     getVisible: vi.fn().mockResolvedValue(option),
     createListing: vi.fn().mockResolvedValue(option),
     patch: vi.fn().mockResolvedValue(option),
+    search: vi.fn().mockResolvedValue({ items: [option], page: 1, page_size: 20, total: 1 }),
   };
   const housing = { get: vi.fn() };
   const controller = new HousingController(
@@ -181,6 +182,43 @@ describe('/api/listings', () => {
     if (token) req.set('Authorization', `Bearer ${token}`);
     return req;
   };
+
+  describe('GET /api/listings', () => {
+    it('serves a page to anonymous callers', async () => {
+      const t = setup();
+      const res = await request(t.app).get('/api/listings?sort=price_asc');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ page: 1, page_size: 20, total: 1 });
+      expect(res.body.options).toBeUndefined();
+      expect(res.body.items[0].budget_status).toBe('no_budget');
+      expect(t.service.search).toHaveBeenCalledWith(expect.objectContaining({ sort: 'price_asc' }));
+    });
+
+    it('uses the signed-in budget and rejects a bad token', async () => {
+      const t = setup();
+      expect((await get(t, 'good', '/api/listings')).status).toBe(200);
+      expect(t.amountFor).toHaveBeenCalledWith('u1');
+      const bad = await get(setup(), 'bad', '/api/listings');
+      expect(bad.status).toBe(401);
+      expect(bad.body.code).toBe('session_invalid');
+    });
+
+    it('returns the service 400 message', async () => {
+      const t = setup();
+      t.service.search.mockRejectedValue(AppError.badRequest('Page size must be a whole number from 1 to 100.'));
+      const res = await get(t, undefined, '/api/listings?page_size=101');
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Page size must be a whole number from 1 to 100.');
+    });
+
+    it('does not clash with /api/listings/:id', async () => {
+      const t = setup();
+      const res = await get(t);
+      expect(res.status).toBe(200);
+      expect(t.service.getVisible).toHaveBeenCalled();
+      expect(t.service.search).not.toHaveBeenCalled();
+    });
+  });
 
   describe('GET /api/listings/:id', () => {
     it('serves a published listing to anonymous as a bare object', async () => {

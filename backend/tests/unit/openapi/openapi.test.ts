@@ -119,3 +119,24 @@ describe('openApiDocument listings paths', () => {
     expect(get.security).toContainEqual({});
   });
 });
+
+describe('openApiDocument GET /api/listings', () => {
+  const path = openApiDocument.paths['/api/listings'] as Record<string, any>;
+
+  it('documents params, responses and optional auth', () => {
+    const get = path.get;
+    expect(get.security).toContainEqual({});
+    const params = get.parameters as { name: string; schema: { enum?: string[] } }[];
+    expect(params.map((p) => p.name)).toEqual(expect.arrayContaining(['page', 'page_size', 'sort']));
+    expect(params.find((p) => p.name === 'sort')!.schema.enum).toEqual(['newest', 'price_asc', 'price_desc', 'size_desc']);
+    for (const code of ['200', '400', '401']) expect(get.responses[code]).toBeDefined();
+    expect(path.post).toBeDefined();
+  });
+
+  it('returns a ListingPage of HousingSummary', () => {
+    expect(path.get.responses['200'].content['application/json'].schema.$ref).toBe('#/components/schemas/ListingPage');
+    const page = (openApiDocument.components?.schemas as Record<string, any>).ListingPage;
+    expect(page.properties.items.items.$ref).toBe('#/components/schemas/HousingSummary');
+    expect(page.required).toEqual(expect.arrayContaining(['items', 'page', 'page_size', 'total']));
+  });
+});

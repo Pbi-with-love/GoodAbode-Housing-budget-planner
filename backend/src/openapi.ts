@@ -1,5 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { LISTING_SORTS } from './modules/housing/housing.schema.js';
 
 extendZodWithOpenApi(z);
 
@@ -746,6 +747,9 @@ const listingResponse = (description: string) => ({
   description,
   content: { 'application/json': { schema: HousingSummarySchema } },
 });
+const page = <T extends z.ZodTypeAny>(item: T) =>
+  z.object({ items: z.array(item), page: z.number().int(), page_size: z.number().int(), total: z.number().int() });
+const ListingPageSchema = registry.register('ListingPage', page(HousingSummarySchema));
 const listingParams = z.object({ id: z.string().uuid() });
 
 registry.registerPath({
@@ -761,6 +765,26 @@ registry.registerPath({
     400: err('Invalid listing ID'),
     401: err('Session token invalid or expired'),
     404: err('Housing option not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/listings',
+  tags: ['Housing'],
+  description: 'Search published listings only (for every caller), paginated and sorted.',
+  security: [{ [bearerAuth.name]: [] }, {}],
+  request: {
+    query: z.object({
+      page: z.number().int().min(1).max(10000).optional(),
+      page_size: z.number().int().min(1).max(100).optional(),
+      sort: z.enum(LISTING_SORTS).optional(),
+    }),
+  },
+  responses: {
+    200: { description: 'A page of published listings', content: { 'application/json': { schema: ListingPageSchema } } },
+    400: err('Invalid page, page_size or sort'),
+    401: err('Session token invalid or expired'),
   },
 });
 
