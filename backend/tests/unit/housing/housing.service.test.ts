@@ -16,8 +16,10 @@ const mockRepo = {
   create: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
+  patch: vi.fn(),
 };
 
+const { redisClient } = await import('../../../src/infrastructure/redis.js');
 const { HousingService } = await import('../../../src/modules/housing/housing.service.js');
 
 function makeSampleOption(overrides: Partial<HousingOption> = {}): HousingOption {
@@ -189,6 +191,71 @@ describe('HousingService', () => {
         expect(err).toBeInstanceOf(AppError);
         expect((err as AppError).statusCode).toBe(404);
       }
+    });
+  });
+
+  describe('createListing()', () => {
+    it('drops images, amenities and status, rounds deposit and sets the owner', async () => {
+      mockRepo.create.mockResolvedValue(makeSampleOption());
+      await service.createListing(
+        validBody({ images: ['http://x'], amenities: ['wifi'], status: 'published', deposit: 650.004, available_from: '2027-01-01' }),
+        'l1',
+      );
+      const [draft, owner] = mockRepo.create.mock.calls[0]!;
+      expect(draft).toMatchObject({ images: [], amenities: [], deposit: 650, available_from: '2027-01-01' });
+      expect(draft).not.toHaveProperty('status');
+      expect(owner).toBe('l1');
+      expect(redisClient.del).toHaveBeenCalledWith('housing:list');
+    });
+
+    it('leaves deposit and available_from empty when missing', async () => {
+      mockRepo.create.mockResolvedValue(makeSampleOption());
+      await service.createListing(validBody(), 'l1');
+      const [draft] = mockRepo.create.mock.calls[0]!;
+      expect(draft.deposit ?? null).toBeNull();
+      expect(draft.available_from ?? null).toBeNull();
+    });
+
+    it.each([
+      [{ deposit: -1 }, 'Deposit must be at least 0.'],
+      [{ available_from: '2027-02-30' }, 'Available from must be a date (YYYY-MM-DD).'],
+    ])('rejects %o', async (extra, message) => {
+      await expect(service.createListing(validBody(extra), 'l1')).rejects.toMatchObject({ statusCode: 400, message });
+      expect(mockRepo.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('patch()', () => {
+    it('sends exactly the given keys', async () => {
+      mockRepo.patch.mockResolvedValue(makeSampleOption());
+      await service.patch('id', { rent: 900 });
+      expect(mockRepo.patch).toHaveBeenCalledWith('id', { rent: 900 });
+      expect(Object.keys(mockRepo.patch.mock.calls[0]![1])).toEqual(['rent']);
+      expect(redisClient.del).toHaveBeenCalledWith(['housing:list', 'housing:id']);
+    });
+
+    it('allows clearing a nullable field', async () => {
+      mockRepo.patch.mockResolvedValue(makeSampleOption());
+      await service.patch('id', { description: null });
+      expect(mockRepo.patch).toHaveBeenCalledWith('id', { description: null });
+    });
+
+    it.each([
+      [{}, 'Provide at least one field to update.'],
+      [{ status: 'published', owner_id: 'x', images: [] }, 'Provide at least one field to update.'],
+      [{ location: { city: 'X' } }, 'Address is required.'],
+      [{ rent: null }, 'Rent is required.'],
+    ])('rejects %o', async (body, message) => {
+      await expect(service.patch('id', body)).rejects.toMatchObject({ statusCode: 400, message });
+      expect(mockRepo.patch).not.toHaveBeenCalled();
+    });
+
+    it('404s when the repository finds nothing', async () => {
+      mockRepo.patch.mockResolvedValue(undefined);
+      await expect(service.patch('id', { rent: 1 })).rejects.toMatchObject({
+        statusCode: 404,
+        message: 'Housing option was not found.',
+      });
     });
   });
 

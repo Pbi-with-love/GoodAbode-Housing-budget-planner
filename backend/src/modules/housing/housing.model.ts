@@ -71,6 +71,8 @@ export interface HousingDraft {
   housing_type: string;
   images: HousingImageDraft[];
   amenities: AmenityDraft[];
+  deposit?: number | null;
+  available_from?: string | null;
 }
 
 export type Viewer = Pick<User, 'id' | 'role'>;

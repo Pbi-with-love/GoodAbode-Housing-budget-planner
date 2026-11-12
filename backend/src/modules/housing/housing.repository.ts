@@ -7,6 +7,7 @@ import type {
   Amenity,
   ListingStatus,
 } from './housing.model.js';
+import type { ListingPatchFields } from './housing.schema.js';
 import type { Location } from '../location/location.model.js';
 
 interface HousingRow {
@@ -276,7 +277,7 @@ export class HousingRepository {
       // 2. Insert housing option
       await tx`
         INSERT INTO housing_options
-          (id, location_id, name, rent, utilities, internet, bedrooms, bathrooms, size_m2, description, housing_type, owner_id, status)
+          (id, location_id, name, rent, utilities, internet, bedrooms, bathrooms, size_m2, description, housing_type, owner_id, status, deposit, available_from)
         VALUES (
           ${housingId},
           ${locationId},
@@ -290,7 +291,9 @@ export class HousingRepository {
           ${draft.description},
           ${draft.housing_type},
           ${ownerId},
-          ${'draft'}
+          ${'draft'},
+          ${draft.deposit ?? null}::numeric,
+          ${draft.available_from ?? null}::date
         )
       `;
 
@@ -322,6 +325,31 @@ export class HousingRepository {
 
     const option = await this.get(housingId);
     return option!;
+  }
+
+  /** Partial update: only the given columns change; images, amenities, status and owner are never touched. */
+  async patch(id: string, fields: ListingPatchFields): Promise<HousingOption | undefined> {
+    const { location, ...columns } = fields;
+
+    const found = await this.sql.begin(async (tx) => {
+      const rows =
+        Object.keys(columns).length > 0
+          ? await tx<{ location_id: string }[]>`
+              UPDATE housing_options SET ${tx(columns)}, updated_at = NOW()
+              WHERE id = ${id} RETURNING location_id`
+          : await tx<{ location_id: string }[]>`
+              UPDATE housing_options SET updated_at = NOW()
+              WHERE id = ${id} RETURNING location_id`;
+      if (rows.length === 0) {
+        return false;
+      }
+      if (location) {
+        await tx`UPDATE locations SET ${tx(location)}, updated_at = NOW() WHERE id = ${rows[0]!.location_id}`;
+      }
+      return true;
+    });
+
+    return found ? this.get(id) : undefined;
   }
 
   async update(draft: HousingDraft): Promise<HousingOption | undefined> {

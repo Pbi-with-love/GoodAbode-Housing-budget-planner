@@ -195,6 +195,26 @@ const housingBodySchema = z.object({
 
 export const CreateHousingInput = housingBodySchema;
 
+export const ListingInput = housingBodySchema.omit({ images: true, amenities: true }).extend({
+  deposit: z
+    .number({ message: 'Deposit must be a number.' })
+    .min(0, { message: 'Deposit must be at least 0.' })
+    .max(1_000_000, { message: 'Deposit must be at most 1000000.' })
+    .transform(roundToCents)
+    .nullable()
+    .optional(),
+  available_from: z
+    .string({ message: 'Available from must be a date (YYYY-MM-DD).' })
+    .date('Available from must be a date (YYYY-MM-DD).')
+    .nullable()
+    .optional(),
+});
+
+export const ListingPatch = ListingInput.partial().refine((v) => Object.keys(v).length > 0, {
+  message: 'Provide at least one field to update.',
+});
+export type ListingPatchFields = z.infer<typeof ListingPatch>;
+
 export const UpdateHousingInput = housingBodySchema.extend({
   id: z.preprocess(
     (val) => {

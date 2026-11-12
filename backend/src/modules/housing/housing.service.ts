@@ -2,7 +2,7 @@ import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
 import { canView, type HousingOption, type Viewer } from './housing.model.js';
 import type { HousingRepository } from './housing.repository.js';
-import { CreateHousingInput, UpdateHousingInput, toDraft } from './housing.schema.js';
+import { CreateHousingInput, ListingInput, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
 
 const HOUSING_LIST_KEY = 'housing:list';
 const HOUSING_TTL = 300; // 5 minutes
@@ -90,6 +90,44 @@ export class HousingService {
 
     try {
       await redisClient.del(HOUSING_LIST_KEY);
+    } catch {
+      // Ignore Redis invalidation error
+    }
+
+    return option;
+  }
+
+  async createListing(body: unknown, ownerId: string): Promise<HousingOption> {
+    const result = ListingInput.safeParse(body);
+    if (!result.success) {
+      throw AppError.badRequest(result.error.errors[0]!.message);
+    }
+    const option = await this.repository.create(
+      { ...result.data, images: [], amenities: [] },
+      ownerId,
+    );
+
+    try {
+      await redisClient.del(HOUSING_LIST_KEY);
+    } catch {
+      // Ignore Redis invalidation error
+    }
+
+    return option;
+  }
+
+  async patch(id: string, body: unknown): Promise<HousingOption> {
+    const result = ListingPatch.safeParse(body);
+    if (!result.success) {
+      throw AppError.badRequest(result.error.errors[0]!.message);
+    }
+    const option = await this.repository.patch(id, result.data);
+    if (!option) {
+      throw AppError.notFound('Housing option was not found.');
+    }
+
+    try {
+      await redisClient.del([HOUSING_LIST_KEY, `housing:${id}`]);
     } catch {
       // Ignore Redis invalidation error
     }
