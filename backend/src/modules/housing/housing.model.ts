@@ -27,6 +27,13 @@ export interface HousingImageDraft {
 
 export type ListingStatus = 'draft' | 'published' | 'rented' | 'archived';
 
+export type ListingAction = 'publish' | 'mark-rented' | 'archive';
+export const LISTING_TRANSITIONS: Record<ListingAction, { from: ListingStatus[]; to: ListingStatus }> = {
+  publish: { from: ['draft', 'rented'], to: 'published' },
+  'mark-rented': { from: ['published'], to: 'rented' },
+  archive: { from: ['draft', 'published', 'rented'], to: 'archived' },
+};
+
 export interface PublicUser {
   id: string;
   name: string;

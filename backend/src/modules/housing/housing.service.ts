@@ -3,6 +3,7 @@ import { AppError } from '../../shared/errors.js';
 import { canSave, canView, type HousingOption, type Viewer } from './housing.model.js';
 import type { HousingRepository } from './housing.repository.js';
 import type { Page } from '../../shared/pagination.js';
+import { LISTING_TRANSITIONS, type ListingAction } from './housing.model.js';
 import { CreateHousingInput, ListingInput, ListingSearchQuery, ListingPatch, UpdateHousingInput, toDraft } from './housing.schema.js';
 
 const HOUSING_TTL = 300; // 5 minutes
@@ -121,6 +122,23 @@ export class HousingService {
       // Ignore Redis invalidation error
     }
 
+    return option;
+  }
+
+  async transition(id: string, action: ListingAction): Promise<HousingOption> {
+    const { from, to } = LISTING_TRANSITIONS[action];
+    const option = await this.repository.transition(id, from, to);
+    if (!option) {
+      // Re-read from the DB, not the cache, to tell 404 from 409.
+      const current = await this.repository.get(id);
+      if (!current) throw AppError.notFound('Housing option was not found.');
+      throw AppError.conflict(`Listing cannot go from ${current.status} to ${to}.`, 'invalid_status_transition');
+    }
+    try {
+      await redisClient.del(`housing:${id}`);
+    } catch {
+      // Ignore Redis invalidation error
+    }
     return option;
   }
 

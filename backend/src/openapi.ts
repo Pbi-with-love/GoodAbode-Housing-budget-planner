@@ -848,6 +848,29 @@ registry.registerPath({
   },
 });
 
+for (const [action, summary] of [
+  ['publish', 'draft or rented → published; sets published_at'],
+  ['mark-rented', 'published → rented'],
+  ['archive', 'draft, published or rented → archived (final)'],
+]) {
+  registry.registerPath({
+    method: 'post',
+    path: `/api/listings/{id}/${action}`,
+    tags: ['Housing'],
+    description: `Listing status transition: ${summary}. Owner or admin. Other states answer 409 invalid_status_transition.`,
+    security: [{ [bearerAuth.name]: [] }],
+    request: { params: listingParams },
+    responses: {
+      200: listingResponse('The updated listing'),
+      400: err('Invalid listing ID'),
+      401: err('Missing or invalid token'),
+      403: err('Landlord or admin role required, or listing not owned by caller'),
+      404: err('Housing option not found'),
+      409: err('invalid_status_transition'),
+    },
+  });
+}
+
 // ─── Health endpoint ────────────────────────────────────────────────────────
 
 registry.registerPath({
