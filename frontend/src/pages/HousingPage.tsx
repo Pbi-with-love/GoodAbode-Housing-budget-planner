@@ -2,10 +2,17 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import HousingForm from "../components/HousingForm";
 import Navigation from "../components/Navigation";
-import { money, type FormStatus, type HousingOption } from "../lib/housing";
+import { userRole, type AuthSession } from "../lib/auth";
+import {
+  money,
+  type FormStatus,
+  type HousingOption,
+  type ListingStatus,
+} from "../lib/housing";
 import {
   createHousingOption,
   deleteHousingOption,
+  fetchMyListings,
   listHousingOptions,
   updateHousingOption,
   type HousingDraft,
@@ -13,6 +20,43 @@ import {
 import "./HousingPage.css";
 
 type ListStatus = "loading" | "success" | "error";
+
+const STATUS_LABELS: Record<ListingStatus, string> = {
+  draft: "Draft",
+  published: "Published",
+  rented: "Rented",
+  archived: "Archived",
+};
+
+// The own-listings endpoint answers 403 for tenants; the page then browses the
+// public search instead.
+function isForbidden(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    (error as { status: unknown }).status === 403
+  );
+}
+
+async function loadListings(
+  session: AuthSession | null,
+  managesListings: boolean,
+): Promise<HousingOption[]> {
+  if (!session || !managesListings) {
+    return listHousingOptions();
+  }
+
+  try {
+    return await fetchMyListings(session);
+  } catch (error) {
+    if (!isForbidden(error)) {
+      throw error;
+    }
+
+    return listHousingOptions();
+  }
+}
 
 function optionToDraft(option: HousingOption): HousingDraft {
   return {
@@ -38,7 +82,10 @@ function optionToDraft(option: HousingOption): HousingDraft {
 }
 
 function HousingPage() {
-  const { session } = useAuth();
+  const { session, user } = useAuth();
+  const role = userRole(user);
+  const managesListings =
+    session !== null && (role === "landlord" || role === "admin");
   const [options, setOptions] = useState<HousingOption[]>([]);
   const [listStatus, setListStatus] = useState<ListStatus>("loading");
   const [listError, setListError] = useState("");
@@ -52,7 +99,7 @@ function HousingPage() {
   useEffect(() => {
     let cancelled = false;
 
-    listHousingOptions()
+    loadListings(session, managesListings)
       .then((loaded) => {
         if (cancelled) {
           return;
@@ -78,14 +125,14 @@ function HousingPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session, managesListings]);
 
   async function retryLoadHousing() {
     setListStatus("loading");
     setListError("");
 
     try {
-      setOptions(await listHousingOptions());
+      setOptions(await loadListings(session, managesListings));
       setListStatus("success");
     } catch (error) {
       setOptions([]);
@@ -119,7 +166,7 @@ function HousingPage() {
         await createHousingOption(session, draft);
       }
 
-      setOptions(await listHousingOptions());
+      setOptions(await loadListings(session, managesListings));
       resetForm();
     } catch (error) {
       setFormStatus("error");
@@ -241,7 +288,16 @@ function HousingPage() {
               {options.map((option) => (
                 <li key={option.id} className="housing-option-list__item">
                   <div className="housing-option-list__summary">
-                    <h3>{option.name}</h3>
+                    <div className="housing-option-list__title">
+                      <h3>{option.name}</h3>
+                      {option.status && (
+                        <span
+                          className={`housing-option-list__badge housing-option-list__badge--${option.status}`}
+                        >
+                          {STATUS_LABELS[option.status]}
+                        </span>
+                      )}
+                    </div>
                     <p>
                       {option.location.address}, {option.location.city}
                     </p>

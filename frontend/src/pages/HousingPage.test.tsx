@@ -2,13 +2,15 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuthSession } from "../lib/auth";
+import type { AuthSession, UserRole } from "../lib/auth";
 import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
 import type { HousingOption } from "../lib/housing";
 import {
   createHousingOption,
   deleteHousingOption,
+  fetchMyListings,
   listHousingOptions,
+  transitionListing,
   updateHousingOption,
 } from "../services/housingService";
 import HousingPage from "./HousingPage";
@@ -20,6 +22,8 @@ vi.mock("../components/LocationPicker", () => ({
 
 vi.mock("../services/housingService", () => ({
   listHousingOptions: vi.fn(),
+  fetchMyListings: vi.fn(),
+  transitionListing: vi.fn(),
   createHousingOption: vi.fn(),
   updateHousingOption: vi.fn(),
   deleteHousingOption: vi.fn(),
@@ -80,9 +84,53 @@ const hervanta: HousingOption = {
   budget_status: "within",
 };
 
-function renderHousingPage() {
+const owner = { id: "user-1", name: "Test", avatar_url: null, listing_count: 1 };
+
+const draftListing: HousingOption = { ...hervanta, status: "draft", owner };
+const publishedListing: HousingOption = {
+  ...hervanta,
+  id: "housing-2",
+  name: "Published flat",
+  status: "published",
+  owner,
+};
+const rentedListing: HousingOption = {
+  ...hervanta,
+  id: "housing-3",
+  name: "Rented flat",
+  status: "rented",
+  owner,
+};
+const archivedListing: HousingOption = {
+  ...hervanta,
+  id: "housing-4",
+  name: "Archived flat",
+  status: "archived",
+  owner,
+};
+
+function authValue(
+  role?: UserRole,
+  session: AuthSession | null = mockSession,
+): AuthContextValue {
+  if (!session) {
+    return { ...mockAuthValue, session: null, user: null, isAuthenticated: false };
+  }
+
+  return {
+    ...mockAuthValue,
+    session,
+    user: { ...session.user, ...(role ? { role } : {}) },
+  };
+}
+
+function forbidden(): Error & { status: number } {
+  return Object.assign(new Error("Not a landlord or admin."), { status: 403 });
+}
+
+function renderHousingPage(value: AuthContextValue = mockAuthValue) {
   return render(
-    <AuthContext.Provider value={mockAuthValue}>
+    <AuthContext.Provider value={value}>
       <MemoryRouter initialEntries={["/housing"]}>
         <HousingPage />
       </MemoryRouter>
@@ -93,6 +141,8 @@ function renderHousingPage() {
 describe("HousingPage", () => {
   beforeEach(() => {
     vi.mocked(listHousingOptions).mockReset();
+    vi.mocked(fetchMyListings).mockReset();
+    vi.mocked(transitionListing).mockReset();
     vi.mocked(createHousingOption).mockReset();
     vi.mocked(updateHousingOption).mockReset();
     vi.mocked(deleteHousingOption).mockReset();
@@ -226,5 +276,99 @@ describe("HousingPage", () => {
     expect(
       screen.queryByRole("heading", { name: "Hervanta apartment" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("loads a landlord's own listings so drafts are visible", async () => {
+    vi.mocked(fetchMyListings).mockResolvedValue([draftListing]);
+    vi.mocked(listHousingOptions).mockResolvedValue([]);
+
+    renderHousingPage(authValue("landlord"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Hervanta apartment" }),
+    ).toBeInTheDocument();
+    expect(fetchMyListings).toHaveBeenCalledWith(mockSession);
+    expect(listHousingOptions).not.toHaveBeenCalled();
+  });
+
+  it("loads an admin's listings through the same endpoint", async () => {
+    vi.mocked(fetchMyListings).mockResolvedValue([draftListing]);
+
+    renderHousingPage(authValue("admin"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Hervanta apartment" }),
+    ).toBeInTheDocument();
+    expect(fetchMyListings).toHaveBeenCalledWith(mockSession);
+  });
+
+  it("keeps a tenant on the public search", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+
+    renderHousingPage(authValue("tenant"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Hervanta apartment" }),
+    ).toBeInTheDocument();
+    expect(listHousingOptions).toHaveBeenCalled();
+    expect(fetchMyListings).not.toHaveBeenCalled();
+  });
+
+  it("keeps a guest on the public search", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+
+    renderHousingPage(authValue(undefined, null));
+
+    expect(
+      await screen.findByRole("heading", { name: "Hervanta apartment" }),
+    ).toBeInTheDocument();
+    expect(fetchMyListings).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the public search when the own-listings call is forbidden", async () => {
+    vi.mocked(fetchMyListings).mockRejectedValue(forbidden());
+    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+
+    renderHousingPage(authValue("landlord"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Hervanta apartment" }),
+    ).toBeInTheDocument();
+    expect(listHousingOptions).toHaveBeenCalled();
+  });
+
+  it("shows the load error and a retry for any other failure", async () => {
+    vi.mocked(fetchMyListings).mockRejectedValue(new Error("Server exploded"));
+
+    renderHousingPage(authValue("landlord"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server exploded");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("shows a status badge for every lifecycle status", async () => {
+    vi.mocked(fetchMyListings).mockResolvedValue([
+      draftListing,
+      publishedListing,
+      rentedListing,
+      archivedListing,
+    ]);
+
+    renderHousingPage(authValue("landlord"));
+
+    expect(await screen.findByText("Draft")).toBeInTheDocument();
+    expect(screen.getByText("Published")).toBeInTheDocument();
+    expect(screen.getByText("Rented")).toBeInTheDocument();
+    expect(screen.getByText("Archived")).toBeInTheDocument();
+  });
+
+  it("shows no status badge for a listing without one", async () => {
+    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+
+    renderHousingPage(authValue("tenant"));
+
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+    expect(screen.queryByText("Draft")).not.toBeInTheDocument();
+    expect(screen.queryByText("Published")).not.toBeInTheDocument();
   });
 });
