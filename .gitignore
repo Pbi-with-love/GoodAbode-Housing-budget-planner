@@ -36,3 +36,29 @@ frontend/example/
 
 # Design specs (local only)
 docs/SPEC_*.md
+docs/EXPLORATORY.md
+docs/PEER_TESTING_TEMPLATE.md
+
+
+# Claude Code local workspace (never push)
+.claude/
+
+# Factory job artifacts that stay local
+factory/jobs/012-housing-session-budget/decision.md
+factory/jobs/012-housing-session-budget/round-1/
+factory/jobs/013-admin-user-role/build.md
+factory/jobs/013-admin-user-role/round-1/
+factory/jobs/013-admin-user-role/tickets/
+factory/jobs/014-account-avatar-upload/
+factory/jobs/015-listing-ownership/
+factory/jobs/016-avatar-followups/
+factory/jobs/017-listings-crud/
+factory/jobs/018-listings-search-page/
+factory/jobs/019-listing-search-filters/
+factory/jobs/020-saved-pagination/
+factory/jobs/021-listing-status-transitions/
+factory/jobs/022-destination-search/
+factory/jobs/023-public-users/
+factory/jobs/024-listing-images/
+factory/jobs/025-housing-option-aliases/
+factory/jobs/026-listing-amenities/
