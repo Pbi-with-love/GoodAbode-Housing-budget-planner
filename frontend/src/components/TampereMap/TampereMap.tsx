@@ -1,118 +1,145 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { HousingOption } from "../../lib/housing";
+import { useEffect, useState } from "react";
+import MapPanel from "../MapPanel";
+import { destinations } from "../../data/destinations";
+import { money, type HousingOption } from "../../lib/housing";
+import {
+  fetchDrivingRoute,
+  type DrivingRoute,
+} from "../../services/routingService";
 import "./TampereMap.css";
 
 type TampereMapProps = {
   options: HousingOption[];
   selectedHousingId: string | null;
+  selectedDestinationId?: string;
   onSelectHousing: (id: string) => void;
 };
 
-function TampereMap({ options, selectedHousingId, onSelectHousing }: TampereMapProps) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [mapReady, setMapReady] = useState(false);
-  const [showPOI, setShowPOI] = useState(false);
-  // Track if selection originated from the map (skip focus-pin to avoid loop)
-  const fromMapRef = useRef(false);
-
-  const optionsKey = useMemo(
-    () => options.map((o) => o.id + ":" + o.total).join(","),
-    [options],
+export default function TampereMap({
+  options,
+  selectedHousingId,
+  selectedDestinationId = "",
+  onSelectHousing,
+}: TampereMapProps) {
+  const housing = options.find((option) => option.id === selectedHousingId);
+  const destination = destinations.find(
+    (item) => item.id === selectedDestinationId,
   );
-
-  // ── Listen for messages from the iframe ───────────────────────────
-
-  useEffect(() => {
-    const handler = (e: MessageEvent) => {
-      const m = e.data;
-      if (!m || typeof m !== "object" || typeof m.type !== "string") return;
-      if (m.type === "tampere-map:ready") setMapReady(true);
-      if (m.type === "tampere-map:pin-click" && m.sourceId) {
-        fromMapRef.current = true; // mark: selection came from map
-        onSelectHousing(String(m.sourceId));
-      }
-      if (m.type === "tampere-map:card-closed") {
-        fromMapRef.current = true;
-        onSelectHousing("");
-      }
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, [onSelectHousing]);
-
-  // ── Send housing options to iframe ────────────────────────────────
+  const pairKey =
+    housing && destination
+      ? `${housing.id}:${housing.location.latitude}:${housing.location.longitude}:${destination.id}`
+      : "";
+  const [requestedPair, setRequestedPair] = useState("");
+  const [result, setResult] = useState<{
+    key: string;
+    route?: DrivingRoute;
+    error?: string;
+  }>({ key: "" });
+  const active = requestedPair !== "" && requestedPair === pairKey;
+  const route = active && result.key === pairKey ? result.route : undefined;
+  const error = active && result.key === pairKey ? result.error : undefined;
+  const latitude = housing?.location.latitude;
+  const longitude = housing?.location.longitude;
+  const destinationLat = destination?.coordinates.lat;
+  const destinationLng = destination?.coordinates.lng;
 
   useEffect(() => {
-    if (!mapReady) return;
-    const w = iframeRef.current?.contentWindow;
-    if (!w) return;
-
-    w.postMessage({ type: "tampere-map:clear-locations" }, "*");
-    if (options.length === 0) return;
-
-    const locations = options.map((opt) => ({
-      id: opt.id,
-      address: "€" + opt.total + " · " + opt.location.address,
-      city: opt.location.city,
-      postal_code: opt.location.postal_code,
-      country: opt.location.country,
-      latitude: opt.location.latitude,
-      longitude: opt.location.longitude,
-    }));
-
-    w.postMessage({ type: "tampere-map:add-locations", locations, options: { fit: false } }, "*");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [optionsKey, mapReady]);
-
-  // ── Sync POI toggle ───────────────────────────────────────────────
-
-  useEffect(() => {
-    if (!mapReady) return;
-    const w = iframeRef.current?.contentWindow;
-    if (!w) return;
-    w.postMessage({ type: "tampere-map:show-poi", show: showPOI }, "*");
-  }, [showPOI, mapReady]);
-
-  // ── Focus selected housing — only when selection comes from housing list ──
-
-  useEffect(() => {
-    if (!mapReady) return;
-    // If selection came from the map itself, don't send focus-pin back (avoids loop)
-    if (fromMapRef.current) {
-      fromMapRef.current = false;
+    if (
+      !active ||
+      latitude === undefined ||
+      longitude === undefined ||
+      destinationLat === undefined ||
+      destinationLng === undefined
+    )
       return;
-    }
-    const w = iframeRef.current?.contentWindow;
-    if (!w) return;
-    w.postMessage({
-      type: "tampere-map:focus-pin",
-      id: selectedHousingId ? "loc:" + selectedHousingId : null,
-    }, "*");
-  }, [selectedHousingId, mapReady]);
-
-  // ── Render ────────────────────────────────────────────────────────
+    const controller = new AbortController();
+    fetchDrivingRoute(
+      { lat: latitude, lng: longitude },
+      { lat: destinationLat, lng: destinationLng },
+      controller.signal,
+    )
+      .then((route) => setResult({ key: pairKey, route }))
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted)
+          setResult({
+            key: pairKey,
+            error:
+              err instanceof Error
+                ? err.message
+                : "Driving route unavailable. Please try again.",
+          });
+      });
+    return () => controller.abort();
+  }, [active, pairKey, latitude, longitude, destinationLat, destinationLng]);
 
   return (
     <div className="tampere-map">
-      <div className="tampere-map__filters">
-        <button
-          type="button"
-          className={`tampere-map__filter-btn${showPOI ? " tampere-map__filter-btn--active" : ""}`}
-          onClick={() => setShowPOI((v) => !v)}
-          aria-pressed={showPOI}
-        >
-          {showPOI ? "Hide landmarks" : "Show landmarks"}
-        </button>
-      </div>
-      <iframe
-        ref={iframeRef}
-        className="tampere-map__iframe"
-        src="/tampere-map/index.html"
-        title="Location map of central Tampere"
-        allow="clipboard-write"
+      <MapPanel
+        options={options}
+        destinations={destination ? [destination] : []}
+        selectedHousingId={selectedHousingId}
+        selectedDestinationId={selectedDestinationId}
+        routeGeometry={route?.geometry}
+        onSelectHousing={onSelectHousing}
       />
+      {housing && (
+        <section
+          className="explore-map-details"
+          aria-label="Selected home details"
+        >
+          <div className="explore-map-details__heading">
+            <h2>{housing.name}</h2>
+            <button
+              type="button"
+              aria-label="Close home details"
+              onClick={() => onSelectHousing("")}
+            >
+              ×
+            </button>
+          </div>
+          <p>
+            {housing.location.address}, {housing.location.city}
+          </p>
+          <p>
+            <strong>{money(housing.total)} / month</strong> · Rent{" "}
+            {money(housing.rent)}, utilities {money(housing.utilities)},
+            internet {money(housing.internet)}
+          </p>
+          <p>
+            <strong>Start:</strong> {housing.location.address}
+            <br />
+            <strong>Destination:</strong>{" "}
+            {destination?.displayName ??
+              "Choose a destination above and press Search."}
+          </p>
+          {destination && (
+            <button
+              type="button"
+              onClick={() => {
+                setResult({ key: "" });
+                setRequestedPair(active ? "" : pairKey);
+              }}
+            >
+              {active ? "Hide route" : "Show driving route"}
+            </button>
+          )}
+          {active && !route && !error && (
+            <p role="status">Finding driving route…</p>
+          )}
+          {error && <p role="alert">{error} Hide the route and try again.</p>}
+          {route && (
+            <p role="status">
+              Driving route: {(route.distanceMetres / 1000).toFixed(1)} km,
+              about {Math.ceil(route.durationSeconds / 60)} min.
+            </p>
+          )}
+          <p className="explore-map-details__note">
+            Calculated using road data from OSRM. Estimated driving time
+            excludes live traffic. Bus and tram routes are not currently
+            supported.
+          </p>
+        </section>
+      )}
     </div>
   );
 }
-
-export default TampereMap;

@@ -9,21 +9,21 @@
 }
 
 .badge--type {
-  background: rgba(8, 6, 13, 0.7);
+  background: rgba(48, 31, 23, 0.8);
   color: #fff;
 }
 
 .badge--within {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-status);
 }
 
 .badge--over {
   background: var(--danger);
-  color: #fff;
+  color: var(--on-status);
 }
 
 .badge--amenity {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--panel);
   color: var(--text-h);
 }

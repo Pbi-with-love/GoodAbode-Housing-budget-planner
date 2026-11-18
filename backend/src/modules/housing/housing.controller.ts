@@ -25,6 +25,11 @@ export class HousingController {
     return (await this.enrichOptions([option], req))[0];
   }
 
+  adminListings = async (req: Request, res: Response): Promise<void> => {
+    const page = await this.service.listForAdmin(req.query);
+    res.status(200).json({ ...page, items: await this.enrichOptions(page.items, req) });
+  };
+
   searchListings = async (req: Request, res: Response): Promise<void> => {
     const userId = (req as Partial<AuthenticatedRequest>).user?.id;
     const budget = userId ? await this.budgetService.amountFor(userId) : undefined;

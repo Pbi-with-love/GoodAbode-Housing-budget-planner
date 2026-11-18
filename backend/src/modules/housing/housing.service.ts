@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { MyListingsQuery } from '../user/user.schema.js';
 import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
 import { canSave, canView, MAX_IMAGES_PER_LISTING, type HousingImage, type HousingOption, type Viewer } from './housing.model.js';
@@ -72,6 +73,13 @@ export class HousingService {
     }
     await this.uncache(id);
     return result;
+  }
+
+  async listForAdmin(query: unknown): Promise<Page<HousingOption>> {
+    const parsed = MyListingsQuery.safeParse(query);
+    if (!parsed.success) throw AppError.badRequest(parsed.error.errors[0]!.message);
+    const page = await this.repository.listByOwner(undefined, parsed.data);
+    return { ...page, page: parsed.data.page, page_size: parsed.data.page_size };
   }
 
   async list(): Promise<HousingOption[]> {

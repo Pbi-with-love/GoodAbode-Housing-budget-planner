@@ -12,7 +12,7 @@ export class BudgetService {
 
   async amountFor(userId: string): Promise<number | undefined> {
     const budget = await this.repository.get(userId);
-    return budget?.amount;
+    return budget && Number.isFinite(budget.amount) && budget.amount > 0 ? budget.amount : undefined;
   }
 
   async upsert(userId: string, body: unknown): Promise<Budget> {

@@ -112,7 +112,7 @@
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
@@ -120,7 +120,7 @@
 }
 
 .card__action:hover {
-  background: #5a2de6;
+  background: var(--accent-hover);
 }
 
 .card__action:active {

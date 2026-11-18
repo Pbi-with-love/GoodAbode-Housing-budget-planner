@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import HousingForm from "../components/HousingForm";
 import Navigation from "../components/Navigation";
@@ -14,11 +15,13 @@ import {
   createHousingOption,
   deleteHousingOption,
   fetchMyListings,
+  fetchAdminListings,
   listHousingOptions,
   transitionListing,
   updateHousingOption,
   type HousingDraft,
 } from "../services/housingService";
+import ListingPhotos from "../components/ListingPhotos";
 import "./HousingPage.css";
 
 type ListStatus = "loading" | "success" | "error";
@@ -60,13 +63,14 @@ function isForbidden(error: unknown): boolean {
 async function loadListings(
   session: AuthSession | null,
   managesListings: boolean,
+  admin = false,
 ): Promise<HousingOption[]> {
   if (!session || !managesListings) {
     return listHousingOptions();
   }
 
   try {
-    return await fetchMyListings(session);
+    return admin ? await fetchAdminListings(session) : await fetchMyListings(session);
   } catch (error) {
     if (!isForbidden(error)) {
       throw error;
@@ -99,7 +103,7 @@ function optionToDraft(option: HousingOption): HousingDraft {
   };
 }
 
-function HousingPage() {
+function HousingPage({ admin = false }: { admin?: boolean }) {
   const { session, user } = useAuth();
   const role = userRole(user);
   const managesListings =
@@ -108,6 +112,9 @@ function HousingPage() {
   const [listStatus, setListStatus] = useState<ListStatus>("loading");
   const [listError, setListError] = useState("");
 
+  const [showEditor, setShowEditor] = useState(!admin);
+  const [filter, setFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [editing, setEditing] = useState<HousingOption | null>(null);
   const [formStatus, setFormStatus] = useState<FormStatus>("idle");
   const [formError, setFormError] = useState("");
@@ -119,7 +126,7 @@ function HousingPage() {
   useEffect(() => {
     let cancelled = false;
 
-    loadListings(session, managesListings)
+    loadListings(session, managesListings, admin)
       .then((loaded) => {
         if (cancelled) {
           return;
@@ -145,14 +152,14 @@ function HousingPage() {
     return () => {
       cancelled = true;
     };
-  }, [session, managesListings]);
+  }, [session, managesListings, admin]);
 
   async function retryLoadHousing() {
     setListStatus("loading");
     setListError("");
 
     try {
-      setOptions(await loadListings(session, managesListings));
+      setOptions(await loadListings(session, managesListings, admin));
       setListStatus("success");
     } catch (error) {
       setOptions([]);
@@ -167,6 +174,7 @@ function HousingPage() {
 
   function resetForm() {
     setEditing(null);
+    if (admin) setShowEditor(false);
     setFormStatus("idle");
     setFormError("");
   }
@@ -186,7 +194,7 @@ function HousingPage() {
         await createHousingOption(session, draft);
       }
 
-      setOptions(await loadListings(session, managesListings));
+      setOptions(await loadListings(session, managesListings, admin));
       resetForm();
     } catch (error) {
       setFormStatus("error");
@@ -267,6 +275,10 @@ function HousingPage() {
     }
   }
 
+  if (admin && role !== "admin") return <div className="housing-page"><Navigation /><main className="housing-page__main"><h1>Admin access required</h1><p>Sign in with an administrator account to manage all apartments.</p></main></div>;
+  const visibleOptions = options.filter(option => (!statusFilter || option.status === statusFilter) &&
+    [option.name, option.location.address, option.owner?.name].join(" ").toLowerCase().includes(filter.toLowerCase()));
+
   return (
     <div className="housing-page">
       <Navigation />
@@ -274,13 +286,15 @@ function HousingPage() {
       <main className="housing-page__main">
         <header className="housing-heading">
           <p className="eyebrow">Housing</p>
-          <h1>Manage housing options</h1>
+          <h1>{admin ? "Apartment dashboard" : "Manage housing options"}</h1>
           <p className="housing-heading__description">
-            Add, edit, and remove the housing options shown in the explorer.
+            {admin ? "Create apartments and manage listings from every landlord. Only published listings appear in Explore." : "Create drafts, add photos and publish your housing listings."}
           </p>
         </header>
 
-        <section
+        {admin && <p className="housing-admin-tools"><Link to="/admin/locations">Manage address records</Link></p>}
+        {admin && <button type="button" className="secondary" onClick={() => { resetForm(); setShowEditor(!showEditor); }}>{showEditor ? "Close apartment form" : "Create apartment"}</button>}
+        {managesListings && showEditor && <section
           className="housing-editor"
           aria-labelledby="housing-editor-title"
         >
@@ -299,8 +313,13 @@ function HousingPage() {
               void handleSubmit(draft);
             }}
           />
-        </section>
+        </section>}
 
+        {admin && <section className="housing-dashboard" aria-label="Listing overview">
+          <div className="housing-dashboard__counts">{Object.entries(STATUS_LABELS).map(([status, label]) => <div key={status}><strong>{options.filter(o => o.status === status).length}</strong><span>{label}</span></div>)}</div>
+          <label>Search apartments<input value={filter} onChange={e => setFilter(e.target.value)} type="search" /></label>
+          <label>Listing status<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All statuses</option>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        </section>}
         <section
           className="housing-list-section"
           aria-labelledby="housing-list-title"
@@ -344,9 +363,10 @@ function HousingPage() {
             </p>
           )}
 
+          {listStatus === "success" && options.length > 0 && visibleOptions.length === 0 && <p>No apartments match these filters.</p>}
           {listStatus === "success" && options.length > 0 && (
             <ul className="housing-option-list">
-              {options.map((option) => (
+              {visibleOptions.map((option) => (
                 <li
                   key={option.id}
                   className="housing-option-list__item"
@@ -366,6 +386,7 @@ function HousingPage() {
                     <p>
                       {option.location.address}, {option.location.city}
                     </p>
+                    {admin && <p>Owner: {option.owner?.name ?? "Unassigned"}</p>}
                     <p className="housing-option-list__total">
                       {money(option.total)} / month
                     </p>
@@ -380,7 +401,8 @@ function HousingPage() {
                     )}
                   </div>
 
-                  <div className="housing-option-list__actions">
+                  {managesListings && session && <ListingPhotos option={option} session={session} onChanged={async () => setOptions(await loadListings(session, managesListings, admin))} />}
+                  {managesListings && <div className="housing-option-list__actions">
                     {actionsFor(option).map((action) => (
                       <button
                         key={action}
@@ -400,7 +422,9 @@ function HousingPage() {
                       className="secondary"
                       disabled={transitioningId === option.id}
                       onClick={() => {
+                        setShowEditor(true);
                         setEditing(option);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
                         setFormStatus("idle");
                         setFormError("");
                       }}
@@ -420,7 +444,7 @@ function HousingPage() {
                     >
                       {deletingId === option.id ? "Deleting…" : "Delete"}
                     </button>
-                  </div>
+                  </div>}
                 </li>
               ))}
             </ul>

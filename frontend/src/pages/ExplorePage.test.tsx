@@ -232,7 +232,7 @@ describe("ExplorePage", () => {
     vi.mocked(fetchBudget).mockResolvedValue(null);
     renderExplorePage("/explore", session);
     expect(await screen.findByText("No housing budget set yet.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Set housing budget" })).toHaveAttribute("href", "/budget");
+    expect(screen.getByRole("link", { name: "Set budget" })).toHaveAttribute("href", "/account?section=budget#housing-budget");
   });
 
   it("compares selected homes even after filtering and supports removal", async () => {
@@ -290,8 +290,18 @@ describe("ExplorePage", () => {
     view.rerender(<MemoryRouter><AuthContext.Provider value={{ ...context, session: null, user: null, isAuthenticated: false }}><ExplorePage /></AuthContext.Provider></MemoryRouter>);
     expect(screen.queryByText("€700.00")).not.toBeInTheDocument();
     expect(screen.queryByText("1 of 3 homes selected")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Log in to set budget" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in to set a budget" })).toBeInTheDocument();
     await screen.findByRole("heading", { name: "Hervanta apartment" });
     expect(listHousingOptions).toHaveBeenLastCalledWith(null);
   });
+});
+
+
+it("keeps browsing available but hides affordability labels for an old zero budget", async () => {
+  vi.mocked(fetchBudget).mockResolvedValue({ id: "b1", user_id: "user-1", amount: 0 });
+  renderExplorePage("/explore", session);
+  await screen.findByText(/€0 budget is inactive/);
+  expect(await screen.findByRole("heading", { name: "Hervanta apartment" })).toBeInTheDocument();
+  expect(screen.queryByText(/below housing budget/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/over housing budget/)).not.toBeInTheDocument();
 });

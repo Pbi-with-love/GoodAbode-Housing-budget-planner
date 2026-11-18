@@ -22,6 +22,10 @@ vi.mock("../services/authService", () => ({
   updateAccountName: vi.fn(),
 }));
 
+vi.mock("../services/budgetService", () => ({
+  fetchBudget: vi.fn().mockResolvedValue(null), saveBudget: vi.fn(), removeBudget: vi.fn(),
+}));
+
 vi.mock("../services/favoritesService", () => ({
   fetchFavoriteIds: vi.fn().mockResolvedValue([]),
   fetchFavorites: vi.fn().mockResolvedValue([]),
@@ -48,9 +52,9 @@ const session: AuthSession = {
   expires_at: "2026-02-01T00:00:00Z",
 };
 
-function renderAccountPage() {
+function renderAccountPage(initialEntry = "/account") {
   return render(
-    <MemoryRouter initialEntries={["/account"]}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <AuthProvider>
         <Routes>
           <Route path="/" element={<p data-testid="home">Home</p>} />
@@ -174,7 +178,7 @@ describe("AccountPage", () => {
 
     renderAccountPage();
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account settings" }));
 
     const nameInput = screen.getByLabelText("Display name");
     await user.clear(nameInput);
@@ -194,4 +198,31 @@ describe("AccountPage", () => {
 
     expect(await screen.findByTestId("home")).toBeInTheDocument();
   });
+});
+
+
+it("opens the separate budget tab directly from the housing budget link", async () => {
+  vi.mocked(readStoredSession).mockReturnValue(session);
+  renderAccountPage("/account?section=budget#housing-budget");
+  expect(screen.getByRole("heading", { name: "Budget settings" })).toBeInTheDocument();
+  expect(await screen.findByLabelText("Monthly amount (€)")).toBeInTheDocument();
+});
+
+
+it("keeps budget editing separate from account settings", async () => {
+  vi.mocked(readStoredSession).mockReturnValue(session);
+  renderAccountPage("/account?section=settings");
+  expect(screen.getByLabelText("Display name")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current password")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Monthly amount (€)")).not.toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Budget settings" }));
+  expect(await screen.findByLabelText("Monthly amount (€)")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+});
+it("preserves old budget settings links", async () => {
+  vi.mocked(readStoredSession).mockReturnValue(session);
+  renderAccountPage("/account?section=settings#housing-budget");
+  expect(await screen.findByLabelText("Monthly amount (€)")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Budget settings" })).toBeInTheDocument();
 });

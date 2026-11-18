@@ -2,6 +2,8 @@
 // per-user; the backend is the source of truth, and these helpers only parse
 // what it returns.
 
+export const BUDGET_SETTINGS_PATH = "/account?section=budget#housing-budget";
+
 export type Budget = {
   id: string;
   user_id: string;
@@ -35,4 +37,8 @@ export function readBudgetResponse(value: unknown): Budget | null {
   }
 
   return readBudget(value.budget);
+}
+
+export function hasUsableBudget(budget: Budget | null | undefined): budget is Budget {
+  return budget != null && Number.isFinite(budget.amount) && budget.amount > 0;
 }

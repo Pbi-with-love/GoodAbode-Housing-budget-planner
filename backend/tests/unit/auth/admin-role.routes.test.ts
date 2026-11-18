@@ -16,7 +16,7 @@ const authenticateStub = (req: any, _res: any, next: any) => {
 function makeApp() {
   const noop = vi.fn((_req, res) => res.status(200).end());
   const controller = {
-    register: noop, login: noop, logout: noop, getSession: noop, updateAccount: noop, updateAvatar: noop,
+    register: noop, login: noop, logout: noop, getSession: noop, updateAccount: noop, updateAvatar: noop, changePassword: noop,
     changeRole: vi.fn((_req, res) => res.status(200).end()),
   };
   const app = express();

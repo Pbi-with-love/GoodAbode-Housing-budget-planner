@@ -95,7 +95,7 @@
   padding: 10px 12px;
   border: 1px solid var(--danger);
   border-radius: 6px;
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
   color: var(--danger);
   font-size: 14px;
 }
@@ -113,7 +113,7 @@
   border: 1px solid var(--accent);
   border-radius: 6px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -260,7 +260,7 @@
 }
 
 .housing-option-list__delete:hover {
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
 }
 
 .housing-option-list__delete:disabled {
@@ -292,3 +292,33 @@
     justify-content: flex-end;
   }
 }
+
+.housing-dashboard { display: grid; gap: 16px; margin: 24px 0; }
+.housing-dashboard label { display: grid; gap: 6px; }
+.housing-dashboard input, .housing-dashboard select { padding: 10px; font: inherit; }
+.housing-dashboard__counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.housing-dashboard__counts > div { display: grid; padding: 16px; background: var(--panel, white); border: 1px solid var(--border, #ddd); border-radius: 12px; }
+.housing-dashboard__counts strong { font-size: 24px; }
+.listing-photos { min-width: 0; padding: 12px 0; }
+.listing-photos summary { cursor: pointer; }
+.listing-photos ul { list-style: none; padding: 0; }
+.listing-photos li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.listing-photos img { object-fit: cover; border-radius: 6px; }
+.listing-photos input { max-width: 100%; }
+@media (max-width: 600px) { .housing-dashboard__counts { grid-template-columns: repeat(2, 1fr); } }
+.housing-page button.secondary, .listing-photos button {
+  padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel); color: var(--text-h); font: inherit; font-weight: 600; cursor: pointer;
+}
+.housing-page button.secondary:hover, .listing-photos button:hover { border-color: var(--accent); }
+.housing-page button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.housing-page button:disabled { opacity: .5; cursor: not-allowed; }
+.housing-dashboard input, .housing-dashboard select { border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text-h); }
+.housing-option-list__item:has(.listing-photos[open]) { flex-wrap: wrap; }
+.listing-photos[open] { flex-basis: 100%; order: 3; }
+.housing-option-list__item { min-width: 0; }
+.housing-option-list__actions { flex-wrap: wrap; min-width: 0; }
+@media (max-width: 640px) { .housing-option-list__actions { flex-shrink: 1; } }
+
+.housing-admin-tools { margin-bottom: 20px; }
+.housing-admin-tools a { color: var(--accent); text-underline-offset: 4px; }

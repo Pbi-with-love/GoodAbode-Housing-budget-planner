@@ -19,6 +19,7 @@ export function createHousingRouter(
   const writer = [authenticate, requireRole('landlord', 'admin')];
 
   const owner = requireListingOwner(housing, (req) => req.params.id);
+  router.get('/api/admin/listings', authenticate, requireRole('admin'), controller.adminListings);
   router.get('/api/listings', optionalAuth, controller.searchListings);
   router.get('/api/listings/:id', optionalAuth, controller.getListing);
   router.post('/api/listings', ...writer, controller.createListing);

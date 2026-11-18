@@ -7,7 +7,7 @@ import type { UserRepository } from '../user/user.repository.js';
 import { processImage, saveVariants, deleteVariants, type StorageDriver } from '../media/index.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { AuthSession } from './auth.model.js';
-import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema, ChangeRoleSchema } from './auth.schema.js';
+import { RegisterInputSchema, LoginInputSchema, UpdateProfileSchema, ChangeRoleSchema, ChangePasswordSchema } from './auth.schema.js';
 
 export class AuthService {
   constructor(
@@ -90,6 +90,19 @@ export class AuthService {
       throw AppError.notFound('User was not found.');
     }
     return user;
+  }
+
+  async changePassword(user: User, token: string, body: unknown): Promise<void> {
+    const parsed = ChangePasswordSchema.safeParse(body);
+    if (!parsed.success) throw AppError.badRequest(parsed.error.errors[0]!.message);
+    const credentials = await this.userRepo.getUserCredentials(user.email);
+    if (!credentials || credentials.id !== user.id ||
+        !(await argon2.verify(credentials.password_hash, parsed.data.current_password))) {
+      throw AppError.badRequest('Current password is incorrect.', 'current_password_incorrect');
+    }
+    const passwordHash = await argon2.hash(parsed.data.new_password, { type: argon2.argon2id });
+    const changed = await this.userRepo.changePassword(user.id, credentials.password_hash, passwordHash, hashToken(token));
+    if (!changed) throw AppError.conflict('Your password changed during this request. Please try again.');
   }
 
   async updateAvatar(userId: string, file: Buffer | undefined): Promise<User> {

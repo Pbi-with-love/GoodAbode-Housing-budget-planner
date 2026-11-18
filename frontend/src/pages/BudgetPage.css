@@ -100,7 +100,7 @@
   padding: 10px 12px;
   border: 1px solid var(--danger);
   border-radius: 6px;
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
   color: var(--danger);
   font-size: 14px;
 }
@@ -109,7 +109,7 @@
   padding: 10px 12px;
   border: 1px solid var(--ok);
   border-radius: 6px;
-  background: rgba(26, 127, 55, 0.08);
+  background: var(--ok-bg);
   color: var(--ok);
   font-size: 14px;
 }
@@ -126,7 +126,7 @@
   border: 1px solid var(--accent);
   border-radius: 6px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -159,7 +159,7 @@
 }
 
 .budget-form__delete:hover {
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
 }
 
 .budget-form__delete:disabled {
@@ -186,3 +186,11 @@
     flex-direction: column;
   }
 }
+
+.budget-settings { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--border); scroll-margin-top: 24px; }
+.budget-settings h2 { margin: 0; color: var(--text-h); font-size: 22px; }
+.budget-settings__scope { margin-top: 10px; color: var(--text); font-size: 13px; line-height: 1.6; }
+.budget-settings__notice { margin-top: 16px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); line-height: 1.6; }
+.budget-settings .budget-form { max-width: 520px; }
+.budget-settings .budget-form__actions { flex-wrap: wrap; }
+.budget-settings__retry { display: block; margin-top: 16px; padding: 8px 12px; font: inherit; cursor: pointer; }

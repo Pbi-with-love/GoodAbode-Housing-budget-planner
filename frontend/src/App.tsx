@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { FavoritesProvider } from "./favorites/FavoritesProvider";
 import PageErrorBoundary from "./components/PageErrorBoundary";
@@ -32,8 +32,10 @@ function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/explore" element={<ExplorePage />} />
-              <Route path="/locations" element={<LocationsPage />} />
-              <Route path="/housing" element={<HousingPage />} />
+              <Route path="/locations" element={<Navigate to="/admin/locations" replace />} />
+              <Route path="/admin/locations" element={<LocationsPage />} />
+              <Route path="/housing" element={<HousingPage key="housing" />} />
+              <Route path="/admin" element={<HousingPage key="admin" admin />} />
               <Route path="/budget" element={<BudgetPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/login" element={<LoginPage />} />

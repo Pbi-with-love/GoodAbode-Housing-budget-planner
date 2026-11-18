@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { userRole } from "../lib/auth";
 import { useAuth } from "../auth/AuthContext";
 import LocationForm from "../components/LocationForm";
 import Navigation from "../components/Navigation";
@@ -15,7 +17,8 @@ import "./LocationsPage.css";
 type ListStatus = "loading" | "success" | "error";
 
 function LocationsPage() {
-  const { session } = useAuth();
+  const { session, user } = useAuth();
+  const isAdmin = session !== null && userRole(user) === "admin";
   const [locations, setLocations] = useState<Location[]>([]);
   const [listStatus, setListStatus] = useState<ListStatus>("loading");
   const [listError, setListError] = useState("");
@@ -27,6 +30,7 @@ function LocationsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isAdmin) return;
     let cancelled = false;
 
     listLocations()
@@ -53,7 +57,7 @@ function LocationsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isAdmin]);
 
   async function retryLoadLocations() {
     setListStatus("loading");
@@ -130,16 +134,18 @@ function LocationsPage() {
     }
   }
 
+  if (!isAdmin) return <div className="locations-page"><Navigation /><main className="locations-page__main"><h1>Admin access required</h1><p>Address maintenance is available to administrators.</p></main></div>;
   return (
     <div className="locations-page">
       <Navigation />
 
       <main className="locations-page__main">
+        <p className="housing-admin-tools"><Link to="/admin">Back to apartment dashboard</Link></p>
         <header className="locations-heading">
           <p className="eyebrow">Locations</p>
-          <h1>Saved locations</h1>
+          <h1>Address maintenance</h1>
           <p className="locations-heading__description">
-            Manage the addresses housing options refer to.
+            Manage address records used by apartments. Addresses linked to a listing cannot be deleted. To edit or delete an apartment, use the apartment dashboard.
           </p>
         </header>
 

@@ -6,6 +6,7 @@ import TampereMap from "../components/TampereMap";
 import Navigation from "../components/Navigation";
 import { destinations } from "../data/destinations";
 import { TAMPERE_PLACES } from "../data/tamperePlaces";
+import { hasUsableBudget } from "../lib/budget";
 import type { HousingOption } from "../lib/housing";
 import { listHousingOptions } from "../services/housingService";
 import "../App.css";
@@ -42,7 +43,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     fetchBudget(session).then((saved) => {
       if (!cancelled) setBudgetState({ status: "success", budget: saved });
     }).catch((error: unknown) => {
-      if (!cancelled) setBudgetState({ status: "error", message: error instanceof Error ? error.message : "Please try again from the Budget page." });
+      if (!cancelled) setBudgetState({ status: "error", message: error instanceof Error ? error.message : "Please try again from Account settings." });
     });
     return () => { cancelled = true; };
   }, [session]);
@@ -180,7 +181,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     });
   }, [options, appliedFilters]);
 
-  const visibleSelectedHousingId = filteredOptions.some(
+  const visibleSelectedHousingId = selectedHousingId === "" ? null : filteredOptions.some(
     (option) => option.id === selectedHousingId,
   )
     ? selectedHousingId
@@ -190,7 +191,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     const option = options.find((item) => item.id === id);
     return option ? [option] : [];
   });
-  const savedBudget = budgetState.status === "success" ? budgetState.budget : null;
+  const savedBudget = budgetState.status === "success" && hasUsableBudget(budgetState.budget) ? budgetState.budget : null;
 
   function toggleComparison(id: string) {
     setComparedIds((current) => current.includes(id)
@@ -236,7 +237,11 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
       <main className="explore-page__main">
         <header className="explore-toolbar">
           <div className="explore-toolbar__heading">
-            <h1>Compare monthly housing costs</h1>
+            <div className="explore-toolbar__intro">
+              <p className="eyebrow">Find your next home</p>
+              <h1>Compare monthly housing costs</h1>
+              <p>See rent, utilities and internet together. Choose homes to compare costs side by side.</p>
+            </div>
             <ExploreBudget signedIn={Boolean(session)} state={budgetState} />
           </div>
 
@@ -264,6 +269,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
             onClear={handleClear}
             onSubmit={handleSearch}
           />
+          <p className="explore-filter-note">Search filters only change these results. Your saved housing budget stays the same.</p>
         </header>
 
         <p className="comparison-hint">Select 2–3 homes to compare monthly costs side by side.</p>
@@ -279,6 +285,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
             <TampereMap
               options={filteredOptions}
               selectedHousingId={visibleSelectedHousingId}
+              selectedDestinationId={appliedFilters.destinationId}
               onSelectHousing={setSelectedHousingId}
             />
           </section>

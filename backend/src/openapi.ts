@@ -586,7 +586,7 @@ registry.registerPath({
     body: {
       content: {
         'application/json': {
-          schema: z.object({ amount: z.number().min(0).max(1_000_000) }),
+          schema: z.object({ amount: z.number().min(0.01).max(1_000_000) }),
         },
       },
     },
@@ -1054,6 +1054,30 @@ registry.registerPath({
     400: err('Invalid status, page or page_size'),
     401: err('Unauthorized'),
     403: err('Not a landlord or admin'),
+  },
+});
+
+registry.registerPath({
+  method: 'get', path: '/api/admin/listings', tags: ['Housing'],
+  description: 'Admin only: listings from all owners in every status, newest first.',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { query: userPageQuery.extend({ status: z.enum(['draft', 'published', 'rented', 'archived']).optional() }) },
+  responses: {
+    200: { description: 'A page of listings', content: { 'application/json': { schema: ListingPageSchema } } },
+    400: err('Invalid status or pagination'), 401: err('Unauthorized'), 403: err('Admin access required'),
+  },
+});
+
+registry.registerPath({
+  method: 'put', path: '/api/account/password', tags: ['Authentication'],
+  description: 'Change the current user password after verifying the current password. Other sessions are revoked; this session remains signed in.',
+  security: [{ [bearerAuth.name]: [] }],
+  request: { body: { required: true, content: { 'application/json': { schema: z.object({
+    current_password: z.string().min(1).max(128), new_password: z.string().min(8).max(128),
+  }) } } } },
+  responses: {
+    204: { description: 'Password changed' }, 400: err('Invalid input or incorrect current password'),
+    401: err('Unauthorized'), 409: err('Password changed concurrently; retry'),
   },
 });
 

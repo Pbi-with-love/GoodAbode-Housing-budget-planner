@@ -1,14 +1,20 @@
 :root {
-  --text: #55505c;
-  --text-h: #08060d;
-  --bg: #f7f6f9;
-  --panel: #ffffff;
-  --border: #e3e1e8;
-  --accent: #6d3bff;
-  --accent-bg: rgba(109, 59, 255, 0.1);
-  --accent-border: rgba(109, 59, 255, 0.5);
-  --ok: #1a7f37;
-  --danger: #c62828;
+  --text: #62544B;
+  --text-h: #302722;
+  --bg: #F5EFE6;
+  --panel: #FFFBF5;
+  --border: #DDCFC1;
+  --accent: #A44732;
+  --accent-hover: #873923;
+  --accent-bg: #F3E2D7;
+  --accent-border: #C99881;
+  --on-accent: #FFFFFF;
+  --on-status: #FFFFFF;
+  --ok: #28613D;
+  --ok-bg: #E7EFE3;
+  --danger: #A02F31;
+  --danger-bg: #FAE9E4;
+  --hero-overlay: rgba(48, 31, 23, .68);
 
   --sans: system-ui, "Segoe UI", Roboto, sans-serif;
 
@@ -22,16 +28,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #b4b1bb;
-    --text-h: #f3f4f6;
-    --bg: #121218;
-    --panel: #1b1b23;
-    --border: #2e303a;
-    --accent: #a78bfa;
-    --accent-bg: rgba(167, 139, 250, 0.15);
-    --accent-border: rgba(167, 139, 250, 0.5);
-    --ok: #4ade80;
-    --danger: #f87171;
+    --text: #D5C3B4;
+    --text-h: #F7EFE5;
+    --bg: #211B17;
+    --panel: #2D241E;
+    --border: #5D493D;
+    --accent: #E6A087;
+    --accent-hover: #F0B59D;
+    --accent-bg: #493128;
+    --accent-border: #996D58;
+    --on-accent: #2F1C14;
+    --on-status: #2F1C14;
+    --ok: #A5CBB1;
+    --ok-bg: #2B3929;
+    --danger: #FFADA0;
+    --danger-bg: #472A29;
   }
 }
 
@@ -134,3 +145,8 @@ p {
 .not-found .primary-action {
   margin-top: 28px;
 }
+
+a { color: var(--accent); }
+.leaflet-container .leaflet-bar a, .leaflet-container .leaflet-control-attribution { background: var(--panel); color: var(--text-h); }
+.leaflet-container .leaflet-bar a:hover { background: var(--accent-bg); }
+.leaflet-container .leaflet-control-attribution a { color: var(--accent); }

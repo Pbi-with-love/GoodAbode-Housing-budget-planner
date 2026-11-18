@@ -110,5 +110,5 @@
 }
 
 .saved-card__remove:hover {
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
 }

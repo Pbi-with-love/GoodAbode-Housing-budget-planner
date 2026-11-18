@@ -118,6 +118,15 @@ export async function revokeSession(session: AuthSession | null): Promise<void> 
   }
 }
 
+export async function changeAccountPassword(session: AuthSession, currentPassword: string, newPassword: string): Promise<void> {
+  const response = await authenticatedFetch(session, `${ACCOUNT_API}/password`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+  if (!response.ok) throw new Error(readErrorMessage(await readPayload(response)));
+}
+
 export async function updateAccountName(
   session: AuthSession,
   name: string,

@@ -1,57 +1,17 @@
-/* ── Container ───────────────────────────────────────────────────── */
-
-.tampere-map {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
+.tampere-map { position: relative; width: 100%; height: 100%; isolation: isolate; }
+.tampere-map .map-container, .tampere-map .map-fallback { height: 100%; min-height: 0; z-index: 0; }
+.explore-map-details { position: absolute; bottom: 24px; left: 12px; right: 12px; z-index: 1; max-height: 48%; overflow: auto; background: var(--panel, white); padding: 16px; border-radius: 12px; box-shadow: 0 4px 18px #0003; font-size: 14px; }
+.explore-map-details__heading { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.explore-map-details__heading h2 { margin: 0; font-size: 18px; }
+.explore-map-details p { margin: 8px 0; }
+.explore-map-details button { cursor: pointer; font: inherit; padding: 6px 12px; }
+.explore-map-details__note { font-size: 12px; color: var(--text); }
+@media (max-width: 700px) { .explore-map-details { padding: 10px; font-size: 12px; max-height: 45%; } }
+@media (max-width: 800px) {
+  .explore-map:has(> .tampere-map) { height: auto; min-height: 0; overflow: visible; }
+  .tampere-map { height: auto; }
+  .tampere-map .map-container, .tampere-map .map-fallback { height: 340px; min-height: 340px; }
+  .explore-map-details { position: static; max-height: none; margin: 12px; padding: 14px; font-size: 14px; }
 }
 
-.tampere-map__iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  flex: 1;
-  border: 0;
-}
-
-/* ── Filter toggle ───────────────────────────────────────────────── */
-
-.tampere-map__filters {
-  display: flex;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--panel, #fff);
-  border-bottom: 1px solid var(--border, #e3e1e8);
-}
-
-.tampere-map__filter-btn {
-  padding: 6px 14px;
-  border: 1px solid var(--border, #e3e1e8);
-  border-radius: 20px;
-  background: var(--panel, #fff);
-  color: var(--text, #55505c);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.tampere-map__filter-btn:hover {
-  border-color: var(--accent-border, rgba(109, 59, 255, 0.5));
-}
-
-.tampere-map__filter-btn--active {
-  background: var(--accent-bg, rgba(109, 59, 255, 0.1));
-  border-color: var(--accent, #6d3bff);
-  color: var(--accent, #6d3bff);
-  font-weight: 600;
-}
-
-.tampere-map__filter-btn:focus-visible {
-  outline: 2px solid var(--accent, #6d3bff);
-  outline-offset: 2px;
-}
+.explore-map-details button { border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text-h); }

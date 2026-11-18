@@ -14,6 +14,7 @@ export function createAuthRouter(
   router.post('/api/auth/logout', authenticate, controller.logout);
   router.get('/api/session', authenticate, controller.getSession);
   router.patch('/api/account', authenticate, controller.updateAccount);
+  router.put('/api/account/password', authenticate, controller.changePassword);
   router.put('/api/account/avatar', authenticate, multipartBody, controller.updateAvatar);
   router.patch('/api/admin/users/:id/role', authenticate, requireRole('admin'), controller.changeRole);
 
