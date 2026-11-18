@@ -601,9 +601,9 @@ export class HousingRepository {
     });
   }
 
-  /** One owner's listings in any status (or one status), newest first, paged in SQL. */
+  /** Listings by owner; an undefined owner is reserved for the admin service. */
   async listByOwner(
-    ownerId: string,
+    ownerId: string | undefined,
     params: PageParams & { status?: ListingStatus },
   ): Promise<{ items: HousingOption[]; total: number }> {
     const sql = this.sql;
@@ -624,14 +624,14 @@ export class HousingRepository {
         FROM housing_options h
         JOIN locations l ON l.id = h.location_id
         LEFT JOIN users u ON u.id = h.owner_id
-        WHERE h.owner_id = ${ownerId} ${statusFilter()}
+        WHERE (${ownerId ?? null}::uuid IS NULL OR h.owner_id = ${ownerId ?? null}) ${statusFilter()}
         ORDER BY h.created_at DESC, h.id
         LIMIT ${params.page_size} OFFSET ${offsetOf(params)}
       `,
       sql<{ total: number }[]>`
         SELECT COUNT(*)::int AS total
         FROM housing_options h
-        WHERE h.owner_id = ${ownerId} ${statusFilter()}
+        WHERE (${ownerId ?? null}::uuid IS NULL OR h.owner_id = ${ownerId ?? null}) ${statusFilter()}
       `,
     ]);
     return { items: await this.hydrate(rows), total: counts[0]!.total };

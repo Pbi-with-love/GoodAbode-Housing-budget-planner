@@ -42,6 +42,7 @@ function createMockRepos() {
   const userRepo = {
     createUser: vi.fn().mockResolvedValue(mockUser),
     getUserCredentials: vi.fn().mockResolvedValue(mockCredentials),
+    changePassword: vi.fn().mockResolvedValue(true),
     updateAccount: vi.fn().mockResolvedValue({ ...mockUser, name: 'Jane' }),
     updateRole: vi.fn().mockResolvedValue({ ...mockUser, role: 'landlord' }),
     setAvatarKey: vi.fn().mockResolvedValue({ user: mockUser, oldKey: 'avatars/u1/old' }),
@@ -354,6 +355,32 @@ describe('AuthService', () => {
           return true;
         },
       );
+    });
+  });
+
+  describe('changePassword()', () => {
+    it('verifies the current password and saves an argon2 hash with the current token hash', async () => {
+      await service.changePassword(mockUser, 'token', { current_password: 'old-password', new_password: 'new-password' });
+      expect(argon2.verify).toHaveBeenCalledWith(mockCredentials.password_hash, 'old-password');
+      expect(userRepo.changePassword).toHaveBeenCalledWith(mockUser.id, mockCredentials.password_hash, '$argon2id$hashed', expect.stringMatching(/^[a-f0-9]{64}$/));
+    });
+    it('does not write when the current password is wrong', async () => {
+      vi.mocked(argon2.verify).mockResolvedValueOnce(false);
+      await expect(service.changePassword(mockUser, 'token', { current_password: 'wrong-password', new_password: 'new-password' })).rejects.toMatchObject({ code: 'current_password_incorrect' });
+      expect(userRepo.changePassword).not.toHaveBeenCalled();
+    });
+    it.each([
+      { current_password: 'old-password', new_password: 'short' },
+      { current_password: 'old-password', new_password: 'old-password' },
+      { current_password: '', new_password: 'new-password' },
+    ])('rejects invalid input before accessing credentials', async (body) => {
+      await expect(service.changePassword(mockUser, 'token', body)).rejects.toMatchObject({ statusCode: 400 });
+      expect(userRepo.getUserCredentials).not.toHaveBeenCalled();
+      expect(userRepo.changePassword).not.toHaveBeenCalled();
+    });
+    it('rejects a simultaneous password change', async () => {
+      userRepo.changePassword.mockResolvedValueOnce(false);
+      await expect(service.changePassword(mockUser, 'token', { current_password: 'old-password', new_password: 'new-password' })).rejects.toMatchObject({ statusCode: 409 });
     });
   });
 

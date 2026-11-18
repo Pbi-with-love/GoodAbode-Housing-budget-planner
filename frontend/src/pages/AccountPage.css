@@ -173,7 +173,7 @@
 }
 
 .account-nav__logout:hover {
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
 }
 
 .account-nav__logout:focus-visible {
@@ -292,7 +292,7 @@
   padding: 12px 14px;
   border: 1px solid var(--danger);
   border-radius: 8px;
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
   color: var(--danger);
 }
 
@@ -337,7 +337,7 @@
   border: 1px solid var(--accent);
   border-radius: 8px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font: inherit;
   font-size: 15px;
   font-weight: 700;
@@ -473,7 +473,7 @@
 .account-collection__rename button[type="submit"] {
   border-color: var(--accent);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .account-back {
@@ -567,7 +567,7 @@
   border: 1px solid var(--accent);
   border-radius: 8px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font: inherit;
   font-size: 15px;
   font-weight: 700;
@@ -656,3 +656,10 @@
     flex-direction: column;
   }
 }
+
+.account-panel .account-form + .account-form { margin-top: 32px; }
+
+.budget-settings + .account-form { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--border); }
+
+.account-panel--budget .budget-settings { margin-top: 0; padding-top: 0; border-top: 0; }
+.account-nav__item > span[aria-hidden] { display: inline-grid; place-items: center; width: 18px; font-weight: 600; }

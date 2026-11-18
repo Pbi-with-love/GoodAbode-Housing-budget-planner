@@ -43,6 +43,11 @@ export class AuthController {
     res.status(200).json(updated);
   };
 
+  changePassword = async (req: Request, res: Response): Promise<void> => {
+    await this.authService.changePassword((req as AuthenticatedRequest).user, extractBearerToken(req), req.body);
+    res.status(204).send();
+  };
+
   updateAvatar = async (req: Request, res: Response): Promise<void> => {
     const { user } = req as AuthenticatedRequest;
     const updated = await this.authService.updateAvatar(user.id, await readFormFile(req, 'file'));

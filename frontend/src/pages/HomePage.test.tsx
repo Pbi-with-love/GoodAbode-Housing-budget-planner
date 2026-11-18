@@ -292,7 +292,7 @@ describe("HomePage — Within your budget section", () => {
     ).toBeInTheDocument();
 
     const budgetLink = screen.getByRole("link", { name: "Set your budget" });
-    expect(budgetLink).toHaveAttribute("href", "/budget");
+    expect(budgetLink).toHaveAttribute("href", "/account?section=budget#housing-budget");
   });
 
   it("shows within-budget cards when authenticated with budget", async () => {
@@ -365,7 +365,15 @@ describe("HomePage — Within your budget section", () => {
     renderHomePage(authenticatedAuthValue);
 
     expect(
-      await screen.findByText("No homes within your budget yet. Try adjusting your budget."),
+      await screen.findByText("No homes within your budget yet.", { exact: false }),
     ).toBeInTheDocument();
   });
+});
+
+
+it("links the empty budget recommendation to the budget settings", async () => {
+  vi.mocked(listHousingOptions).mockResolvedValue([makeOption({ id: "home-1" })]);
+  vi.mocked(fetchBudget).mockResolvedValue({ id: "b1", user_id: "user-1", amount: 1 });
+  renderHomePage(authenticatedAuthValue);
+  expect(await screen.findByRole("link", { name: "Try adjusting your budget." })).toHaveAttribute("href", "/account?section=budget#housing-budget");
 });

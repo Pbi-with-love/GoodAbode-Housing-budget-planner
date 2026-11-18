@@ -21,6 +21,7 @@ function LocationPicker({ value, onChange }: Props) {
 
   return (
     <div className="location-picker" role="group" aria-label="Location on map">
+      <div className="location-picker__canvas">
       <MapContainer
         ref={map}
         className="location-picker__map"
@@ -30,8 +31,11 @@ function LocationPicker({ value, onChange }: Props) {
       >
         <TileLayer url={tileProvider.url} attribution={tileProvider.attribution} />
         <PickPoint onChange={onChange} />
-        {value && <CircleMarker center={[value.latitude, value.longitude]} radius={9} pathOptions={{ color: "#fff", fillColor: "#6d3bff", fillOpacity: 1, weight: 3 }} />}
+        {value && <CircleMarker center={[value.latitude, value.longitude]} radius={9} pathOptions={{ color: "#fff", fillColor: "var(--accent)", fillOpacity: 1, weight: 3 }} />}
       </MapContainer>
+      <span className="location-picker__crosshair" aria-hidden="true">+</span>
+      </div>
+      <p className="location-picker__help">Click a point to select it, or move the map until the address is under the centre crosshair, then choose Use map centre. Typing an address does not move the pin.</p>
       <div className="location-picker__actions">
         <p role="status">{value ? "Location selected" : "Choose the property's position"}</p>
         <button type="button" className="secondary" onClick={() => {

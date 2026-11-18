@@ -20,6 +20,11 @@ export const UpdateProfileSchema = z
   })
   .refine((v) => v.name !== undefined || v.phone !== undefined, 'Provide name or phone to update.');
 
+export const ChangePasswordSchema = z.object({
+  current_password: z.string().min(1, 'Enter your current password.').max(128),
+  new_password: PasswordSchema,
+}).refine((v) => v.current_password !== v.new_password, 'Choose a different new password.');
+
 export const ChangeRoleSchema = z.object({
   role: z.enum(['tenant', 'landlord', 'admin'], { message: 'Role must be tenant, landlord or admin.' }),
 });

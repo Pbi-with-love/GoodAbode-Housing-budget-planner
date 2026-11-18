@@ -27,6 +27,18 @@ export class UserRepository {
     return rows[0] ? toUser(rows[0], this.storage) : null;
   }
 
+  async changePassword(userId: string, oldHash: string, newHash: string, currentTokenHash: string): Promise<boolean> {
+    return this.sql.begin(async (tx) => {
+      const rows = await tx`
+        UPDATE users SET password_hash = ${newHash}, updated_at = NOW()
+        WHERE id = ${userId} AND password_hash = ${oldHash} RETURNING id
+      `;
+      if (rows.length === 0) return false;
+      await tx`DELETE FROM auth_sessions WHERE user_id = ${userId} AND token_hash <> ${currentTokenHash}`;
+      return true;
+    });
+  }
+
   async updateAccount(
     userId: string,
     fields: { name?: string; phone?: string | null },

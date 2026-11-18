@@ -28,6 +28,7 @@ function setup() {
   const stubAuth = { authenticate } as never;
   const amountFor = vi.fn().mockResolvedValue(1000);
   const service = {
+    listForAdmin: vi.fn().mockResolvedValue({ items: [option], page: 1, page_size: 20, total: 1 }),
     delete: vi.fn().mockResolvedValue(true),
     getVisible: vi.fn().mockResolvedValue(option),
     createListing: vi.fn().mockResolvedValue(option),
@@ -229,5 +230,24 @@ describe('/api/listings', () => {
     t.service.delete.mockResolvedValue(false);
     const res = await request(t.app).delete(`/api/listings/${ID}`).set('Authorization', 'Bearer landlord');
     expect(res.status).toBe(404);
+  });
+});
+
+describe('GET /api/admin/listings', () => {
+  it('rejects anonymous users', async () => {
+    const t = setup();
+    await request(t.app).get('/api/admin/listings').expect(401);
+    expect(t.service.listForAdmin).not.toHaveBeenCalled();
+  });
+  it.each(['tenant', 'landlord'])('rejects %s without exposing drafts', async (token) => {
+    const t = setup();
+    await request(t.app).get('/api/admin/listings').set('Authorization', `Bearer ${token}`).expect(403);
+    expect(t.service.listForAdmin).not.toHaveBeenCalled();
+  });
+  it('allows admin to load all listings', async () => {
+    const t = setup();
+    const res = await request(t.app).get('/api/admin/listings?status=draft').set('Authorization', 'Bearer admin').expect(200);
+    expect(res.body.total).toBe(1);
+    expect(t.service.listForAdmin).toHaveBeenCalledWith(expect.objectContaining({ status: 'draft' }));
   });
 });

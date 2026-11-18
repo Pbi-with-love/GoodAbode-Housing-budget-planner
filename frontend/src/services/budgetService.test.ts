@@ -71,3 +71,10 @@ describe("budgetService auth contract", () => {
     expect(init?.body).toBeUndefined();
   });
 });
+
+
+it.each([0, -1, 0.001, NaN, Infinity])("rejects unusable budget %s without an API call", async amount => {
+  vi.stubGlobal("fetch", vi.fn());
+  await expect(saveBudget(session, amount)).rejects.toThrow("Budget must be greater than €0");
+  expect(fetch).not.toHaveBeenCalled();
+});

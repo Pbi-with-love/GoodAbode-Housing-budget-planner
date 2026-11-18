@@ -39,6 +39,10 @@ describe('BudgetService', () => {
   });
 
   describe('amountFor()', () => {
+    it('treats a legacy zero budget as inactive for affordability calculations', async () => {
+      mockRepo.get.mockResolvedValue({ id: 'b1', user_id: userId, amount: 0 });
+      expect(await service.amountFor(userId)).toBeUndefined();
+    });
     it('returns the amount when a budget exists', async () => {
       const budget: Budget = { id: 'b1', user_id: userId, amount: 750 };
       mockRepo.get.mockResolvedValue(budget);
@@ -58,6 +62,10 @@ describe('BudgetService', () => {
   });
 
   describe('upsert()', () => {
+    it('rejects zero without replacing the saved budget', async () => {
+      await expect(service.upsert(userId, { amount: 0 })).rejects.toMatchObject({ statusCode: 400 });
+      expect(mockRepo.upsert).not.toHaveBeenCalled();
+    });
     it('parses valid input and delegates to repository', async () => {
       const budget: Budget = { id: 'b1', user_id: userId, amount: 1500 };
       mockRepo.upsert.mockResolvedValue(budget);

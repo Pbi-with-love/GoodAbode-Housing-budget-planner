@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(8, 6, 13, 0.55);
+  background: rgba(48, 31, 23, 0.65);
 }
 
 .save-dialog {
@@ -36,7 +36,7 @@
   padding: 10px 12px;
   border: 1px solid var(--danger);
   border-radius: 8px;
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
   color: var(--danger);
   font-size: 14px;
 }
@@ -173,7 +173,7 @@
 .save-dialog__save {
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .save-dialog__save:hover {

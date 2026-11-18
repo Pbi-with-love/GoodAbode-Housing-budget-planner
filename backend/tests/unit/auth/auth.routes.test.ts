@@ -1,3 +1,4 @@
+import { AppError } from '../../../src/shared/errors.js';
 import express from 'express';
 import request from 'supertest';
 import { AuthController } from '../../../src/modules/auth/auth.controller.js';
@@ -59,5 +60,23 @@ describe('PUT /api/account/avatar', () => {
     expect(res.status).toBe(413);
     expect(res.body.code).toBe('image_too_large');
     expect(service.updateAvatar).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('PUT /api/account/password', () => {
+  it('requires authentication and forwards the authenticated identity', async () => {
+    const service = { changePassword: vi.fn().mockResolvedValue(undefined) };
+    const auth = (req: any, _res: any, next: any) => {
+      if (!req.headers.authorization) return next(AppError.unauthorized('Sign in.'));
+      req.user = { id: 'u1', email: 'user@example.com' }; next();
+    };
+    const app = express(); app.use(express.json());
+    app.use(createAuthRouter(new AuthController(service as never), auth)); app.use(errorHandler);
+    await request(app).put('/api/account/password').send({}).expect(401);
+    expect(service.changePassword).not.toHaveBeenCalled();
+    const body = { current_password: 'old-password', new_password: 'new-password' };
+    await request(app).put('/api/account/password').set('Authorization', 'Bearer token').send(body).expect(204);
+    expect(service.changePassword).toHaveBeenCalledWith({ id: 'u1', email: 'user@example.com' }, 'token', body);
   });
 });

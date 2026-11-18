@@ -5,9 +5,12 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useFavorites } from "../favorites/FavoritesContext";
+import { BUDGET_SETTINGS_PATH } from "../lib/budget";
+import BudgetSettings from "../components/BudgetSettings";
+import PasswordSettings from "../components/PasswordSettings";
 import Navigation from "../components/Navigation";
 import SavedHousingCard from "../components/SavedHousingCard";
 import type { Collection } from "../lib/favorites";
@@ -25,14 +28,15 @@ import {
 } from "../services/favoritesService";
 import "./AccountPage.css";
 
-type Section = "account" | "favorites" | "collections" | "settings";
+type Section = "account" | "favorites" | "collections" | "budget" | "settings";
 type LoadStatus = "idle" | "loading" | "ready" | "error";
 
 const SECTION_TITLES: Record<Section, string> = {
   account: "My Account",
   favorites: "My Favorites",
   collections: "Collections",
-  settings: "Settings",
+  budget: "Budget settings",
+  settings: "Account settings",
 };
 
 function formatDate(value: string): string {
@@ -155,7 +159,24 @@ export default function AccountPage() {
   const { refresh } = useFavorites();
   const navigate = useNavigate();
 
-  const [section, setSection] = useState<Section>("account");
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const requestedSection = searchParams.get("section");
+  const legacyBudgetLink = requestedSection === "settings" && location.hash === "#housing-budget";
+  const section: Section = legacyBudgetLink ? "budget" : requestedSection === "budget" || requestedSection === "settings" || requestedSection === "favorites" || requestedSection === "collections" ? requestedSection : "account";
+  function setSection(next: Section) {
+    const updated = new URLSearchParams(searchParams);
+    if (next === "account") updated.delete("section");
+    else updated.set("section", next);
+    navigate({ pathname: "/account", search: updated.toString(), hash: next === "budget" ? "#housing-budget" : "" });
+  }
+  useEffect(() => {
+    if (legacyBudgetLink) navigate(BUDGET_SETTINGS_PATH, { replace: true });
+    if (section !== "budget" || location.hash !== "#housing-budget") return;
+    const target = document.getElementById("housing-budget");
+    target?.scrollIntoView?.({ block: "start" });
+    target?.focus({ preventScroll: true });
+  }, [section, location.hash, user, legacyBudgetLink, navigate]);
   const [favorites, setFavorites] = useState<HousingOption[] | null>(null);
   const [favoritesStatus, setFavoritesStatus] = useState<LoadStatus>("loading");
   const [collections, setCollections] = useState<Collection[] | null>(null);
@@ -471,7 +492,7 @@ export default function AccountPage() {
             <p className="account-card__description">
               Log in to view your favorites, collections and settings.
             </p>
-            <Link className="account-card__link" to="/login">
+            <Link className="account-card__link" to="/login" state={{ from: location.pathname + location.search + location.hash }}>
               Log in
             </Link>
           </div>
@@ -723,6 +744,8 @@ export default function AccountPage() {
             {openCollection ? renderCollectionDetail() : renderCollectionList()}
           </section>
         );
+      case "budget":
+        return <section className="account-panel account-panel--budget"><BudgetSettings key={`budget-${session?.access_token}`} /></section>;
       case "settings":
         return (
           <section className="account-panel">
@@ -768,11 +791,7 @@ export default function AccountPage() {
               </button>
             </form>
 
-            <div className="account-form__note">
-              <h3>Preferences</h3>
-              <p>Additional preferences are coming soon.</p>
-              <p>Changing your password is not supported yet.</p>
-            </div>
+            <PasswordSettings key={session?.access_token} />
           </section>
         );
       case "account":
@@ -852,6 +871,10 @@ export default function AccountPage() {
               <Icon name="collections" />
               Collections
             </button>
+            <button type="button" className={navItemClass("budget")} aria-current={section === "budget" ? "page" : undefined} onClick={() => setSection("budget")}>
+              <span aria-hidden="true">€</span>
+              Budget settings
+            </button>
             <button
               type="button"
               className={navItemClass("settings")}
@@ -859,7 +882,7 @@ export default function AccountPage() {
               onClick={() => setSection("settings")}
             >
               <Icon name="settings" />
-              Settings
+              Account settings
             </button>
           </nav>
 

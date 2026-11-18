@@ -31,6 +31,9 @@ export async function saveBudget(
   session: AuthSession,
   amount: number,
 ): Promise<Budget> {
+  if (!Number.isFinite(amount) || Math.round(amount * 100) <= 0) {
+    throw new Error("Budget must be greater than €0. Use Remove budget if you do not want to set one.");
+  }
   const response = await authenticatedFetch(session, BUDGET_API, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

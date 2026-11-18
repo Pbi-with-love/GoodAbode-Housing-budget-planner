@@ -24,12 +24,12 @@
   border: none;
   border-radius: 6px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .cta-banner__btn:hover {
-  background: #5a2de6;
+  background: var(--accent-hover);
 }

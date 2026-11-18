@@ -11,7 +11,7 @@ import {
   removeBudget,
   saveBudget,
 } from "../services/budgetService";
-import BudgetPage from "./BudgetPage";
+import BudgetSettings from "../components/BudgetSettings";
 
 vi.mock("../services/authService", () => ({
   readStoredSession: vi.fn(() => null),
@@ -50,13 +50,13 @@ function renderBudgetPage() {
   return render(
     <MemoryRouter initialEntries={["/budget"]}>
       <AuthProvider>
-        <BudgetPage />
+        <BudgetSettings />
       </AuthProvider>
     </MemoryRouter>,
   );
 }
 
-describe("BudgetPage", () => {
+describe("BudgetSettings", () => {
   beforeEach(() => {
     vi.mocked(readStoredSession).mockReturnValue(session);
     vi.mocked(fetchBudget).mockReset();
@@ -70,7 +70,7 @@ describe("BudgetPage", () => {
     renderBudgetPage();
 
     expect(
-      screen.getByRole("heading", { name: "Set your monthly housing budget" }),
+      screen.getByText("Sign in to manage your housing budget."),
     ).toBeInTheDocument();
   });
 
@@ -80,7 +80,7 @@ describe("BudgetPage", () => {
     renderBudgetPage();
 
     expect(
-      await screen.findByText("Current budget: €1500.00 / month"),
+      await screen.findByText("Saved budget: €1500.00 / month"),
     ).toBeInTheDocument();
   });
 
@@ -91,14 +91,14 @@ describe("BudgetPage", () => {
 
     renderBudgetPage();
 
-    await screen.findByText("No budget set.");
+    await screen.findByText("No active housing budget.");
 
-    await user.type(screen.getByLabelText("Monthly housing budget (€)"), "1500");
-    await user.click(screen.getByRole("button", { name: "Save budget" }));
+    await user.type(screen.getByLabelText("Monthly amount (€)"), "1500");
+    await user.click(screen.getByRole("button", { name: "Save housing budget" }));
 
     expect(saveBudget).toHaveBeenCalledWith(session, 1500);
     expect(
-      await screen.findByText("Current budget: €1500.00 / month"),
+      await screen.findByText("Saved budget: €1500.00 / month"),
     ).toBeInTheDocument();
   });
 
@@ -109,11 +109,36 @@ describe("BudgetPage", () => {
 
     renderBudgetPage();
 
-    await screen.findByText("Current budget: €1500.00 / month");
+    await screen.findByText("Saved budget: €1500.00 / month");
 
     await user.click(screen.getByRole("button", { name: "Remove budget" }));
 
     expect(removeBudget).toHaveBeenCalledWith(session);
-    expect(await screen.findByText("No budget set.")).toBeInTheDocument();
+    expect(await screen.findByText("No active housing budget.")).toBeInTheDocument();
   });
+});
+
+
+it("keeps the saved budget when zero is entered and explains what happened", async () => {
+  vi.mocked(readStoredSession).mockReturnValue(session);
+  vi.mocked(fetchBudget).mockResolvedValue(budget);
+  vi.mocked(saveBudget).mockReset();
+  renderBudgetPage();
+  const input = await screen.findByLabelText("Monthly amount (€)");
+  const user = userEvent.setup();
+  await user.clear(input); await user.type(input, "0");
+  await user.click(screen.getByRole("button", { name: "Save housing budget" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Your saved budget of €1500.00 has not changed.");
+  expect(saveBudget).not.toHaveBeenCalled();
+  expect(screen.getByText("Saved budget: €1500.00 / month")).toBeInTheDocument();
+});
+it("explains a legacy zero budget and lets the user remove it", async () => {
+  vi.mocked(readStoredSession).mockReturnValue(session);
+  vi.mocked(fetchBudget).mockResolvedValue({ ...budget, amount: 0 });
+  vi.mocked(removeBudget).mockResolvedValue();
+  renderBudgetPage();
+  await screen.findByText(/Your previous €0 budget is inactive/);
+  expect(screen.getByLabelText("Monthly amount (€)")).toHaveValue(null);
+  await userEvent.click(screen.getByRole("button", { name: "Remove budget" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("You can still browse");
 });

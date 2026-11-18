@@ -10,7 +10,7 @@ export const UpsertBudgetInput = z.object({
       if (typeof val === 'string') {
         const trimmed = val.trim();
         if (trimmed === '') return undefined;
-        const parsed = parseFloat(trimmed);
+        const parsed = Number(trimmed);
         return Number.isNaN(parsed) ? trimmed : parsed;
       }
       return val;
@@ -25,7 +25,8 @@ export const UpsertBudgetInput = z.object({
       .refine((n) => n <= MAX_MONTHLY_BUDGET, {
         message: `Budget must be at most ${MAX_MONTHLY_BUDGET}.`,
       })
-      .transform((n) => roundToCents(n)),
+      .transform((n) => roundToCents(n))
+      .refine((n) => n > 0, { message: 'Budget must be greater than €0. Use Remove budget if you do not want to set one.' }),
   ),
 });
 

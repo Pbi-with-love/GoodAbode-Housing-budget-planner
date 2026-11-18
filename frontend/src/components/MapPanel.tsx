@@ -1,5 +1,6 @@
 import { Component, useEffect, type ReactNode } from "react";
 import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import {
   MapContainer,
   Marker,
@@ -64,7 +65,9 @@ function MapFocus({
       map.invalidateSize();
     }, 0);
 
-    return () => window.clearTimeout(timeoutId);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => map.invalidateSize());
+    observer?.observe(map.getContainer());
+    return () => { window.clearTimeout(timeoutId); observer?.disconnect(); };
   }, [map]);
 
   useEffect(() => {
@@ -141,6 +144,8 @@ function MapPanel({
             key={option.id}
             position={[option.location.latitude, option.location.longitude]}
             icon={housingIcon(option.id === selectedHousingId)}
+            title={option.name}
+            alt={option.name}
             eventHandlers={{
               click: () => onSelectHousing(option.id),
             }}
@@ -167,6 +172,8 @@ function MapPanel({
               destination.coordinates.lng,
             ]}
             icon={destinationIcon(destination.id === selectedDestinationId)}
+            title={destination.displayName}
+            alt={destination.displayName}
           >
             <Popup>
               <span className="marker-popup__institution">
@@ -178,7 +185,7 @@ function MapPanel({
         ))}
 
         {routeGeometry && routeGeometry.length > 1 && (
-          <Polyline
+          <Polyline pathOptions={{ color: "var(--accent)" }}
             positions={routeGeometry.map((point) => [point.lat, point.lng])}
           />
         )}

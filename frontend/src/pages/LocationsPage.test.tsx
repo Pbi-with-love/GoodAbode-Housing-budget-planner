@@ -26,7 +26,7 @@ vi.mock("../services/locationService", () => ({
 }));
 
 const mockSession: AuthSession = {
-  user: { id: "user-1", name: "Test", email: "test@example.com", created_at: "2026-01-01T00:00:00Z" },
+  user: { id: "user-1", name: "Test", email: "test@example.com", role: "admin", created_at: "2026-01-01T00:00:00Z" },
   access_token: "test-token",
   token_type: "Bearer",
   expires_at: "2026-12-31T00:00:00Z",
@@ -52,9 +52,9 @@ const hervanta: Location = {
   longitude: 23.86,
 };
 
-function renderLocationsPage() {
+function renderLocationsPage(value: AuthContextValue = mockAuthValue) {
   return render(
-    <AuthContext.Provider value={mockAuthValue}>
+    <AuthContext.Provider value={value}>
       <MemoryRouter initialEntries={["/locations"]}>
         <LocationsPage />
       </MemoryRouter>
@@ -165,4 +165,14 @@ describe("LocationsPage", () => {
       screen.queryByRole("heading", { name: "Insinoorkatu 1" }),
     ).not.toBeInTheDocument();
   });
+});
+
+
+it("blocks tenant access to address maintenance", () => {
+  vi.mocked(listLocations).mockClear();
+  const user = { ...mockSession.user, role: "tenant" as const };
+  renderLocationsPage({ ...mockAuthValue, user, session: { ...mockSession, user } });
+  expect(screen.getByRole("heading", { name: "Admin access required" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Add location" })).not.toBeInTheDocument();
+  expect(listLocations).not.toHaveBeenCalled();
 });

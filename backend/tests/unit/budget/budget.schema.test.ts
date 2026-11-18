@@ -48,9 +48,12 @@ describe('UpsertBudgetInput', () => {
     expect(result).toEqual({ amount: 100 });
   });
 
-  it('accepts zero', () => {
-    const result = UpsertBudgetInput.parse({ amount: 0 });
-    expect(result).toEqual({ amount: 0 });
+  it.each([0, '0', 0.001, '10abc'])('rejects zero, values rounding to zero and malformed numbers: %j', (amount) => {
+    expect(UpsertBudgetInput.safeParse({ amount }).success).toBe(false);
+  });
+
+  it('accepts one cent', () => {
+    expect(UpsertBudgetInput.parse({ amount: 0.01 })).toEqual({ amount: 0.01 });
   });
 
   it('accepts the max boundary', () => {

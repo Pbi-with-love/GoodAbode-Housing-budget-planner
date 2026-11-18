@@ -106,6 +106,31 @@ function myListingsUrl(page: number, status?: ListingStatus): string {
  * The caller's own listings in every status (landlord or admin). Like the public
  * search, every page is read so callers get the full list.
  */
+export async function fetchAdminListings(session: AuthSession): Promise<HousingOption[]> {
+  const all: HousingOption[] = [];
+  for (let page = 1; ; page++) {
+    const response = await authenticatedFetch(session, `/api/admin/listings?page=${page}&page_size=${PAGE_SIZE}`);
+    const result = readOptionPage(await requireSuccess(response));
+    all.push(...result.items);
+    if (all.length >= result.total || result.items.length === 0) return all;
+  }
+}
+
+export async function uploadListingPhoto(session: AuthSession, id: string, file: File): Promise<void> {
+  const body = new FormData(); body.append("file", file);
+  await requireSuccess(await authenticatedFetch(session, `${LISTINGS_API}/${encodeURIComponent(id)}/images`, { method: "POST", body }));
+}
+
+export async function deleteListingPhoto(session: AuthSession, id: string, imageId: string): Promise<void> {
+  await requireSuccess(await authenticatedFetch(session, `${LISTINGS_API}/${encodeURIComponent(id)}/images/${encodeURIComponent(imageId)}`, { method: "DELETE" }));
+}
+
+export async function reorderListingPhotos(session: AuthSession, id: string, imageIds: string[]): Promise<void> {
+  await requireSuccess(await authenticatedFetch(session, `${LISTINGS_API}/${encodeURIComponent(id)}/images/order`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image_ids: imageIds }),
+  }));
+}
+
 export async function fetchMyListings(
   session: AuthSession,
   status?: ListingStatus,

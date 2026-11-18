@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import CardPaginator from "../components/CardPaginator";
 import CtaBanner from "../components/CtaBanner";
 import Hero from "../components/Hero";
 import Navigation from "../components/Navigation";
-import type { Budget } from "../lib/budget";
+import { BUDGET_SETTINGS_PATH, hasUsableBudget, type Budget } from "../lib/budget";
 import { money, type HousingOption } from "../lib/housing";
 import { fetchBudget } from "../services/budgetService";
 import { listHousingOptions } from "../services/housingService";
@@ -81,7 +81,7 @@ function HomePage() {
         if (session) {
           const b = await fetchBudget(session);
           if (!cancelled) {
-            setBudget(b);
+            setBudget(hasUsableBudget(b) ? b : null);
             setBudgetChecked(true);
           }
         } else {
@@ -183,7 +183,7 @@ function HomePage() {
                 title="See what fits your budget"
                 text="Set your monthly budget and we'll show you homes that match."
                 buttonLabel="Set your budget"
-                buttonHref="/budget"
+                buttonHref={BUDGET_SETTINGS_PATH}
               />
             </div>
           ) : withinBudgetOptions.length > 0 ? (
@@ -198,7 +198,7 @@ function HomePage() {
           ) : (
             <div className="home-section">
               <p className="home-page__empty">
-                No homes within your budget yet. Try adjusting your budget.
+                No homes within your budget yet. <Link className="home-budget-link" to={BUDGET_SETTINGS_PATH}>Try adjusting your budget.</Link>
               </p>
             </div>
           )

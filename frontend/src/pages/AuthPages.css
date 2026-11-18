@@ -68,7 +68,7 @@
   padding: 10px 12px;
   border: 1px solid var(--danger);
   border-radius: 6px;
-  background: rgba(198, 40, 40, 0.08);
+  background: var(--danger-bg);
   color: var(--danger);
   font-size: 14px;
 }
@@ -80,7 +80,7 @@
   border: 1px solid var(--accent);
   border-radius: 6px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;

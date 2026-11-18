@@ -9,6 +9,7 @@ import {
   createHousingOption,
   deleteHousingOption,
   fetchMyListings,
+  fetchAdminListings,
   listHousingOptions,
   transitionListing,
   updateHousingOption,
@@ -23,6 +24,7 @@ vi.mock("../components/LocationPicker", () => ({
 vi.mock("../services/housingService", () => ({
   listHousingOptions: vi.fn(),
   fetchMyListings: vi.fn(),
+  fetchAdminListings: vi.fn(),
   transitionListing: vi.fn(),
   createHousingOption: vi.fn(),
   updateHousingOption: vi.fn(),
@@ -128,11 +130,11 @@ function forbidden(): Error & { status: number } {
   return Object.assign(new Error("Not a landlord or admin."), { status: 403 });
 }
 
-function renderHousingPage(value: AuthContextValue = mockAuthValue) {
+function renderHousingPage(value: AuthContextValue = mockAuthValue, admin = false) {
   return render(
     <AuthContext.Provider value={value}>
       <MemoryRouter initialEntries={["/housing"]}>
-        <HousingPage />
+        <HousingPage admin={admin} />
       </MemoryRouter>
     </AuthContext.Provider>,
   );
@@ -170,13 +172,13 @@ describe("HousingPage", () => {
   });
 
   it("creates a housing option from the form", async () => {
-    vi.mocked(listHousingOptions)
+    vi.mocked(fetchMyListings)
       .mockResolvedValueOnce([])
       .mockResolvedValue([hervanta]);
     vi.mocked(createHousingOption).mockResolvedValue(hervanta);
     const user = userEvent.setup();
 
-    renderHousingPage();
+    renderHousingPage(authValue("landlord"));
 
     await screen.findByText(
       "No housing options yet. Add the first one above.",
@@ -233,14 +235,14 @@ describe("HousingPage", () => {
   });
 
   it("edits an existing housing option", async () => {
-    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+    vi.mocked(fetchMyListings).mockResolvedValue([hervanta]);
     vi.mocked(updateHousingOption).mockResolvedValue({
       ...hervanta,
       name: "Hervanta penthouse",
     });
     const user = userEvent.setup();
 
-    renderHousingPage();
+    renderHousingPage(authValue("landlord"));
 
     await screen.findByRole("heading", { name: "Hervanta apartment" });
 
@@ -272,11 +274,11 @@ describe("HousingPage", () => {
   });
 
   it("deletes a housing option", async () => {
-    vi.mocked(listHousingOptions).mockResolvedValue([hervanta]);
+    vi.mocked(fetchMyListings).mockResolvedValue([hervanta]);
     vi.mocked(deleteHousingOption).mockResolvedValue();
     const user = userEvent.setup();
 
-    renderHousingPage();
+    renderHousingPage(authValue("landlord"));
 
     await screen.findByRole("heading", { name: "Hervanta apartment" });
 
@@ -547,5 +549,24 @@ describe("HousingPage", () => {
     );
     expect(within(row).getByText("Draft")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
+  });
+});
+
+
+describe("Admin dashboard", () => {
+  it("loads all listings and filters by status", async () => {
+    vi.mocked(fetchAdminListings).mockResolvedValue([draftListing, publishedListing]);
+    const user = userEvent.setup();
+    renderHousingPage(authValue("admin"), true);
+    await screen.findByRole("heading", { name: "Published flat" });
+    expect(fetchAdminListings).toHaveBeenCalled();
+    await user.selectOptions(screen.getByLabelText("Listing status"), "draft");
+    expect(screen.queryByRole("heading", { name: "Published flat" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hervanta apartment" })).toBeInTheDocument();
+  });
+  it("blocks tenant access", () => {
+    renderHousingPage(authValue("tenant"), true);
+    expect(screen.getByRole("heading", { name: "Admin access required" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add housing option" })).not.toBeInTheDocument();
   });
 });

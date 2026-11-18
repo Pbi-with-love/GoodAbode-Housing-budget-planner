@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { userRole } from "../lib/auth";
 import { useAuth } from "../auth/AuthContext";
 import "./Navigation.css";
 
@@ -53,9 +54,8 @@ function Navigation({ transparent = false, scrolled = false }: NavigationProps =
           Home
         </NavLink>
         <NavLink to="/explore">Explore</NavLink>
-        <NavLink to="/locations">Locations</NavLink>
         <NavLink to="/housing">Housing</NavLink>
-        <NavLink to="/budget">Budget</NavLink>
+        {userRole(user) === "admin" && <NavLink to="/admin">Admin</NavLink>}
       </nav>
 
       <div className="site-header__auth">

@@ -47,5 +47,5 @@
 }
 
 .favorite-button--saved .favorite-button__icon path {
-  fill: #a78bfa;
+  fill: var(--accent);
 }
