@@ -145,7 +145,7 @@ function LocationsPage() {
           <p className="eyebrow">Locations</p>
           <h1>Address maintenance</h1>
           <p className="locations-heading__description">
-            Manage address records used by apartments. Addresses linked to a listing cannot be deleted. To edit or delete an apartment, use the apartment dashboard.
+            Manage apartment addresses. Addresses in use cannot be deleted.
           </p>
         </header>
 

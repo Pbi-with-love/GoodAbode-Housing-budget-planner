@@ -33,7 +33,7 @@ function LocationForm({
     event.preventDefault();
 
     if (!position) {
-      setPositionError("Choose a position on the map before saving.");
+      setPositionError("Select a location on the map.");
       return;
     }
 
