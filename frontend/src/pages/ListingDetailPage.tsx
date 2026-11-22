@@ -494,11 +494,6 @@ function ListingDetailContent({
         )
       : [];
   const mapDestinations = sortedCommutes.map(commuteToDestination);
-  const selectedMapDestinationId = mapDestinations.some(
-    (d) => d.id === highlightedDestinationId,
-  )
-    ? highlightedDestinationId
-    : null;
 
   const propertyFacts: { label: string; value: string | null }[] = [
     { label: "Housing type", value: housingTypeLabel(listing.housing_type) },
@@ -676,7 +671,6 @@ function ListingDetailContent({
                   options={[listing]}
                   destinations={mapDestinations}
                   selectedHousingId={listing.id}
-                  selectedDestinationId={selectedMapDestinationId}
                   onSelectHousing={() => {}}
                 />
               </div>

@@ -11,11 +11,19 @@ vi.mock("../components/MapPanel", () => ({
   default: ({
     options,
     destinations,
+    selectedHousingId,
+    selectedDestinationId,
   }: {
     options: HousingOption[];
     destinations: { id: string; displayName: string }[];
+    selectedHousingId: string | null;
+    selectedDestinationId?: string | null;
   }) => (
-    <div data-testid="mini-map">
+    <div
+      data-testid="mini-map"
+      data-selected-housing={selectedHousingId ?? ""}
+      data-selected-destination={selectedDestinationId ?? ""}
+    >
       <span>Home markers: {options.map((o) => o.name).join(", ")}</span>
       <span>
         Campus markers: {destinations.map((d) => d.displayName).join(", ")}
@@ -427,6 +435,11 @@ describe("ListingDetailPage", () => {
         "Estimated from straight-line distance and average speeds, not timetables.",
       ),
     ).toBeInTheDocument();
+
+    const miniMap = screen.getByTestId("mini-map");
+    expect(miniMap).toHaveAttribute("data-selected-housing", "listing-1");
+    expect(miniMap).toHaveAttribute("data-selected-destination", "");
+    expect(miniMap).toHaveTextContent("TAMK — Main Campus");
   });
 
   it("survives a failed commutes request and allows retrying", async () => {

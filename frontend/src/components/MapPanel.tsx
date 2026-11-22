@@ -21,7 +21,7 @@ type MapPanelProps = {
   options: HousingOption[];
   destinations: Destination[];
   selectedHousingId: string | null;
-  selectedDestinationId: string | null;
+  selectedDestinationId?: string | null;
   /** Optional route geometry; rendered as a line once the backend provides it. */
   routeGeometry?: RoutePoint[];
   onSelectHousing: (id: string) => void;
