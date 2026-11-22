@@ -47,10 +47,8 @@ interface HousingRow {
 
 type ImageRow = { housing_id: string } & ImageRecord;
 
-interface AmenityRow {
+interface AmenityRow extends Amenity {
   housing_id: string;
-  id: string;
-  name: string;
 }
 
 function pf(val: string | number): number {
@@ -144,7 +142,7 @@ export class HousingRepository {
     }
 
     const rows = await this.sql<AmenityRow[]>`
-      SELECT ha.housing_id, a.id, a.name
+      SELECT ha.housing_id, a.id, a.key, a.name, a.category, a.icon
       FROM amenities a
       JOIN housing_amenities ha ON ha.amenity_id = a.id
       WHERE ha.housing_id = ANY(${this.sql.array(housingIds)}::uuid[])
@@ -152,7 +150,7 @@ export class HousingRepository {
     `;
     for (const row of rows) {
       const amenities = grouped.get(row.housing_id) ?? [];
-      amenities.push({ id: row.id, name: row.name });
+      amenities.push({ id: row.id, key: row.key, name: row.name, category: row.category, icon: row.icon });
       grouped.set(row.housing_id, amenities);
     }
     return grouped;
@@ -376,23 +374,6 @@ export class HousingRepository {
         )
       `;
 
-      // 4. Handle amenities
-      for (const amenity of draft.amenities) {
-        const amenityRows = await tx<{ id: string }[]>`
-          INSERT INTO amenities (id, name)
-          VALUES (${crypto.randomUUID()}, ${amenity.name})
-          ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
-          RETURNING id
-        `;
-        const amenityId = amenityRows[0]!.id;
-
-        await tx`
-          INSERT INTO housing_amenities (housing_id, amenity_id)
-          VALUES (${housingId}, ${amenityId})
-          ON CONFLICT DO NOTHING
-        `;
-      }
-
       if (draft.amenity_ids?.length) await this.replaceAmenities(tx, housingId, draft.amenity_ids);
     });
 
@@ -451,78 +432,6 @@ export class HousingRepository {
             UPDATE housing_options SET status = ${to}, updated_at = NOW()
             WHERE id = ${id} AND status = ANY(${this.sql.array(from)}::text[]) RETURNING id`;
     return rows.length === 0 ? undefined : this.get(id);
-  }
-
-  async update(draft: HousingDraft): Promise<HousingOption | undefined> {
-    const housingId = draft.id!;
-
-    const found = await this.sql.begin(async (tx) => {
-      // 1. Get current location_id with row lock
-      const lockRows = await tx<{ location_id: string }[]>`
-        SELECT location_id FROM housing_options WHERE id = ${housingId} FOR UPDATE
-      `;
-      if (lockRows.length === 0) {
-        return false;
-      }
-      const locationId = lockRows[0]!.location_id;
-
-      // 2. Update location
-      await tx`
-        UPDATE locations
-        SET address = ${draft.location.address},
-            city = ${draft.location.city},
-            postal_code = ${draft.location.postal_code},
-            country = ${draft.location.country},
-            latitude = ${draft.location.latitude}::numeric,
-            longitude = ${draft.location.longitude}::numeric,
-            updated_at = NOW()
-        WHERE id = ${locationId}
-      `;
-
-      // 3. Update housing option
-      await tx`
-        UPDATE housing_options
-        SET name = ${draft.name},
-            rent = ${draft.rent}::numeric,
-            utilities = ${draft.utilities}::numeric,
-            internet = ${draft.internet}::numeric,
-            bedrooms = ${draft.bedrooms},
-            bathrooms = ${draft.bathrooms},
-            size_m2 = ${draft.size_m2}::numeric,
-            description = ${draft.description},
-            housing_type = ${draft.housing_type},
-            updated_at = NOW()
-        WHERE id = ${housingId}
-      `;
-
-      // 6. Delete old amenity associations
-      await tx`DELETE FROM housing_amenities WHERE housing_id = ${housingId}`;
-
-      // 7. Insert new amenities
-      for (const amenity of draft.amenities) {
-        const amenityRows = await tx<{ id: string }[]>`
-          INSERT INTO amenities (id, name)
-          VALUES (${crypto.randomUUID()}, ${amenity.name})
-          ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
-          RETURNING id
-        `;
-        const amenityId = amenityRows[0]!.id;
-
-        await tx`
-          INSERT INTO housing_amenities (housing_id, amenity_id)
-          VALUES (${housingId}, ${amenityId})
-          ON CONFLICT DO NOTHING
-        `;
-      }
-
-      return true;
-    });
-
-    if (!found) {
-      return undefined;
-    }
-
-    return this.get(housingId);
   }
 
   /** Returns the storage keys of the deleted listing's images (to remove their files), or undefined when there is no listing. */

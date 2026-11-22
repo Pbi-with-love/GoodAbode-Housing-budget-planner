@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { money, HOUSING_TYPES, type HousingOption } from "../lib/housing";
 import Badge from "./Badge";
 import BudgetStatus from "./BudgetStatus";
@@ -7,7 +8,8 @@ import "./HomeHousingCard.css";
 
 type HomeHousingCardProps = {
   option: HousingOption;
-  onExplore: (id: string) => void;
+  onExplore?: (id: string) => void;
+  href?: string;
   extraFact?: string;
 };
 
@@ -19,6 +21,7 @@ function housingTypeLabel(type: string): string {
 export default function HomeHousingCard({
   option,
   onExplore,
+  href,
   extraFact,
 }: HomeHousingCardProps) {
   const hasSauna = option.amenities.some((a) => a.name === "Sauna");
@@ -65,13 +68,19 @@ export default function HomeHousingCard({
             over_by={option.over_by}
           />
           {option.budget_status === "no_budget" && <span />}
-          <button
-            type="button"
-            className="card__action"
-            onClick={() => onExplore(option.id)}
-          >
-            Explore
-          </button>
+          {href ? (
+            <Link className="card__action" to={href}>
+              View details
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="card__action"
+              onClick={() => onExplore?.(option.id)}
+            >
+              Explore
+            </button>
+          )}
         </div>
       </div>
     </article>

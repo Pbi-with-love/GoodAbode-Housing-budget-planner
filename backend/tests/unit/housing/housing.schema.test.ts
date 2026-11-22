@@ -1,5 +1,5 @@
 import * as housingSchema from '../../../src/modules/housing/housing.schema.js';
-import { ListingSearchQuery, ListingInput, ListingPatch, CreateHousingInput, toDraft } from '../../../src/modules/housing/housing.schema.js';
+import { ListingSearchQuery, ListingInput, ListingPatch } from '../../../src/modules/housing/housing.schema.js';
 
 function validInput(overrides: Record<string, unknown> = {}) {
   return {
@@ -21,14 +21,13 @@ function validInput(overrides: Record<string, unknown> = {}) {
     description: null,
     housing_type: 'private_apartment',
     images: ['https://example.com/img1.jpg'],
-    amenities: ['WiFi', 'Parking'],
     ...overrides,
   };
 }
 
-describe('CreateHousingInput', () => {
+describe('ListingInput base fields', () => {
   it('parses a valid complete input', () => {
-    const result = CreateHousingInput.safeParse(validInput());
+    const result = ListingInput.safeParse(validInput());
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.name).toBe('Test Apartment');
@@ -38,7 +37,7 @@ describe('CreateHousingInput', () => {
 
   it('defaults utilities to 0 when omitted', () => {
     const { utilities: _, ...input } = validInput();
-    const result = CreateHousingInput.safeParse(input);
+    const result = ListingInput.safeParse(input);
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.utilities).toBe(0);
@@ -47,7 +46,7 @@ describe('CreateHousingInput', () => {
 
   it('defaults internet to 0 when omitted', () => {
     const { internet: _, ...input } = validInput();
-    const result = CreateHousingInput.safeParse(input);
+    const result = ListingInput.safeParse(input);
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data.internet).toBe(0);
@@ -55,22 +54,13 @@ describe('CreateHousingInput', () => {
   });
 
   it('ignores images', () => {
-    const result = CreateHousingInput.safeParse({ ...validInput(), images: ['https://x'] });
+    const result = ListingInput.safeParse({ ...validInput(), images: ['https://x'] });
     expect(result.success).toBe(true);
     if (result.success) expect('images' in result.data).toBe(false);
   });
 
-  it('defaults amenities to [] when omitted', () => {
-    const { amenities: _, ...input } = validInput();
-    const result = CreateHousingInput.safeParse(input);
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.amenities).toEqual([]);
-    }
-  });
-
   it('rejects invalid housing_type "private-apartment"', () => {
-    const result = CreateHousingInput.safeParse(
+    const result = ListingInput.safeParse(
       validInput({ housing_type: 'private-apartment' }),
     );
     expect(result.success).toBe(false);
@@ -85,13 +75,13 @@ describe('CreateHousingInput', () => {
   it.each(['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const)(
     'accepts valid housing_type "%s"',
     (type) => {
-      const result = CreateHousingInput.safeParse(validInput({ housing_type: type }));
+      const result = ListingInput.safeParse(validInput({ housing_type: type }));
       expect(result.success).toBe(true);
     },
   );
 
   it('rejects negative bedrooms', () => {
-    const result = CreateHousingInput.safeParse(validInput({ bedrooms: -1 }));
+    const result = ListingInput.safeParse(validInput({ bedrooms: -1 }));
     expect(result.success).toBe(false);
     if (!result.success) {
       const messages = result.error.errors.map((e) => e.message);
@@ -100,7 +90,7 @@ describe('CreateHousingInput', () => {
   });
 
   it('rejects rent = 0', () => {
-    const result = CreateHousingInput.safeParse(validInput({ rent: 0 }));
+    const result = ListingInput.safeParse(validInput({ rent: 0 }));
     expect(result.success).toBe(false);
     if (!result.success) {
       const messages = result.error.errors.map((e) => e.message);
@@ -109,7 +99,7 @@ describe('CreateHousingInput', () => {
   });
 
   it('rejects latitude 100 in nested location', () => {
-    const result = CreateHousingInput.safeParse(
+    const result = ListingInput.safeParse(
       validInput({
         location: {
           address: 'Street 1',
@@ -129,7 +119,7 @@ describe('CreateHousingInput', () => {
   });
 
   it('rejects an unrealistically large size', () => {
-    const result = CreateHousingInput.safeParse(validInput({ size_m2: 100_001 }));
+    const result = ListingInput.safeParse(validInput({ size_m2: 100_001 }));
     expect(result.success).toBe(false);
     if (!result.success) {
       const messages = result.error.errors.map((e) => e.message);
@@ -138,7 +128,7 @@ describe('CreateHousingInput', () => {
   });
 
   it('rounds cost values to cents', () => {
-    const result = CreateHousingInput.safeParse(
+    const result = ListingInput.safeParse(
       validInput({ rent: 850.555, utilities: 60.444, internet: 20.999 }),
     );
     expect(result.success).toBe(true);
@@ -153,28 +143,6 @@ describe('CreateHousingInput', () => {
 describe('v1 update schema', () => {
   it('is no longer exported', () => {
     expect((housingSchema as Record<string, unknown>).UpdateHousingInput).toBeUndefined();
-  });
-});
-
-describe('toDraft()', () => {
-  it('has no images key', () => {
-    expect(toDraft(CreateHousingInput.parse(validInput()))).not.toHaveProperty('images');
-  });
-
-  it('converts amenities string array to AmenityDraft[]', () => {
-    const input = validInput();
-    const parsed = CreateHousingInput.parse(input);
-    const draft = toDraft(parsed);
-
-    expect(draft.amenities).toEqual([{ name: 'WiFi' }, { name: 'Parking' }]);
-  });
-
-  it('removes repeated amenities so the join table cannot conflict', () => {
-    const input = validInput({ amenities: ['WiFi', 'WiFi', 'Parking', 'WiFi'] });
-    const parsed = CreateHousingInput.parse(input);
-    const draft = toDraft(parsed);
-
-    expect(draft.amenities).toEqual([{ name: 'WiFi' }, { name: 'Parking' }]);
   });
 });
 

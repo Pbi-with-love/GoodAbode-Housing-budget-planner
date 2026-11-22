@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { roundToCents } from '../../shared/utils.js';
 import { PageQuery } from '../../shared/pagination.js';
-import type { HousingDraft, AmenityDraft } from './housing.model.js';
 import { MAX_IMAGES_PER_LISTING } from './housing.model.js';
 
 export const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
@@ -234,24 +233,6 @@ function parseOptionalText() {
   );
 }
 
-function parseStringArray(label: string) {
-  return z.preprocess(
-    (val) => {
-      if (val === undefined || val === null) return [];
-      return val;
-    },
-    z
-      .array(
-        z
-          .string({ message: `${label} item is required.` })
-          .transform((s) => s.trim())
-          .pipe(z.string().min(1, { message: `${label} item is required.` })),
-        { message: `${label} must be an array.` },
-      )
-      .default([]),
-  );
-}
-
 const locationSchema = z.object({
   address: parseText('Address'),
   city: parseText('City'),
@@ -290,14 +271,11 @@ const housingBodySchema = z.object({
         message: 'Housing type must be one of: studio, private_apartment, shared_apartment, family_apartment.',
       }),
   ),
-  amenities: parseStringArray('Amenities'),
 });
-
-export const CreateHousingInput = housingBodySchema;
 
 const AMENITY_IDS_MSG = { message: 'Amenity IDs must be a list of at most 100 UUIDs.' };
 
-export const ListingInput = housingBodySchema.omit({ amenities: true }).extend({
+export const ListingInput = housingBodySchema.extend({
   amenity_ids: z
     .array(z.string(AMENITY_IDS_MSG).uuid(AMENITY_IDS_MSG), AMENITY_IDS_MSG)
     .max(100, AMENITY_IDS_MSG)
@@ -321,36 +299,6 @@ export const ListingPatch = ListingInput.partial().refine((v) => Object.keys(v).
   message: 'Provide at least one field to update.',
 });
 export type ListingPatchFields = z.infer<typeof ListingPatch>;
-
-export function toDraft(data: z.infer<typeof CreateHousingInput>, id?: string): HousingDraft {
-  // The join table has a composite primary key, so a repeated amenity in the
-  // payload would otherwise violate it and fail the whole request.
-  const amenities: AmenityDraft[] = [];
-  const seenAmenities = new Set<string>();
-  for (const name of data.amenities) {
-    if (!seenAmenities.has(name)) {
-      seenAmenities.add(name);
-      amenities.push({ name });
-    }
-  }
-
-  return {
-    ...(id !== undefined ? { id } : {}),
-    name: data.name,
-    location: data.location,
-    rent: data.rent,
-    utilities: data.utilities,
-    internet: data.internet,
-    bedrooms: data.bedrooms,
-    bathrooms: data.bathrooms,
-    size_m2: data.size_m2,
-    description: data.description,
-    housing_type: data.housing_type,
-    amenities,
-  };
-}
-
-export type CreateHousingInputType = z.infer<typeof CreateHousingInput>;
 
 const IMAGE_IDS_MSG = { message: `Image IDs must be a list of at most ${MAX_IMAGES_PER_LISTING} UUIDs.` };
 

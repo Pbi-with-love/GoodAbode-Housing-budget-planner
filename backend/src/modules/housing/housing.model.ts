@@ -5,15 +5,10 @@ import type { User } from '../user/user.model.js';
 import { roundToCents } from '../../shared/utils.js';
 import { IMAGE_SIZES, variantKey } from '../media/index.js';
 import type { ImageSize, StorageDriver } from '../media/index.js';
+import type { Amenity } from '../amenities/amenities.model.js';
 
-export interface Amenity {
-  id: string;
-  name: string;
-}
-
-export interface AmenityDraft {
-  name: string;
-}
+// A listing carries the full catalogue entry of each amenity, so views can group and label them.
+export type { Amenity };
 
 export const MAX_IMAGES_PER_LISTING = 20;
 
@@ -79,7 +74,6 @@ export interface HousingOption {
 }
 
 export interface HousingDraft {
-  id?: string;
   name: string;
   location: LocationDraft;
   rent: number;
@@ -90,7 +84,6 @@ export interface HousingDraft {
   size_m2: number;
   description: string | null;
   housing_type: string;
-  amenities: AmenityDraft[];
   amenity_ids?: string[];
   deposit?: number | null;
   available_from?: string | null;

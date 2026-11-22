@@ -43,9 +43,14 @@ export type HousingImage = {
   display_order: number;
 };
 
+export type AmenityCategory = "basic" | "kitchen" | "building" | "outdoor" | "safety";
+
 export type Amenity = {
   id: string;
   name: string;
+  key?: string;
+  category?: AmenityCategory | (string & {});
+  icon?: string | null;
 };
 
 /** An entry of the public amenity catalogue (`GET /api/amenities`). */
@@ -53,11 +58,11 @@ export type CatalogueAmenity = {
   id: string;
   key: string;
   name: string;
-  category: "basic" | "kitchen" | "building" | "outdoor" | "safety";
+  category: AmenityCategory;
   icon: string | null;
 };
 
-const AMENITY_CATEGORIES = ["basic", "kitchen", "building", "outdoor", "safety"] as const;
+export const AMENITY_CATEGORIES = ["basic", "kitchen", "building", "outdoor", "safety"] as const;
 
 export type ListingStatus = "draft" | "published" | "rented" | "archived";
 
@@ -86,6 +91,7 @@ export type Commute = {
   walking_minutes: number;
   cycling_minutes: number;
   transit_minutes: number;
+  driving_minutes: number;
 };
 
 // The v2 listing (still called a housing option in the views). Lifecycle and
@@ -172,7 +178,13 @@ function isAmenity(value: unknown): value is Amenity {
   if (!isRecord(value)) {
     return false;
   }
-  return typeof value.id === "string" && typeof value.name === "string";
+  return (
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    isOptionalString(value.key) &&
+    isOptionalString(value.category) &&
+    isOptionalString(value.icon)
+  );
 }
 
 function isCatalogueAmenity(value: unknown): value is CatalogueAmenity {
@@ -232,7 +244,8 @@ function isCommute(value: unknown): value is Commute {
     typeof value.distance_km === "number" &&
     typeof value.walking_minutes === "number" &&
     typeof value.cycling_minutes === "number" &&
-    typeof value.transit_minutes === "number"
+    typeof value.transit_minutes === "number" &&
+    typeof value.driving_minutes === "number"
   );
 }
 
@@ -282,6 +295,30 @@ export function isHousingOption(value: unknown): value is HousingOption {
 /** Reads a single listing (`GET /api/listings/{id}` and the write responses). */
 export function readListing(value: unknown): HousingOption | null {
   return isHousingOption(value) ? value : null;
+}
+
+/** Reads the commute estimates (`GET /api/distance?housing_id={id}`). */
+export function readCommutes(value: unknown): Commute[] {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.distances) ||
+    !value.distances.every(isCommute)
+  ) {
+    throw new Error("The server returned an invalid commute response.");
+  }
+
+  return value.distances;
+}
+
+/** Builds the listing detail path, carrying an active destination when set. */
+export function listingDetailHref(
+  housingId: string,
+  destinationId?: string | null,
+): string {
+  const base = `/listings/${encodeURIComponent(housingId)}`;
+  return destinationId
+    ? `${base}?destination=${encodeURIComponent(destinationId)}`
+    : base;
 }
 
 /** Reads the public amenity catalogue (`GET /api/amenities`). */
