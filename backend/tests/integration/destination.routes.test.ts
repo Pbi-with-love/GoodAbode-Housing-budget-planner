@@ -38,6 +38,7 @@ describe('destination routes', () => {
       walking_minutes: 25,
       cycling_minutes: 8,
       transit_minutes: 11,
+      driving_minutes: 9,
     });
     expect(response.body.distances[0].destination.id).toBe('tamk-main');
   });

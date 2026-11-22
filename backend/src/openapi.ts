@@ -114,6 +114,7 @@ const CommuteSchema = registry.register(
     walking_minutes: z.number().int(),
     cycling_minutes: z.number().int(),
     transit_minutes: z.number().int(),
+    driving_minutes: z.number().int(),
   }),
 );
 

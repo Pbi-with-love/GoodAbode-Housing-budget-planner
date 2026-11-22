@@ -23,6 +23,7 @@ export interface Commute {
   walking_minutes: number;
   cycling_minutes: number;
   transit_minutes: number;
+  driving_minutes: number;
 }
 
 const EARTH_RADIUS_KM = 6371.0088;
@@ -30,6 +31,9 @@ const WALKING_SPEED_KMH = 4.8;
 const CYCLING_SPEED_KMH = 15;
 const TRANSIT_SPEED_KMH = 20;
 const TRANSIT_OVERHEAD_MINUTES = 5;
+// Average city speed plus time to park; still a straight-line estimate like the others.
+const DRIVING_SPEED_KMH = 30;
+const DRIVING_OVERHEAD_MINUTES = 5;
 
 /** Great-circle distance in kilometres between two WGS84 coordinates. */
 export function haversineKm(from: GeoPoint, to: GeoPoint): number {
@@ -58,6 +62,7 @@ export function estimate(from: GeoPoint, destination: Destination): Commute {
     walking_minutes: travelMinutes(distanceKm, WALKING_SPEED_KMH, 0),
     cycling_minutes: travelMinutes(distanceKm, CYCLING_SPEED_KMH, 0),
     transit_minutes: travelMinutes(distanceKm, TRANSIT_SPEED_KMH, TRANSIT_OVERHEAD_MINUTES),
+    driving_minutes: travelMinutes(distanceKm, DRIVING_SPEED_KMH, DRIVING_OVERHEAD_MINUTES),
   };
 }
 
