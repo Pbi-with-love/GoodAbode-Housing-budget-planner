@@ -13,8 +13,9 @@ import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import RegisterPage from "./pages/RegisterPage";
 
-// The explorer pulls in MapLibre, which the landing page never needs.
+// The explorer and listing detail page pull in MapLibre, which the landing page never needs.
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
+const ListingDetailPage = lazy(() => import("./pages/ListingDetailPage"));
 
 function App() {
   return (
@@ -32,6 +33,7 @@ function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/explore" element={<ExplorePage />} />
+              <Route path="/listings/:id" element={<ListingDetailPage />} />
               <Route path="/locations" element={<Navigate to="/admin/locations" replace />} />
               <Route path="/admin/locations" element={<LocationsPage />} />
               <Route path="/housing" element={<HousingPage key="housing" />} />

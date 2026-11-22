@@ -294,14 +294,37 @@ describe("ExplorePage", () => {
     await screen.findByRole("heading", { name: "Hervanta apartment" });
     expect(listHousingOptions).toHaveBeenLastCalledWith(null);
   });
-});
+  it("keeps browsing available but hides affordability labels for an old zero budget", async () => {
+    vi.mocked(fetchBudget).mockResolvedValue({ id: "b1", user_id: "user-1", amount: 0 });
+    renderExplorePage("/explore", session);
+    await screen.findByText(/€0 budget is inactive/);
+    expect(await screen.findByRole("heading", { name: "Hervanta apartment" })).toBeInTheDocument();
+    expect(screen.queryByText(/below housing budget/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/over housing budget/)).not.toBeInTheDocument();
+  });
 
+  it("selects a card on click and provides a View details link carrying the active destination", async () => {
+    const user = userEvent.setup();
+    renderExplorePage("/explore?destination=tamk-main");
 
-it("keeps browsing available but hides affordability labels for an old zero budget", async () => {
-  vi.mocked(fetchBudget).mockResolvedValue({ id: "b1", user_id: "user-1", amount: 0 });
-  renderExplorePage("/explore", session);
-  await screen.findByText(/€0 budget is inactive/);
-  expect(await screen.findByRole("heading", { name: "Hervanta apartment" })).toBeInTheDocument();
-  expect(screen.queryByText(/below housing budget/)).not.toBeInTheDocument();
-  expect(screen.queryByText(/over housing budget/)).not.toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+
+    const selectKaleva = screen.getByRole("button", {
+      name: "Select Kaleva apartment",
+    });
+    expect(selectKaleva).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(selectKaleva);
+    expect(selectKaleva).toHaveAttribute("aria-pressed", "true");
+
+    const detailLinks = screen.getAllByRole("link", { name: "View details" });
+    expect(detailLinks[0]).toHaveAttribute(
+      "href",
+      "/listings/housing-1?destination=tamk-main",
+    );
+    expect(detailLinks[1]).toHaveAttribute(
+      "href",
+      "/listings/housing-2?destination=tamk-main",
+    );
+  });
 });

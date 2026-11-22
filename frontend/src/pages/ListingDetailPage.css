@@ -1,0 +1,641 @@
+.listing-detail-page {
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.listing-detail__main {
+  width: min(1240px, calc(100% - 48px));
+  margin: 24px auto 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.listing-detail__back {
+  align-self: flex-start;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.listing-detail__back:hover {
+  text-decoration: underline;
+}
+
+.listing-detail__status,
+.listing-detail__error {
+  padding: 40px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: center;
+}
+
+.listing-detail__error p + button {
+  margin-top: 16px;
+}
+
+/* Gallery */
+
+.listing-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 8px;
+  height: 380px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.listing-gallery--single,
+.listing-gallery--empty {
+  grid-template-columns: 1fr;
+}
+
+.listing-gallery__placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  background: var(--border);
+  font-size: 15px;
+}
+
+.listing-gallery__main,
+.listing-gallery__thumb {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--border);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.listing-gallery__main img,
+.listing-gallery__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.listing-gallery__main:hover img,
+.listing-gallery__thumb:hover img {
+  transform: scale(1.03);
+}
+
+.listing-gallery__main:focus-visible,
+.listing-gallery__thumb:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.listing-gallery__thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.listing-gallery__more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(33, 27, 23, 0.65);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Fullscreen photo viewer dialog */
+
+.listing-viewer {
+  width: min(1100px, calc(100% - 24px));
+  max-width: calc(100% - 24px);
+  max-height: calc(100svh - 24px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text-h);
+}
+
+.listing-viewer::backdrop {
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.listing-viewer__inner {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  gap: 12px;
+}
+
+.listing-viewer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.listing-viewer__counter {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.listing-viewer__close,
+.listing-viewer__nav {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.listing-viewer__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.listing-viewer__image {
+  max-width: calc(100% - 104px);
+  max-height: 75svh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+/* Two-column layout on desktop (>= 960px), single column below */
+
+.listing-detail__layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+@media (min-width: 960px) {
+  .listing-detail__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+    gap: 32px;
+  }
+
+  .listing-detail__content {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .listing-summary {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 24px;
+  }
+}
+
+/* Summary card */
+
+.listing-summary {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.listing-summary__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.listing-summary__total {
+  color: var(--text-h);
+  font-size: 16px;
+}
+
+.listing-summary__total strong {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.listing-summary__scope {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.listing-summary__save {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.listing-summary__save .favorite-button {
+  position: static;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.listing-summary__save .favorite-button__icon {
+  filter: none;
+}
+
+.listing-summary .housing-affordability {
+  margin-top: 0;
+}
+
+.listing-summary__budget-prompt a {
+  font-weight: 600;
+}
+
+.listing-summary__facts {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+}
+
+.listing-summary__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.listing-summary__facts dt {
+  color: var(--text);
+}
+
+.listing-summary__facts dd {
+  margin: 0;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+/* Content column and sections */
+
+.listing-detail__content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.listing-detail__header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.listing-detail__status-badge {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.listing-detail__header h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.2;
+}
+
+.listing-detail__subtitle {
+  font-size: 16px;
+  color: var(--text);
+}
+
+.listing-detail__quick-facts {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.listing-detail__section {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.listing-detail__section h2 {
+  font-size: 20px;
+}
+
+.listing-detail__description {
+  white-space: pre-line;
+  line-height: 1.65;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.listing-detail__description--clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.listing-detail__toggle {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.listing-detail__toggle:hover {
+  text-decoration: underline;
+}
+
+.listing-detail__meta {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.listing-detail__empty {
+  color: var(--text);
+  font-size: 15px;
+}
+
+/* Mini map */
+
+.listing-detail__mini-map {
+  height: 320px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.listing-detail__mini-map .map-container,
+.listing-detail__mini-map .map-fallback {
+  height: 320px;
+  min-height: 320px;
+}
+
+/* Lifestyle amenities */
+
+.listing-amenities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.listing-amenities__group h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-h);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.listing-amenities__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.listing-amenities__list li {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 14px;
+}
+
+/* Schools commute table */
+
+.listing-schools__skeleton {
+  display: grid;
+  gap: 8px;
+}
+
+.listing-schools__skeleton-row {
+  height: 40px;
+  border-radius: 6px;
+  background: var(--border);
+  opacity: 0.5;
+}
+
+.listing-schools__error {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.listing-schools__table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.listing-schools__table th,
+.listing-schools__table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.listing-schools__table thead th {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.listing-schools__table tbody td {
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.listing-schools__campus {
+  display: block;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.listing-schools__institution {
+  display: block;
+  color: var(--text);
+  font-weight: 400;
+  font-size: 13px;
+}
+
+.listing-schools__row--highlighted {
+  background: var(--accent-bg);
+}
+
+.listing-schools__note {
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* Property details */
+
+.listing-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+
+.listing-facts__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.listing-facts__row dt {
+  color: var(--text);
+}
+
+.listing-facts__row dd {
+  margin: 0;
+  color: var(--text-h);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Similar homes */
+
+.listing-similar__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.listing-similar__grid .card {
+  border: 1px solid var(--border);
+}
+
+/* Responsive (phones & narrow screens, down to 390px with no horizontal scroll) */
+
+@media (max-width: 680px) {
+  .listing-detail__main {
+    width: calc(100% - 32px);
+    margin: 16px auto 48px;
+  }
+
+  .listing-gallery {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .listing-gallery__main {
+    height: 220px;
+  }
+
+  .listing-gallery__thumbs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: 68px;
+  }
+
+  .listing-detail__section {
+    padding: 16px;
+  }
+
+  .listing-schools__table,
+  .listing-schools__table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .listing-schools__table thead {
+    display: none;
+  }
+
+  .listing-schools__table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .listing-schools__table tbody th {
+    grid-column: 1 / -1;
+    padding: 0 0 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .listing-schools__table tbody td {
+    padding: 2px 0;
+    border-bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .listing-schools__table tbody td::before {
+    content: attr(data-label);
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  .listing-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .listing-similar__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .listing-viewer__image {
+    max-width: calc(100% - 76px);
+  }
+}

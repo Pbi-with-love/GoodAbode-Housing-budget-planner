@@ -299,6 +299,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
             showAffordability={savedBudget !== null}
             comparedIds={comparisonOptions.map((option) => option.id)}
             onToggleComparison={toggleComparison}
+            selectedDestinationId={appliedFilters.destinationId}
             onRetry={() => {
               void retryHousingLoad();
             }}

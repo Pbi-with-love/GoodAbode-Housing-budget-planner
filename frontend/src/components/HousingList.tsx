@@ -13,6 +13,7 @@ type HousingListProps = {
   showAffordability?: boolean;
   comparedIds?: string[];
   onToggleComparison?: (id: string) => void;
+  selectedDestinationId?: string;
 };
 
 function resultLabel(count: number): string {
@@ -29,6 +30,7 @@ function HousingList({
   showAffordability,
   comparedIds = [],
   onToggleComparison,
+  selectedDestinationId,
 }: HousingListProps) {
   return (
     <section
@@ -81,6 +83,7 @@ function HousingList({
               compared={comparedIds.includes(option.id)}
               comparisonDisabled={comparedIds.length >= 3}
               onToggleComparison={onToggleComparison}
+              selectedDestinationId={selectedDestinationId}
             />
           ))}
         </div>

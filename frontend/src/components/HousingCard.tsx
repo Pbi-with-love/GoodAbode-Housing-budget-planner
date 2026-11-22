@@ -1,4 +1,5 @@
-import { money, type HousingOption } from "../lib/housing";
+import { Link } from "react-router-dom";
+import { listingDetailHref, money, type HousingOption } from "../lib/housing";
 import HousingAffordability from "./HousingAffordability";
 import CardImage from "./CardImage";
 import FavoriteButton from "./FavoriteButton";
@@ -10,9 +11,10 @@ type HousingCardProps = {
   compared?: boolean;
   comparisonDisabled?: boolean;
   onToggleComparison?: (id: string) => void;
+  selectedDestinationId?: string;
 };
 
-function HousingCard({ option, selected, onSelect, showAffordability, compared, comparisonDisabled, onToggleComparison }: HousingCardProps) {
+function HousingCard({ option, selected, onSelect, showAffordability, compared, comparisonDisabled, onToggleComparison, selectedDestinationId }: HousingCardProps) {
   return (
     <article
       className={`housing-card${selected ? " housing-card--selected" : ""}`}
@@ -87,12 +89,20 @@ function HousingCard({ option, selected, onSelect, showAffordability, compared, 
         </div>
       </button>
       <FavoriteButton housingId={option.id} name={option.name} />
-      {onToggleComparison && (
-        <label className="housing-card__compare">
-          <input type="checkbox" checked={compared ?? false} disabled={comparisonDisabled && !compared} onChange={() => onToggleComparison(option.id)} />
-          Compare {option.name}
-        </label>
-      )}
+      <div className="housing-card__actions">
+        <Link
+          className="housing-card__details-link"
+          to={listingDetailHref(option.id, selectedDestinationId)}
+        >
+          View details
+        </Link>
+        {onToggleComparison && (
+          <label className="housing-card__compare">
+            <input type="checkbox" checked={compared ?? false} disabled={comparisonDisabled && !compared} onChange={() => onToggleComparison(option.id)} />
+            Compare {option.name}
+          </label>
+        )}
+      </div>
     </article>
   );
 }

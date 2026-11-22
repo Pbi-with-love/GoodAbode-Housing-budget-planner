@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   Layer,
   Map as MapGL,
@@ -24,6 +25,7 @@ type MapPanelProps = {
   /** Optional route geometry; rendered as a line once the backend provides it. */
   routeGeometry?: RoutePoint[];
   onSelectHousing: (id: string) => void;
+  detailsHref?: (housingId: string) => string;
 };
 
 // Point-of-interest layers in the OpenFreeMap "liberty" style, plus our own featured layer.
@@ -91,6 +93,7 @@ function MapPanel({
   selectedDestinationId,
   routeGeometry,
   onSelectHousing,
+  detailsHref,
 }: MapPanelProps) {
   const mapRef = useRef<MapRef>(null);
   const [popup, setPopup] = useState<OpenPopup | null>(null);
@@ -263,6 +266,11 @@ function MapPanel({
             <span className="marker-popup__institution">{popupHousing.name}</span>
             <span className="marker-popup__campus">{popupHousing.location.address}</span>
             <span className="marker-popup__price">{money(popupHousing.total)} / month</span>
+            {detailsHref && (
+              <Link className="marker-popup__link" to={detailsHref(popupHousing.id)}>
+                View details
+              </Link>
+            )}
           </Popup>
         )}
 

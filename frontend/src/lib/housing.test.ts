@@ -82,6 +82,7 @@ describe("readListing", () => {
         walking_minutes: 26,
         cycling_minutes: 9,
         transit_minutes: 12,
+        driving_minutes: 9,
       },
     };
     expect(readListing(listing)).toEqual(listing);
