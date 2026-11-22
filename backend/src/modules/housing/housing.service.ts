@@ -12,7 +12,7 @@ import { offsetOf, type Page } from '../../shared/pagination.js';
 import type { PageParams } from '../../shared/pagination.js';
 import type { ListingStatus } from './housing.model.js';
 import { LISTING_TRANSITIONS, type ListingAction } from './housing.model.js';
-import { CreateHousingInput, ImageOrderInput, ListingInput, ListingSearchQuery, ListingPatch, toDraft } from './housing.schema.js';
+import { ImageOrderInput, ListingInput, ListingSearchQuery, ListingPatch } from './housing.schema.js';
 
 const HOUSING_TTL = 300; // 5 minutes
 
@@ -185,26 +185,12 @@ export class HousingService {
     });
   }
 
-  async create(body: unknown, ownerId: string): Promise<HousingOption> {
-    const result = CreateHousingInput.safeParse(body);
-    if (!result.success) {
-      throw AppError.badRequest(result.error.errors[0]!.message);
-    }
-    const draft = toDraft(result.data);
-    const option = await this.repository.create(draft, ownerId);
-
-    return option;
-  }
-
   async createListing(body: unknown, ownerId: string): Promise<HousingOption> {
     const result = ListingInput.safeParse(body);
     if (!result.success) {
       throw AppError.badRequest(result.error.errors[0]!.message);
     }
-    const option = await this.repository.create(
-      { ...result.data, amenities: [] },
-      ownerId,
-    );
+    const option = await this.repository.create(result.data, ownerId);
 
     return option;
   }

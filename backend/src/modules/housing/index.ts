@@ -3,13 +3,11 @@ export { HousingRepository } from './housing.repository.js';
 export { HousingService } from './housing.service.js';
 export { HousingController } from './housing.controller.js';
 export { createHousingRouter } from './housing.routes.js';
-export { CreateHousingInput, toDraft } from './housing.schema.js';
 export type {
   HousingOption,
   HousingDraft,
   HousingImage,
   Amenity,
-  AmenityDraft,
   HousingSummary,
 } from './housing.model.js';
 export { total, summarize } from './housing.model.js';

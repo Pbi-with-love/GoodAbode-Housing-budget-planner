@@ -268,29 +268,6 @@ describe('HousingService', () => {
     });
   });
 
-  describe('create()', () => {
-    it('validates input, calls repo.create, and returns option', async () => {
-      const option = makeSampleOption();
-      mockRepo.create.mockResolvedValue(option);
-
-      const result = await service.create(validBody(), 'owner-1');
-
-      expect(mockRepo.create).toHaveBeenCalledWith(expect.any(Object), 'owner-1');
-      expect(result).toEqual(option);
-    });
-
-    it('throws AppError 400 for invalid input', async () => {
-      await expect(service.create({}, 'owner-1')).rejects.toThrow(AppError);
-
-      try {
-        await service.create({}, 'owner-1');
-      } catch (err) {
-        expect(err).toBeInstanceOf(AppError);
-        expect((err as AppError).statusCode).toBe(400);
-      }
-    });
-  });
-
   it('has no v1 update() method', () => {
     expect((service as unknown as Record<string, unknown>).update).toBeUndefined();
   });
@@ -303,18 +280,19 @@ describe('HousingService', () => {
         'l1',
       );
       const [draft, owner] = mockRepo.create.mock.calls[0]!;
-      expect(draft).toMatchObject({ amenities: [], deposit: 650, available_from: '2027-01-01' });
+      expect(draft).toMatchObject({ deposit: 650, available_from: '2027-01-01' });
+      expect(draft).not.toHaveProperty('amenities');
       expect(draft).not.toHaveProperty('images');
       expect(draft).not.toHaveProperty('status');
       expect(owner).toBe('l1');
       expect(redisClient.del).not.toHaveBeenCalled();
     });
 
-    it('passes amenity_ids to the repository next to an empty amenities list', async () => {
+    it('passes amenity_ids to the repository', async () => {
       mockRepo.create.mockResolvedValue(makeSampleOption());
       const id = '11111111-1111-4111-8111-111111111111';
       await service.createListing(validBody({ amenity_ids: [id] }), 'l1');
-      expect(mockRepo.create.mock.calls[0]![0]).toMatchObject({ amenity_ids: [id], amenities: [] });
+      expect(mockRepo.create.mock.calls[0]![0]).toMatchObject({ amenity_ids: [id] });
     });
 
     it('rejects a malformed amenity id without calling the repository', async () => {

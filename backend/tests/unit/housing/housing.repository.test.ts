@@ -30,7 +30,7 @@ const baseRow = {
   owner_listing_count: 3,
 };
 
-function makeRepo(rows: object[]) {
+function makeRepo(rows: object[], amenityRows: object[] = []) {
   const queries: string[] = [];
   const calls: { text: string; values: unknown[] }[] = [];
   const sql: any = Object.assign(
@@ -40,7 +40,8 @@ function makeRepo(rows: object[]) {
       queries.push(text);
       calls.push({ text, values });
       if (text.includes('COUNT(*)::int AS total')) return Promise.resolve([{ total: 7 }]);
-      return Promise.resolve(text.includes('FROM housing_images') || text.includes('FROM amenities') ? [] : rows);
+      if (text.includes('FROM amenities')) return Promise.resolve(amenityRows);
+      return Promise.resolve(text.includes('FROM housing_images') ? [] : rows);
     },
     { array: (v: unknown[]) => v, begin: (fn: (tx: unknown) => unknown) => fn(sql) },
   );
@@ -57,6 +58,15 @@ describe('HousingRepository listing fields', () => {
     expect(option!.available_from).toBe('2027-01-01');
     expect(option!.owner).toEqual({ id: 'u1', name: 'Aino', avatar_url: null, listing_count: 3 });
     expect(JSON.parse(JSON.stringify(option)).created_at).toBe('2026-01-02T03:04:05.000Z');
+  });
+
+  it('returns each amenity with its catalogue key, category and icon', async () => {
+    const sauna = { id: 'a1', key: 'sauna', name: 'Sauna', category: 'building', icon: null };
+    const { repo, calls } = makeRepo([baseRow], [{ housing_id: 'h1', ...sauna }]);
+    const [option] = await repo.list();
+
+    expect(option!.amenities).toEqual([sauna]);
+    expect(calls.find((c) => c.text.includes('FROM amenities'))!.text).toContain('a.key, a.name, a.category, a.icon');
   });
 
   it('maps a listing without owner, deposit or dates', async () => {
@@ -417,20 +427,15 @@ describe('HousingRepository amenities filter', () => {
   });
 });
 
-describe('HousingRepository v1 create/update write no images', () => {
+describe('HousingRepository create writes no images', () => {
   const draft = {
-    id: 'h1', name: 'x', rent: 1, utilities: 1, internet: 1, bedrooms: 1, bathrooms: 1, size_m2: 1,
-    description: null, housing_type: 'studio', amenities: [],
+    name: 'x', rent: 1, utilities: 1, internet: 1, bedrooms: 1, bathrooms: 1, size_m2: 1,
+    description: null, housing_type: 'studio',
     location: { address: 'a', city: 'c', postal_code: 'p', country: 'FI', latitude: 1, longitude: 2 },
   };
   it('create issues no housing_images SQL', async () => {
     const { repo, calls } = makeRepo([{ ...baseRow, id: 'h1' }]);
     await repo.create(draft as never, 'o1');
-    expect(calls.some((c) => /INSERT INTO housing_images|DELETE FROM housing_images/.test(c.text))).toBe(false);
-  });
-  it('update issues no housing_images writes', async () => {
-    const { repo, calls } = makeRepo([{ ...baseRow, id: 'h1', location_id: 'l1' }]);
-    await repo.update(draft as never);
     expect(calls.some((c) => /INSERT INTO housing_images|DELETE FROM housing_images/.test(c.text))).toBe(false);
   });
 });

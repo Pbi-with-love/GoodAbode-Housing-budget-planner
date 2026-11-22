@@ -71,11 +71,6 @@ const BudgetSchema = registry.register(
   }),
 );
 
-const AmenitySchema = z.object({
-  id: z.string().uuid(),
-  name: z.string(),
-});
-
 const CatalogueAmenitySchema = registry.register(
   'CatalogueAmenity',
   z.object({
@@ -151,7 +146,7 @@ const HousingSummarySchema = registry.register(
     description: z.string().nullable(),
     housing_type: z.enum(['studio', 'private_apartment', 'shared_apartment', 'family_apartment']),
     images: z.array(HousingImageSchema),
-    amenities: z.array(AmenitySchema),
+    amenities: z.array(CatalogueAmenitySchema),
     published_at: z.string().nullable(),
     created_at: z.string(),
     updated_at: z.string(),
