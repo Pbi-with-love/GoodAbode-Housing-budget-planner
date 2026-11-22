@@ -78,6 +78,80 @@ function pageUrl(page: number): string {
   return `${LISTINGS_API}?page=${page}&page_size=${PAGE_SIZE}`;
 }
 
+export async function fetchListing(
+  id: string,
+  session?: AuthSession | null,
+): Promise<HousingOption> {
+  const url = `${LISTINGS_API}/${encodeURIComponent(id)}`;
+  const response = session
+    ? await authenticatedFetch(session, url)
+    : await fetch(url);
+
+  return requireOneListing(await requireSuccess(response));
+}
+
+function similarQueryUrl(option: HousingOption, withBbox: boolean): string {
+  const maxTotal = Math.round(option.total * 1.2 * 100) / 100;
+  const params = new URLSearchParams({
+    housing_type: option.housing_type,
+    max_total: String(maxTotal),
+    page_size: "12",
+  });
+
+  if (withBbox) {
+    const minLng = Math.max(-180, option.location.longitude - 0.06).toFixed(4);
+    const minLat = Math.max(-90, option.location.latitude - 0.03).toFixed(4);
+    const maxLng = Math.min(180, option.location.longitude + 0.06).toFixed(4);
+    const maxLat = Math.min(90, option.location.latitude + 0.03).toFixed(4);
+    params.set("bbox", `${minLng},${minLat},${maxLng},${maxLat}`);
+  }
+
+  return `${LISTINGS_API}?${params.toString()}`;
+}
+
+function rankSimilar(
+  items: HousingOption[],
+  target: HousingOption,
+): HousingOption[] {
+  const minTotal = target.total * 0.8;
+  return items
+    .filter((item) => item.id !== target.id && item.total >= minTotal)
+    .sort((a, b) => Math.abs(a.total - target.total) - Math.abs(b.total - target.total));
+}
+
+export async function fetchSimilarListings(
+  option: HousingOption,
+  session?: AuthSession | null,
+): Promise<HousingOption[]> {
+  async function requestPage(withBbox: boolean): Promise<HousingOption[]> {
+    const url = similarQueryUrl(option, withBbox);
+    const response = session
+      ? await authenticatedFetch(session, url)
+      : await fetch(url);
+    return readOptionPage(await requireSuccess(response)).items;
+  }
+
+  const nearby = rankSimilar(await requestPage(true), option);
+  if (nearby.length >= 4) {
+    return nearby.slice(0, 4);
+  }
+
+  const wider = rankSimilar(await requestPage(false), option);
+  const seen = new Set(nearby.map((item) => item.id));
+  const merged = [...nearby];
+
+  for (const item of wider) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+
+  return merged
+    .sort((a, b) => Math.abs(a.total - option.total) - Math.abs(b.total - option.total))
+    .slice(0, 4);
+}
+
 export async function listHousingOptions(session?: AuthSession | null): Promise<HousingOption[]> {
   // The v2 search is paginated; callers elsewhere still expect the full list,
   // so every page is read here.

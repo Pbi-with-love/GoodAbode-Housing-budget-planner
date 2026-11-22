@@ -517,6 +517,45 @@
   font-weight: 600;
 }
 
+.housing-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.housing-card__details-link {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.housing-card__details-link:hover {
+  text-decoration: underline;
+}
+
+.housing-card__actions .housing-card__compare {
+  padding: 0;
+  border-top: 0;
+}
+
+.marker-popup__link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.marker-popup__link:hover {
+  text-decoration: underline;
+}
+
 /* Map markers and popups */
 
 .map-marker {

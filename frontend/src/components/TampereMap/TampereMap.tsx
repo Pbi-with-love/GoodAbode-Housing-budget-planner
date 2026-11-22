@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import MapPanel from "../MapPanel";
 import { destinations } from "../../data/destinations";
-import { money, type HousingOption } from "../../lib/housing";
+import { listingDetailHref, money, type HousingOption } from "../../lib/housing";
 import {
   fetchDrivingRoute,
   type DrivingRoute,
@@ -81,6 +81,7 @@ export default function TampereMap({
         selectedDestinationId={selectedDestinationId}
         routeGeometry={route?.geometry}
         onSelectHousing={onSelectHousing}
+        detailsHref={(housingId) => listingDetailHref(housingId, selectedDestinationId)}
       />
       {housing && (
         <section

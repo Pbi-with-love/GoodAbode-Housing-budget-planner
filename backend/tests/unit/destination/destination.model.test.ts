@@ -32,6 +32,7 @@ describe('estimate()', () => {
     expect(commute.walking_minutes).toBe(0);
     expect(commute.cycling_minutes).toBe(0);
     expect(commute.transit_minutes).toBe(0);
+    expect(commute.driving_minutes).toBe(0);
   });
 
   it('rounds to hundredths and orders walking slower than cycling', () => {
@@ -43,6 +44,7 @@ describe('estimate()', () => {
     expect(commute.walking_minutes).toBe(25);
     expect(commute.cycling_minutes).toBe(8);
     expect(commute.transit_minutes).toBe(11);
+    expect(commute.driving_minutes).toBe(9);
     expect(commute.cycling_minutes).toBeLessThan(commute.walking_minutes);
   });
 });
