@@ -1,12 +1,7 @@
-import { useEffect, useId } from "react";
-import {
-  CircleMarker,
-  MapContainer,
-  TileLayer,
-  useMap,
-  useMapEvents,
-} from "react-leaflet";
-import { TAMPERE_CENTER, tileProvider } from "../data/mapConfig";
+import { useId, useRef } from "react";
+import { Map as MapGL, Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { MAP_STYLE, TAMPERE_CENTER } from "../data/mapConfig";
 import "./LocationPicker.css";
 
 export type MapPosition = { latitude: number; longitude: number };
@@ -16,62 +11,46 @@ type Props = {
   onChange: (position: MapPosition) => void;
 };
 
-function PickPoint({
-  onChange,
-  helpId,
-}: Pick<Props, "onChange"> & { helpId: string }) {
-  const map = useMap();
-  useMapEvents({
-    click: ({ latlng }) =>
-      onChange({ latitude: latlng.lat, longitude: latlng.lng }),
-    keydown: ({ originalEvent }) => {
-      if (originalEvent.key !== "Enter") return;
-      originalEvent.preventDefault();
-      const position = map.getCenter();
-      onChange({ latitude: position.lat, longitude: position.lng });
-    },
-  });
-  useEffect(() => {
-    const container = map.getContainer();
-    container.setAttribute("role", "region");
-    container.setAttribute("aria-label", "Choose location on map");
-    container.setAttribute("aria-describedby", helpId);
-  }, [map, helpId]);
-  return null;
-}
-
 export default function LocationPicker({ value, onChange }: Props) {
   const helpId = useId();
+  const mapRef = useRef<MapRef>(null);
+
   return (
     <div className="location-picker" role="group" aria-label="Location on map">
-      <MapContainer
+      <div
         className="location-picker__map"
-        center={
-          value
-            ? [value.latitude, value.longitude]
-            : [TAMPERE_CENTER.lat, TAMPERE_CENTER.lng]
-        }
-        zoom={value ? 16 : 12}
-        scrollWheelZoom={false}
+        role="region"
+        aria-label="Choose location on map"
+        aria-describedby={helpId}
+        onKeyDown={(event) => {
+          // Arrow keys pan the map (MapLibre keyboard handler); Enter drops the pin at the centre.
+          if (event.key !== "Enter" || !mapRef.current) return;
+          event.preventDefault();
+          const center = mapRef.current.getCenter();
+          onChange({ latitude: center.lat, longitude: center.lng });
+        }}
       >
-        <TileLayer
-          url={tileProvider.url}
-          attribution={tileProvider.attribution}
-        />
-        <PickPoint onChange={onChange} helpId={helpId} />
-        {value && (
-          <CircleMarker
-            center={[value.latitude, value.longitude]}
-            radius={9}
-            pathOptions={{
-              color: "#fff",
-              fillColor: "var(--accent)",
-              fillOpacity: 1,
-              weight: 3,
-            }}
-          />
-        )}
-      </MapContainer>
+        <MapGL
+          ref={mapRef}
+          initialViewState={{
+            longitude: value?.longitude ?? TAMPERE_CENTER.lng,
+            latitude: value?.latitude ?? TAMPERE_CENTER.lat,
+            zoom: value ? 16 : 12,
+          }}
+          mapStyle={MAP_STYLE}
+          style={{ width: "100%", height: "100%" }}
+          scrollZoom={false}
+          dragRotate={false}
+          onClick={({ lngLat }) => onChange({ latitude: lngLat.lat, longitude: lngLat.lng })}
+        >
+          <NavigationControl showCompass={false} position="top-left" />
+          {value && (
+            <Marker longitude={value.longitude} latitude={value.latitude}>
+              <span className="location-picker__pin" aria-hidden="true" />
+            </Marker>
+          )}
+        </MapGL>
+      </div>
       <p id={helpId} className="location-picker__help">
         Click to place the pin, or use arrow keys and press Enter.
       </p>

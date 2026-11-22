@@ -13,7 +13,7 @@ import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import RegisterPage from "./pages/RegisterPage";
 
-// The explorer pulls in Leaflet, which the landing page never needs.
+// The explorer pulls in MapLibre, which the landing page never needs.
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 
 function App() {
