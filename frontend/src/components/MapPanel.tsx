@@ -1,103 +1,69 @@
-import { Component, useEffect, type ReactNode } from "react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  MapContainer,
+  Layer,
+  Map as MapGL,
   Marker,
-  Polyline,
+  NavigationControl,
   Popup,
-  TileLayer,
-  useMap,
-} from "react-leaflet";
+  Source,
+  type MapEvent,
+  type MapLayerMouseEvent,
+  type MapRef,
+} from "react-map-gl/maplibre";
+import type { ExpressionSpecification } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { money, type HousingOption } from "../lib/housing";
 import type { Destination, RoutePoint } from "../types/transport";
-import { TAMPERE_CENTER, TAMPERE_ZOOM, tileProvider } from "../data/mapConfig";
+import { MAP_STYLE, POI_CATEGORIES, POI_MIN_ZOOM, TAMPERE_CENTER, TAMPERE_ZOOM } from "../data/mapConfig";
 
 type MapPanelProps = {
   options: HousingOption[];
   destinations: Destination[];
   selectedHousingId: string | null;
   selectedDestinationId: string | null;
-  /** Optional route geometry; rendered as a polyline once the backend provides it. */
+  /** Optional route geometry; rendered as a line once the backend provides it. */
   routeGeometry?: RoutePoint[];
   onSelectHousing: (id: string) => void;
 };
 
-function housingIcon(selected: boolean) {
-  return L.divIcon({
-    className: `leaflet-marker housing-marker${
-      selected ? " housing-marker--selected" : ""
-    }`,
-    iconSize: selected ? [18, 18] : [14, 14],
-    iconAnchor: selected ? [9, 9] : [7, 7],
+// Point-of-interest layers in the OpenFreeMap "liberty" style, plus our own featured layer.
+const BASE_POI_LAYERS = ["poi_r20", "poi_r7", "poi_r1"];
+const FEATURED_LAYER = "poi_featured";
+const POI_LAYERS = [...BASE_POI_LAYERS, "poi_transit", FEATURED_LAYER];
+const ANY_FEATURED: ExpressionSpecification = ["any", ...POI_CATEGORIES.map((c) => c.filter)];
+
+// Grey dot for POI icons missing from the style's sprite, so their labels still show.
+function fallbackIcon() {
+  const size = 10;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if ((x - 4.5) ** 2 + (y - 4.5) ** 2 > 16) continue;
+      data.set([136, 136, 136, 255], (y * size + x) * 4);
+    }
+  }
+  return { width: size, height: size, data };
+}
+
+function handleLoad({ target: map }: MapEvent) {
+  // Featured categories are drawn only by our layer, so turning a chip off really hides them.
+  for (const id of BASE_POI_LAYERS) {
+    const base = map.getFilter(id);
+    // The liberty style writes its filters as expressions, not legacy filters.
+    if (base) map.setFilter(id, ["all", base as ExpressionSpecification, ["!", ANY_FEATURED]]);
+  }
+  // In time: the base POI layers (where sprite gaps are) only draw from zoom 15.
+  map.setMissingStyleImageResolver((id) => {
+    if (!map.hasImage(id)) map.addImage(id, fallbackIcon());
   });
 }
 
-function destinationIcon(selected: boolean) {
-  return L.divIcon({
-    className: `leaflet-marker destination-marker${
-      selected ? " destination-marker--selected" : ""
-    }`,
-    iconSize: selected ? [14, 14] : [10, 10],
-    iconAnchor: selected ? [7, 7] : [5, 5],
-  });
-}
+type OpenPopup =
+  | { kind: "housing"; id: string }
+  | { kind: "destination"; id: string }
+  | { kind: "poi"; lat: number; lng: number; name: string; category: string };
 
-/** Keeps the map focused: re-measures once on mount and fits the selected pair. */
-
-type MapFocusProps = {
-  options: HousingOption[];
-  destinations: Destination[];
-  selectedHousingId: string | null;
-  selectedDestinationId: string | null;
-};
-
-function MapFocus({
-  options,
-  destinations,
-  selectedHousingId,
-  selectedDestinationId,
-}: MapFocusProps) {
-  const map = useMap();
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      map.invalidateSize();
-    }, 0);
-
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => map.invalidateSize());
-    observer?.observe(map.getContainer());
-    return () => { window.clearTimeout(timeoutId); observer?.disconnect(); };
-  }, [map]);
-
-  useEffect(() => {
-    const housing = options.find((option) => option.id === selectedHousingId);
-
-    const destination = destinations.find(
-      (item) => item.id === selectedDestinationId,
-    );
-
-    if (housing && destination) {
-      map.fitBounds(
-        L.latLngBounds(
-          [housing.location.latitude, housing.location.longitude],
-          [destination.coordinates.lat, destination.coordinates.lng],
-        ),
-        { padding: [48, 48] },
-      );
-
-      return;
-    }
-
-    if (housing) {
-      map.setView([housing.location.latitude, housing.location.longitude], 14);
-    }
-  }, [map, options, destinations, selectedHousingId, selectedDestinationId]);
-
-  return null;
-}
-
-// A minimal error boundary so a failed map never takes down the rest of the page.
+// A minimal error boundary so a failed map (e.g. no WebGL) never takes down the page.
 class MapErrorBoundary extends Component<
   { fallback: ReactNode; children: ReactNode },
   { failed: boolean }
@@ -113,6 +79,11 @@ class MapErrorBoundary extends Component<
   }
 }
 
+function accentColor() {
+  // MapLibre paints on canvas, so CSS variables must be resolved to a real colour.
+  return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#a8442e";
+}
+
 function MapPanel({
   options,
   destinations,
@@ -121,82 +92,200 @@ function MapPanel({
   routeGeometry,
   onSelectHousing,
 }: MapPanelProps) {
+  const mapRef = useRef<MapRef>(null);
+  const [popup, setPopup] = useState<OpenPopup | null>(null);
+  const [shownCategories, setShownCategories] = useState(() => POI_CATEGORIES.map((c) => c.id));
+  const featuredFilter: ExpressionSpecification = [
+    "any",
+    ...POI_CATEGORIES.filter((c) => shownCategories.includes(c.id)).map((c) => c.filter),
+  ];
+
+  // Keep the map focused on the selected home, or on the home–destination pair.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const housing = options.find((option) => option.id === selectedHousingId);
+    const destination = destinations.find((item) => item.id === selectedDestinationId);
+    if (housing && destination) {
+      map.fitBounds(
+        [
+          [housing.location.longitude, housing.location.latitude],
+          [destination.coordinates.lng, destination.coordinates.lat],
+        ],
+        { padding: 48 },
+      );
+    } else if (housing) {
+      map.flyTo({ center: [housing.location.longitude, housing.location.latitude], zoom: 14 });
+    }
+  }, [options, destinations, selectedHousingId, selectedDestinationId]);
+
+  function handlePoiClick(event: MapLayerMouseEvent) {
+    const feature = event.features?.[0];
+    // Same name the style prints on the map label.
+    const name = feature?.properties?.name_en ?? feature?.properties?.name;
+    if (!feature || typeof name !== "string") return;
+    setPopup({
+      kind: "poi",
+      lat: event.lngLat.lat,
+      lng: event.lngLat.lng,
+      name,
+      category: String(feature.properties?.subclass ?? feature.properties?.class ?? "").replaceAll("_", " "),
+    });
+  }
+
+  const popupHousing = popup?.kind === "housing" ? options.find((o) => o.id === popup.id) : undefined;
+  const popupDestination =
+    popup?.kind === "destination" ? destinations.find((d) => d.id === popup.id) : undefined;
+
   return (
-    <MapErrorBoundary
-      fallback={
-        <div className="map-fallback">The map could not be loaded.</div>
-      }
-    >
-      <MapContainer
-        className="map-container"
-        center={[TAMPERE_CENTER.lat, TAMPERE_CENTER.lng]}
-        zoom={TAMPERE_ZOOM}
-        scrollWheelZoom={false}
+    <MapErrorBoundary fallback={<div className="map-fallback">The map could not be loaded.</div>}>
+      <div className="map-container">
+      <div className="map-poi-filters" role="group" aria-label="Places shown on the map">
+        {POI_CATEGORIES.map((category) => {
+          const shown = shownCategories.includes(category.id);
+          return (
+            <button
+              key={category.id}
+              type="button"
+              className="map-poi-filter"
+              aria-pressed={shown}
+              onClick={() =>
+                setShownCategories((current) =>
+                  shown ? current.filter((id) => id !== category.id) : [...current, category.id],
+                )
+              }
+            >
+              {category.label}
+            </button>
+          );
+        })}
+      </div>
+      <MapGL
+        ref={mapRef}
+        initialViewState={{ longitude: TAMPERE_CENTER.lng, latitude: TAMPERE_CENTER.lat, zoom: TAMPERE_ZOOM }}
+        mapStyle={MAP_STYLE}
+        style={{ width: "100%", height: "100%" }}
+        // Ctrl/⌘ + scroll zooms; a plain scroll keeps scrolling the page.
+        cooperativeGestures
+        dragRotate={false}
+        interactiveLayerIds={POI_LAYERS}
+        onClick={handlePoiClick}
+        onLoad={handleLoad}
       >
-        <TileLayer
-          url={tileProvider.url}
-          attribution={tileProvider.attribution}
-          maxZoom={tileProvider.maxZoom}
+        <NavigationControl showCompass={false} position="top-left" />
+
+        <Layer
+          id={FEATURED_LAYER}
+          type="symbol"
+          source="openmaptiles"
+          source-layer="poi"
+          minzoom={POI_MIN_ZOOM}
+          filter={featuredFilter}
+          layout={{
+            "icon-image": ["get", "class"],
+            "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]],
+            "text-font": ["Noto Sans Italic"],
+            "text-size": 12,
+            "text-max-width": 9,
+            "text-anchor": "top",
+            "text-offset": [0, 0.6],
+            "text-optional": true,
+          }}
+          paint={{ "text-color": "#666", "text-halo-color": "#ffffff", "text-halo-width": 1, "text-halo-blur": 0.5 }}
         />
 
-        {options.map((option) => (
-          <Marker
-            key={option.id}
-            position={[option.location.latitude, option.location.longitude]}
-            icon={housingIcon(option.id === selectedHousingId)}
-            title={option.name}
-            alt={option.name}
-            eventHandlers={{
-              click: () => onSelectHousing(option.id),
+        {routeGeometry && routeGeometry.length > 1 && (
+          <Source
+            type="geojson"
+            data={{
+              type: "Feature",
+              properties: {},
+              geometry: { type: "LineString", coordinates: routeGeometry.map((p) => [p.lng, p.lat]) },
             }}
           >
-            <Popup>
-              <span className="marker-popup__institution">{option.name}</span>
+            <Layer type="line" paint={{ "line-color": accentColor(), "line-width": 4 }} />
+          </Source>
+        )}
 
-              <span className="marker-popup__campus">
-                {option.location.address}
-              </span>
-
-              <span className="marker-popup__price">
-                {money(option.total)} / month
-              </span>
-            </Popup>
-          </Marker>
-        ))}
+        {options.map((option) => {
+          const selected = option.id === selectedHousingId;
+          return (
+            <Marker
+              key={option.id}
+              longitude={option.location.longitude}
+              latitude={option.location.latitude}
+              style={{ zIndex: selected ? 2 : 1 }}
+            >
+              <button
+                type="button"
+                className={`map-marker housing-marker${selected ? " housing-marker--selected" : ""}`}
+                title={option.name}
+                aria-label={`${option.name}, ${money(option.total)} per month`}
+                aria-pressed={selected}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSelectHousing(option.id);
+                  setPopup({ kind: "housing", id: option.id });
+                }}
+              />
+            </Marker>
+          );
+        })}
 
         {destinations.map((destination) => (
           <Marker
             key={destination.id}
-            position={[
-              destination.coordinates.lat,
-              destination.coordinates.lng,
-            ]}
-            icon={destinationIcon(destination.id === selectedDestinationId)}
-            title={destination.displayName}
-            alt={destination.displayName}
+            longitude={destination.coordinates.lng}
+            latitude={destination.coordinates.lat}
           >
-            <Popup>
-              <span className="marker-popup__institution">
-                {destination.institution}
-              </span>
-              <span className="marker-popup__campus">{destination.campus}</span>
-            </Popup>
+            <button
+              type="button"
+              className={`map-marker destination-marker${
+                destination.id === selectedDestinationId ? " destination-marker--selected" : ""
+              }`}
+              title={destination.displayName}
+              aria-label={destination.displayName}
+              onClick={(event) => {
+                event.stopPropagation();
+                setPopup({ kind: "destination", id: destination.id });
+              }}
+            />
           </Marker>
         ))}
 
-        {routeGeometry && routeGeometry.length > 1 && (
-          <Polyline pathOptions={{ color: "var(--accent)" }}
-            positions={routeGeometry.map((point) => [point.lat, point.lng])}
-          />
+        {popupHousing && (
+          <Popup
+            longitude={popupHousing.location.longitude}
+            latitude={popupHousing.location.latitude}
+            offset={12}
+            onClose={() => setPopup(null)}
+          >
+            <span className="marker-popup__institution">{popupHousing.name}</span>
+            <span className="marker-popup__campus">{popupHousing.location.address}</span>
+            <span className="marker-popup__price">{money(popupHousing.total)} / month</span>
+          </Popup>
         )}
 
-        <MapFocus
-          options={options}
-          destinations={destinations}
-          selectedHousingId={selectedHousingId}
-          selectedDestinationId={selectedDestinationId}
-        />
-      </MapContainer>
+        {popupDestination && (
+          <Popup
+            longitude={popupDestination.coordinates.lng}
+            latitude={popupDestination.coordinates.lat}
+            offset={10}
+            onClose={() => setPopup(null)}
+          >
+            <span className="marker-popup__institution">{popupDestination.institution}</span>
+            <span className="marker-popup__campus">{popupDestination.campus}</span>
+          </Popup>
+        )}
+
+        {popup?.kind === "poi" && (
+          <Popup longitude={popup.lng} latitude={popup.lat} offset={8} onClose={() => setPopup(null)}>
+            <span className="marker-popup__institution">{popup.name}</span>
+            {popup.category && <span className="marker-popup__campus marker-popup__category">{popup.category}</span>}
+          </Popup>
+        )}
+      </MapGL>
+      </div>
     </MapErrorBoundary>
   );
 }

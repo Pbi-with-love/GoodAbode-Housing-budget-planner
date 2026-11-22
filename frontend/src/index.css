@@ -147,6 +147,8 @@ p {
 }
 
 a { color: var(--accent); }
-.leaflet-container .leaflet-bar a, .leaflet-container .leaflet-control-attribution { background: var(--panel); color: var(--text-h); }
-.leaflet-container .leaflet-bar a:hover { background: var(--accent-bg); }
-.leaflet-container .leaflet-control-attribution a { color: var(--accent); }
+.maplibregl-ctrl-group, .maplibregl-ctrl-attrib { background: var(--panel); color: var(--text-h); }
+.maplibregl-ctrl-group button:not(:disabled):hover { background-color: var(--accent-bg); }
+.maplibregl-ctrl-attrib a { color: var(--accent); }
+/* MapLibre's control icons are dark SVGs; flip them on the dark panel. */
+@media (prefers-color-scheme: dark) { .maplibregl-ctrl-icon { filter: invert(1); } }

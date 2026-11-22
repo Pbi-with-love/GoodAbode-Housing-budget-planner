@@ -62,3 +62,6 @@ factory/jobs/023-public-users/
 factory/jobs/024-listing-images/
 factory/jobs/025-housing-option-aliases/
 factory/jobs/026-listing-amenities/
+
+# Local UI screenshots (Playwright checks)
+docs/screenshots/
