@@ -25,6 +25,37 @@ describe("Standard Explore map", () => {
     expect(screen.queryByText("Driving route: 1.2 km, about 3 min.")).not.toBeInTheDocument();
     await waitFor(() => expect(fetchDrivingRoute).toHaveBeenCalledTimes(1));
   });
+  it("lists the matched services of the selected home", () => {
+    const withNearby = {
+      ...home,
+      nearby: [
+        {
+          category: "kindergarten" as const,
+          place: {
+            id: "kg-1",
+            name: "Kaleva daycare centre",
+            category: "kindergarten" as const,
+            address: "Kalevan puistotie, 33100 Tampere",
+            latitude: 61.49821,
+            longitude: 23.79382,
+          },
+          distance_m: 156,
+          walking_minutes: 2,
+        },
+      ],
+    } as HousingOption;
+
+    render(
+      <TampereMap options={[withNearby]} selectedHousingId={home.id} onSelectHousing={() => {}} />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Nearby services" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Kaleva daycare centre")).toBeInTheDocument();
+    expect(screen.getByText(/156 m/)).toBeInTheDocument();
+  });
+
   it("shows routing failures without inventing a journey", async () => {
     vi.mocked(fetchDrivingRoute).mockRejectedValue(new Error("No driving route was found."));
     render(<TampereMap options={[home]} selectedHousingId={home.id} selectedDestinationId="tamk-main" onSelectHousing={() => {}} />);

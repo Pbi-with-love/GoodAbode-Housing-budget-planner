@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState, type SubmitEventHandler } from "react";
 import { useSearchParams } from "react-router-dom";
 import HousingList, { type HousingListStatus } from "../components/HousingList";
+import HousingPreferences from "../components/HousingPreferences";
 import HousingSearchBar from "../components/HousingSearchBar";
+import RecommendedHomes from "../components/RecommendedHomes";
 import TampereMap from "../components/TampereMap";
 import Navigation from "../components/Navigation";
 import { destinations } from "../data/destinations";
 import { TAMPERE_PLACES } from "../data/tamperePlaces";
 import { hasUsableBudget } from "../lib/budget";
-import type { HousingOption } from "../lib/housing";
-import { listHousingOptions } from "../services/housingService";
+import {
+  DEFAULT_NEARBY_RADIUS,
+  type HousingOption,
+  type PlaceCategory,
+  type RecommendedOption,
+} from "../lib/housing";
+import { fetchRecommendations, listHousingOptions } from "../services/housingService";
 import "../App.css";
 import { useAuth } from "../auth/AuthContext";
 import type { AuthSession } from "../lib/auth";
@@ -24,6 +31,13 @@ type AppliedFilters = {
   housingType: string;
   maximumUtilities: string;
   minimumBedrooms: string;
+};
+
+type RecommendationState = {
+  status: "idle" | "loading" | "success" | "error";
+  items: RecommendedOption[];
+  total: number;
+  error: string;
 };
 
 function ExplorePage() {
@@ -63,6 +77,17 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
   const [selectedHousingId, setSelectedHousingId] = useState<string | null>(
     null,
   );
+
+  const [preferredCategories, setPreferredCategories] = useState<
+    PlaceCategory[]
+  >([]);
+  const [nearbyRadius, setNearbyRadius] = useState(DEFAULT_NEARBY_RADIUS);
+  const [recommendations, setRecommendations] = useState<RecommendationState>({
+    status: "idle",
+    items: [],
+    total: 0,
+    error: "",
+  });
 
   const [location, setLocation] = useState(initialLocation);
   const [destinationId, setDestinationId] = useState(initialDestinationId);
@@ -135,13 +160,18 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     }
   }
 
+  // While preferences are applied the list and the map show the ranked matches,
+  // so the filter and the recommendation panel can never disagree.
+  const recommendationsApplied = recommendations.status === "success";
+  const sourceOptions = recommendationsApplied ? recommendations.items : options;
+
   const filteredOptions = useMemo(() => {
     const query = appliedFilters.location.trim().toLowerCase();
     const budgetLimit = Number(appliedFilters.budget);
     const utilitiesLimit = Number(appliedFilters.maximumUtilities);
     const bedroomMinimum = Number(appliedFilters.minimumBedrooms);
 
-    return options.filter((option) => {
+    return sourceOptions.filter((option) => {
       const locationText = [
         option.name,
         option.location.address,
@@ -179,7 +209,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
         matchesHousingType
       );
     });
-  }, [options, appliedFilters]);
+  }, [sourceOptions, appliedFilters]);
 
   const visibleSelectedHousingId = selectedHousingId === "" ? null : filteredOptions.some(
     (option) => option.id === selectedHousingId,
@@ -211,6 +241,65 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
       minimumBedrooms,
     });
   };
+
+  function togglePreference(category: PlaceCategory) {
+    setPreferredCategories((current) =>
+      current.includes(category)
+        ? current.filter((item) => item !== category)
+        : [...current, category],
+    );
+  }
+
+  async function loadRecommendations() {
+    if (preferredCategories.length === 0) {
+      setRecommendations({
+        status: "error",
+        items: [],
+        total: 0,
+        error:
+          "Choose at least one preference: public transport, groceries, hospitals or kindergartens.",
+      });
+      return;
+    }
+
+    setRecommendations({ status: "loading", items: [], total: 0, error: "" });
+
+    try {
+      const page = await fetchRecommendations(
+        { near: preferredCategories, maxNearbyM: Number(nearbyRadius) },
+        session,
+      );
+
+      setRecommendations({
+        status: "success",
+        items: page.items,
+        total: page.total,
+        error: "",
+      });
+      setSelectedHousingId(page.items[0]?.id ?? null);
+    } catch (error) {
+      setRecommendations({
+        status: "error",
+        items: [],
+        total: 0,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Unable to load recommendations.",
+      });
+    }
+  }
+
+  const handlePreferences: SubmitEventHandler<HTMLFormElement> = (event) => {
+    event.preventDefault();
+    void loadRecommendations();
+  };
+
+  function clearPreferences() {
+    setPreferredCategories([]);
+    setRecommendations({ status: "idle", items: [], total: 0, error: "" });
+    setSelectedHousingId(options[0]?.id ?? null);
+  }
 
   function handleClear() {
     setLocation("");
@@ -269,8 +358,34 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
             onClear={handleClear}
             onSubmit={handleSearch}
           />
+
+          <HousingPreferences
+            selected={preferredCategories}
+            radius={nearbyRadius}
+            submitting={recommendations.status === "loading"}
+            errorMessage={
+              recommendations.status === "error" ? recommendations.error : ""
+            }
+            onToggle={togglePreference}
+            onRadiusChange={setNearbyRadius}
+            onClear={clearPreferences}
+            onSubmit={handlePreferences}
+          />
           <p className="explore-filter-note">Search filters only change these results. Your saved housing budget stays the same.</p>
         </header>
+
+        {recommendations.status !== "idle" && (
+          <RecommendedHomes
+            items={recommendations.items}
+            total={recommendations.total}
+            loading={recommendations.status === "loading"}
+            errorMessage={
+              recommendations.status === "error" ? recommendations.error : ""
+            }
+            onSelect={setSelectedHousingId}
+            selectedDestinationId={appliedFilters.destinationId}
+          />
+        )}
 
         <p className="comparison-hint">Select 2–3 homes to compare monthly costs side by side.</p>
         <HousingComparison

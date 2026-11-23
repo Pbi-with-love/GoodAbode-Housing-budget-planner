@@ -599,6 +599,13 @@
   background: var(--accent);
 }
 
+/* Matched services of the selected home; the colour comes from the category. */
+.nearby-marker {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ffffff;
+}
+
 .maplibregl-popup-content {
   padding: 10px 28px 10px 12px;
   border-radius: 8px;

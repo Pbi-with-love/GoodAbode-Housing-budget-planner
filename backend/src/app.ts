@@ -7,6 +7,7 @@ import { LocationRepository, LocationService, LocationController, createLocation
 import { BudgetRepository, BudgetService, BudgetController, createBudgetRouter } from './modules/budget/index.js';
 import { HousingRepository, HousingService, HousingController, createHousingRouter } from './modules/housing/index.js';
 import { DestinationService, DestinationController, createDestinationRouter } from './modules/destination/index.js';
+import { PlacesService } from './modules/places/index.js';
 import { AmenitiesRepository, AmenitiesService, AmenitiesController, createAmenitiesRouter } from './modules/amenities/index.js';
 import { FavoritesRepository, FavoritesService, FavoritesController, createFavoritesRouter } from './modules/favorites/index.js';
 import { CollectionsRepository, CollectionsService, CollectionsController, createCollectionsRouter } from './modules/collections/index.js';
@@ -54,10 +55,11 @@ const budgetController = new BudgetController(budgetService);
 
 // --- Destination wiring ---
 const destinationService = new DestinationService();
+const placesService = new PlacesService();
 
 // --- Housing wiring ---
 const housingRepo = new HousingRepository(sql, storage);
-const housingService = new HousingService(housingRepo, destinationService, storage);
+const housingService = new HousingService(housingRepo, destinationService, storage, placesService);
 const housingController = new HousingController(housingService, budgetService);
 const destinationController = new DestinationController(destinationService, housingService);
 

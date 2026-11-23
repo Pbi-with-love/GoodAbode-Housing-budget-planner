@@ -21,6 +21,8 @@ export function createHousingRouter(
   const owner = requireListingOwner(housing, (req) => req.params.id);
   router.get('/api/admin/listings', authenticate, requireRole('admin'), controller.adminListings);
   router.get('/api/listings', optionalAuth, controller.searchListings);
+  // Before /:id, so "recommended" is not read as a listing id.
+  router.get('/api/listings/recommended', optionalAuth, controller.recommendListings);
   router.get('/api/listings/:id', optionalAuth, controller.getListing);
   router.post('/api/listings', ...writer, controller.createListing);
   router.patch('/api/listings/:id', ...writer, owner, controller.patchListing);

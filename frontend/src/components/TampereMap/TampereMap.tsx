@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import MapPanel from "../MapPanel";
 import { destinations } from "../../data/destinations";
-import { listingDetailHref, money, type HousingOption } from "../../lib/housing";
+import {
+  listingDetailHref,
+  money,
+  placeCategoryStyle,
+  type HousingOption,
+  type NearbyPlace,
+} from "../../lib/housing";
 import {
   fetchDrivingRoute,
   type DrivingRoute,
@@ -15,6 +21,9 @@ type TampereMapProps = {
   onSelectHousing: (id: string) => void;
 };
 
+// Stable empty value: the map effect must not restart when a home has no matches.
+const NO_NEARBY: NearbyPlace[] = [];
+
 export default function TampereMap({
   options,
   selectedHousingId,
@@ -22,6 +31,7 @@ export default function TampereMap({
   onSelectHousing,
 }: TampereMapProps) {
   const housing = options.find((option) => option.id === selectedHousingId);
+  const nearby = housing?.nearby ?? NO_NEARBY;
   const destination = destinations.find(
     (item) => item.id === selectedDestinationId,
   );
@@ -80,6 +90,7 @@ export default function TampereMap({
         selectedHousingId={selectedHousingId}
         selectedDestinationId={selectedDestinationId}
         routeGeometry={route?.geometry}
+        nearbyPlaces={nearby}
         onSelectHousing={onSelectHousing}
         detailsHref={(housingId) => listingDetailHref(housingId, selectedDestinationId)}
       />
@@ -106,6 +117,33 @@ export default function TampereMap({
             {money(housing.rent)}, utilities {money(housing.utilities)},
             internet {money(housing.internet)}
           </p>
+          {nearby.length > 0 && (
+            <div className="explore-map-details__nearby">
+              <h3>Nearby services</h3>
+              <ul>
+                {nearby.map((item) => {
+                  const style = placeCategoryStyle(item.category);
+                  return (
+                    <li key={`${item.category}:${item.place.id}`}>
+                      <span
+                        className="explore-map-details__dot"
+                        style={{ background: style.color }}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        <strong>{item.place.name}</strong> — {item.distance_m} m,
+                        about {item.walking_minutes} min walk
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="explore-map-details__note">
+                The dashed lines on the map run from this home to each matched
+                service.
+              </p>
+            </div>
+          )}
           <p>
             <strong>Start:</strong> {housing.location.address}
             <br />

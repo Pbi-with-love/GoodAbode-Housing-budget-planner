@@ -1,0 +1,110 @@
+.recommendations {
+  margin: 0 0 20px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.recommendations__heading h2 {
+  margin: 4px 0 6px;
+  font-size: 20px;
+}
+
+.recommendations__note {
+  margin: 0;
+  font-size: 14px;
+}
+
+.recommendations__message {
+  margin: 12px 0 0;
+  font-size: 15px;
+}
+
+.recommendations__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recommendation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.recommendation__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recommendation__heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.recommendation__score {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.recommendation__address {
+  margin: 0;
+  font-size: 14px;
+}
+
+.recommendation__cost {
+  margin: 0;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.recommendation__reasons {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.recommendation__reasons li {
+  margin-bottom: 2px;
+}
+
+.recommendation__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.recommendation__actions button {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.recommendation__actions a:focus-visible,
+.recommendation__actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.recommendations__more {
+  margin: 12px 0 0;
+  font-size: 14px;
+}

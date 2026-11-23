@@ -3,7 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HousingOption } from "../lib/housing";
-import { listHousingOptions } from "../services/housingService";
+import {
+  fetchRecommendations,
+  listHousingOptions,
+} from "../services/housingService";
 import ExplorePage from "./ExplorePage";
 import { AuthContext } from "../auth/AuthContext";
 import type { AuthSession } from "../lib/auth";
@@ -22,6 +25,7 @@ vi.mock("../components/TampereMap", () => ({
 
 vi.mock("../services/housingService", () => ({
   listHousingOptions: vi.fn(),
+  fetchRecommendations: vi.fn(),
 }));
 
 const hervantaHousing: HousingOption = {
@@ -78,6 +82,7 @@ function renderExplorePage(initialEntry = "/explore", account: AuthSession | nul
 
 describe("ExplorePage", () => {
   beforeEach(() => {
+    vi.mocked(fetchRecommendations).mockReset();
     vi.mocked(fetchBudget).mockReset();
     vi.mocked(fetchBudget).mockResolvedValue({ id: "budget-1", user_id: "user-1", amount: 700 });
     vi.mocked(listHousingOptions).mockResolvedValue([
@@ -301,6 +306,78 @@ describe("ExplorePage", () => {
     expect(await screen.findByRole("heading", { name: "Hervanta apartment" })).toBeInTheDocument();
     expect(screen.queryByText(/below housing budget/)).not.toBeInTheDocument();
     expect(screen.queryByText(/over housing budget/)).not.toBeInTheDocument();
+  });
+
+  it("filters and ranks homes by the chosen preferences", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchRecommendations).mockResolvedValue({
+      preferences: { near: ["transport"], max_nearby_m: 800 },
+      total: 1,
+      items: [
+        {
+          ...kalevaHousing,
+          nearby: [
+            {
+              category: "transport",
+              place: {
+                id: "transport-kaleva",
+                name: "Kaleva tram stop",
+                category: "transport",
+                address: "Kalevantie, 33100 Tampere",
+                latitude: 61.49921,
+                longitude: 23.79558,
+              },
+              distance_m: 180,
+              walking_minutes: 3,
+            },
+          ],
+          recommendation: {
+            score: 84,
+            matched: ["transport"],
+            reasons: ["180 m to Kaleva tram stop (public transport)."],
+          },
+        },
+      ],
+    });
+
+    renderExplorePage();
+
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+    await user.click(
+      screen.getByRole("checkbox", { name: /Public transport/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Recommend homes" }));
+
+    expect(fetchRecommendations).toHaveBeenCalledWith(
+      { near: ["transport"], maxNearbyM: 800 },
+      null,
+    );
+
+    const panel = await screen.findByRole("region", {
+      name: "Homes that match your preferences",
+    });
+    expect(within(panel).getByText("84/100")).toBeInTheDocument();
+    expect(
+      within(panel).getByText("180 m to Kaleva tram stop (public transport)."),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("heading", { name: "Kaleva apartment" }),
+    ).toBeInTheDocument();
+
+    // The results list now holds only the ranked matches.
+    expect(screen.getByText("1 housing option")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Hervanta apartment" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear preferences" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Hervanta apartment" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Homes that match your preferences" }),
+    ).not.toBeInTheDocument();
   });
 
   it("selects a card on click and provides a View details link carrying the active destination", async () => {

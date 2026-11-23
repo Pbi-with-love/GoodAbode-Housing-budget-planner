@@ -6,6 +6,11 @@
 .explore-map-details p { margin: 8px 0; }
 .explore-map-details button { cursor: pointer; font: inherit; padding: 6px 12px; }
 .explore-map-details__note { font-size: 12px; color: var(--text); }
+.explore-map-details__nearby { margin: 10px 0; }
+.explore-map-details__nearby h3 { margin: 0 0 6px; font-size: 14px; }
+.explore-map-details__nearby ul { margin: 0; padding: 0; list-style: none; }
+.explore-map-details__nearby li { display: flex; align-items: start; gap: 8px; margin: 4px 0; }
+.explore-map-details__dot { flex: 0 0 auto; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; box-shadow: 0 0 0 2px #ffffff; }
 @media (max-width: 700px) { .explore-map-details { padding: 10px; font-size: 12px; max-height: 45%; } }
 @media (max-width: 800px) {
   .explore-map:has(> .tampere-map) { height: auto; min-height: 0; overflow: visible; }

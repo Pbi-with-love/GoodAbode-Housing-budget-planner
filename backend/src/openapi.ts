@@ -1,6 +1,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { LISTING_SORTS } from './modules/housing/housing.schema.js';
+import { PLACE_CATEGORIES } from './modules/places/places.model.js';
 
 extendZodWithOpenApi(z);
 
@@ -128,6 +129,28 @@ const PublicUserSchema = registry.register(
   }),
 );
 
+const PlaceSchema = registry.register(
+  'Place',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    category: z.enum(PLACE_CATEGORIES),
+    address: z.string(),
+    latitude: z.number(),
+    longitude: z.number(),
+  }),
+);
+
+const NearbyPlaceSchema = registry.register(
+  'NearbyPlace',
+  z.object({
+    category: z.enum(PLACE_CATEGORIES),
+    place: PlaceSchema,
+    distance_m: z.number().int().openapi({ description: 'Straight-line metres, not a route distance' }),
+    walking_minutes: z.number().int().openapi({ description: 'Estimate at 4.8 km/h, rounded up' }),
+  }),
+);
+
 const HousingSummarySchema = registry.register(
   'HousingSummary',
   z.object({
@@ -159,6 +182,31 @@ const HousingSummarySchema = registry.register(
     commute: CommuteSchema.optional().openapi({
       description: 'Present when the request includes a destination query parameter',
     }),
+    nearby: z.array(NearbyPlaceSchema).optional().openapi({
+      description: 'Nearest place of each requested category; present when the request includes near',
+    }),
+  }),
+);
+
+const RecommendationSchema = registry.register(
+  'Recommendation',
+  z.object({
+    score: z.number().int().min(0).max(100).openapi({ description: '0–100, scaled to the preferences that could be answered' }),
+    matched: z.array(z.enum(PLACE_CATEGORIES)).openapi({ description: 'Requested categories within the radius' }),
+    reasons: z.array(z.string()).openapi({ description: 'Human-readable match reasons for the UI' }),
+  }),
+);
+
+const RecommendationPageSchema = registry.register(
+  'RecommendationPage',
+  z.object({
+    preferences: z.object({
+      near: z.array(z.enum(PLACE_CATEGORIES)),
+      max_nearby_m: z.number().int(),
+      budget: z.number().optional().openapi({ description: 'Only for a signed-in user with a budget' }),
+    }),
+    items: z.array(HousingSummarySchema.extend({ recommendation: RecommendationSchema })),
+    total: z.number().int().openapi({ description: 'Matching listings before the limit was applied' }),
   }),
 );
 
@@ -683,6 +731,13 @@ registry.registerPath({
       within_budget: z.boolean().optional().openapi({
         description: 'true keeps listings whose total is below the session budget; needs login',
       }),
+      near: z.string().optional().openapi({
+        description:
+          'Comma-separated, any of transport, grocery, hospital, kindergarten; keeps listings within max_nearby_m of every one',
+      }),
+      max_nearby_m: z.number().int().min(50).max(5000).optional().openapi({
+        description: 'Radius for near, in metres; defaults to 800 and needs near',
+      }),
     }),
   },
   responses: {
@@ -690,6 +745,33 @@ registry.registerPath({
     400: err('Invalid page, page_size, sort or filter'),
     401: err('Session token invalid or expired, or within_budget without login'),
     404: err('Destination not found'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/listings/recommended',
+  tags: ['Housing'],
+  description:
+    'Rank published listings against the caller preferences. Only homes within max_nearby_m of every chosen service are returned, ranked by how close they are and, for a signed-in user with a budget, how it fits that budget.',
+  security: [{ [bearerAuth.name]: [] }, {}],
+  request: {
+    query: z.object({
+      near: z.string().openapi({
+        description: 'Required. Comma-separated, any of transport, grocery, hospital, kindergarten',
+      }),
+      max_nearby_m: z.number().int().min(50).max(5000).optional().openapi({
+        description: 'Radius for near, in metres; defaults to 800',
+      }),
+      limit: z.number().int().min(1).max(50).optional().openapi({
+        description: 'How many ranked listings to return; defaults to 6',
+      }),
+    }),
+  },
+  responses: {
+    200: { description: 'Ranked listings with the preferences that produced them', content: { 'application/json': { schema: RecommendationPageSchema } } },
+    400: err('Invalid near, max_nearby_m or limit'),
+    401: err('Session token invalid or expired'),
   },
 });
 

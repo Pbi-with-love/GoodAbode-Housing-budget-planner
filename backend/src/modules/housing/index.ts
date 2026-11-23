@@ -11,3 +11,5 @@ export type {
   HousingSummary,
 } from './housing.model.js';
 export { total, summarize } from './housing.model.js';
+export { recommend } from './housing.recommendation.js';
+export type { Recommendation, RecommendationPreferences } from './housing.recommendation.js';

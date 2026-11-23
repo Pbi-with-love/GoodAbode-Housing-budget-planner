@@ -94,6 +94,61 @@ export type Commute = {
   driving_minutes: number;
 };
 
+// Preferences the backend can answer: how close a home is to everyday services.
+export const PLACE_CATEGORIES = [
+  { value: "transport", label: "Public transport", description: "Tram and bus stops", color: "#1f6f8b" },
+  { value: "grocery", label: "Grocery stores", description: "Supermarkets and shops", color: "#3d7a35" },
+  { value: "hospital", label: "Hospitals", description: "Hospitals and health centres", color: "#a02f31" },
+  { value: "kindergarten", label: "Kindergartens", description: "Daycare centres", color: "#7a4a8f" },
+] as const;
+
+export type PlaceCategory = (typeof PLACE_CATEGORIES)[number]["value"];
+
+/** Label and marker colour of a service category, shared by the map and its legend. */
+export function placeCategoryStyle(category: PlaceCategory): {
+  label: string;
+  color: string;
+} {
+  const match = PLACE_CATEGORIES.find((item) => item.value === category);
+
+  return match
+    ? { label: match.label, color: match.color }
+    : { label: category, color: "#62544b" };
+}
+
+export const NEARBY_RADII = [
+  { value: "300", label: "300 m" },
+  { value: "500", label: "500 m" },
+  { value: "800", label: "800 m" },
+  { value: "1200", label: "1.2 km" },
+  { value: "2000", label: "2 km" },
+] as const;
+
+export const DEFAULT_NEARBY_RADIUS = "800";
+
+export type Place = {
+  id: string;
+  name: string;
+  category: PlaceCategory;
+  address: string;
+  latitude: number;
+  longitude: number;
+};
+
+/** The nearest place of one category; the backend computes distance and walk time. */
+export type NearbyPlace = {
+  category: PlaceCategory;
+  place: Place;
+  distance_m: number;
+  walking_minutes: number;
+};
+
+export type Recommendation = {
+  score: number;
+  matched: PlaceCategory[];
+  reasons: string[];
+};
+
 // The v2 listing (still called a housing option in the views). Lifecycle and
 // owner fields are optional so views and fixtures that only need the cost data
 // keep working, and they are validated when the backend sends them.
@@ -124,6 +179,18 @@ export type HousingOption = {
   updated_at?: string;
   cost_per_m2?: number;
   commute?: Commute;
+  nearby?: NearbyPlace[];
+};
+
+/** A listing with the backend's ranking (`GET /api/listings/recommended`). */
+export type RecommendedOption = HousingOption & {
+  recommendation: Recommendation;
+};
+
+export type RecommendationPage = {
+  preferences: { near: PlaceCategory[]; max_nearby_m: number; budget?: number };
+  items: RecommendedOption[];
+  total: number;
 };
 
 export type BudgetSuccess = { amount: number; message: string };
@@ -226,6 +293,61 @@ function isOptionalNumber(value: unknown): boolean {
   return value === undefined || value === null || typeof value === "number";
 }
 
+export function isPlaceCategory(value: unknown): value is PlaceCategory {
+  return PLACE_CATEGORIES.some((category) => category.value === value);
+}
+
+function isPlace(value: unknown): value is Place {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    isPlaceCategory(value.category) &&
+    typeof value.address === "string" &&
+    typeof value.latitude === "number" &&
+    typeof value.longitude === "number"
+  );
+}
+
+function isNearbyPlace(value: unknown): value is NearbyPlace {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isPlaceCategory(value.category) &&
+    isPlace(value.place) &&
+    typeof value.distance_m === "number" &&
+    typeof value.walking_minutes === "number"
+  );
+}
+
+function isRecommendation(value: unknown): value is Recommendation {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.score === "number" &&
+    Array.isArray(value.matched) &&
+    value.matched.every(isPlaceCategory) &&
+    Array.isArray(value.reasons) &&
+    value.reasons.every((reason) => typeof reason === "string")
+  );
+}
+
+function isRecommendedOption(value: unknown): value is RecommendedOption {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  const recommendation = value.recommendation;
+  return isHousingOption(value) && isRecommendation(recommendation);
+}
+
 function isCommute(value: unknown): value is Commute {
   if (!isRecord(value) || !isRecord(value.destination)) {
     return false;
@@ -268,7 +390,9 @@ export function isHousingOption(value: unknown): value is HousingOption {
     isOptionalString(value.created_at) &&
     isOptionalString(value.updated_at) &&
     isOptionalNumber(value.cost_per_m2) &&
-    (value.commute === undefined || isCommute(value.commute));
+    (value.commute === undefined || isCommute(value.commute)) &&
+    (value.nearby === undefined ||
+      (Array.isArray(value.nearby) && value.nearby.every(isNearbyPlace)));
 
   return (
     typeof value.id === "string" &&
@@ -354,6 +478,30 @@ export function readOptionPage(value: unknown): OptionPage {
   }
 
   return value as OptionPage;
+}
+
+/** Reads the ranked recommendations (`GET /api/listings/recommended`). */
+export function readRecommendations(value: unknown): RecommendationPage {
+  if (!isRecord(value) || !isRecord(value.preferences) || !Array.isArray(value.items)) {
+    throw new Error("The server returned an invalid recommendation response.");
+  }
+
+  const { preferences } = value;
+  const validPreferences =
+    Array.isArray(preferences.near) &&
+    preferences.near.every(isPlaceCategory) &&
+    typeof preferences.max_nearby_m === "number" &&
+    (preferences.budget === undefined || typeof preferences.budget === "number");
+
+  if (!validPreferences || typeof value.total !== "number") {
+    throw new Error("The server returned an invalid recommendation response.");
+  }
+
+  if (!value.items.every(isRecommendedOption)) {
+    throw new Error("The server returned an invalid recommended housing option.");
+  }
+
+  return value as RecommendationPage;
 }
 
 export function readBudget(value: unknown): number | null {

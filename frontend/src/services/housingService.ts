@@ -4,11 +4,14 @@ import {
   readErrorMessage,
   readListing,
   readOptionPage,
+  readRecommendations,
   type CatalogueAmenity,
   type HousingOption,
   type HousingType,
   type ListingAction,
   type ListingStatus,
+  type PlaceCategory,
+  type RecommendationPage,
 } from "../lib/housing";
 import { authenticatedFetch } from "./authService";
 
@@ -169,6 +172,33 @@ export async function listHousingOptions(session?: AuthSession | null): Promise<
       return all;
     }
   }
+}
+
+export type HousingPreferences = {
+  near: PlaceCategory[];
+  maxNearbyM: number;
+};
+
+/**
+ * Ranked listings for the chosen preferences. The backend keeps only homes within
+ * the radius of every chosen service and scores what is left, so the result list
+ * and the ranking always come from the same rule.
+ */
+export async function fetchRecommendations(
+  preferences: HousingPreferences,
+  session?: AuthSession | null,
+): Promise<RecommendationPage> {
+  const params = new URLSearchParams({
+    near: preferences.near.join(","),
+    max_nearby_m: String(preferences.maxNearbyM),
+    limit: "48",
+  });
+  const url = `${LISTINGS_API}/recommended?${params.toString()}`;
+  const response = session
+    ? await authenticatedFetch(session, url)
+    : await fetch(url);
+
+  return readRecommendations(await requireSuccess(response));
 }
 
 function myListingsUrl(page: number, status?: ListingStatus): string {

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { roundToCents } from '../../shared/utils.js';
 import { PageQuery } from '../../shared/pagination.js';
 import { MAX_IMAGES_PER_LISTING } from './housing.model.js';
+import { PLACE_CATEGORIES, type PlaceCategory } from '../places/places.model.js';
 
 export const HOUSING_TYPES = ['studio', 'private_apartment', 'shared_apartment', 'family_apartment'] as const;
 
@@ -31,6 +32,20 @@ function numberParam(message: string, min: number, max: number, int = false) {
     return Number.isFinite(n) && n >= min && n <= max && (!int || Number.isInteger(n)) ? n : BAD;
   });
 }
+
+// Preferences shared by the filtered search and the recommendation endpoint.
+const nearParam = filterParam<PlaceCategory[]>(
+  'Preferences must be a comma-separated list of: transport, grocery, hospital, kindergarten.',
+  (v) => {
+    const items = [...new Set(v.split(',').map((t) => t.trim()).filter(Boolean))];
+    if (items.length === 0) return undefined;
+    return items.every((t): t is PlaceCategory => (PLACE_CATEGORIES as readonly string[]).includes(t))
+      ? (items as PlaceCategory[])
+      : BAD;
+  },
+);
+
+const nearbyRadiusParam = numberParam('Nearby radius must be a whole number from 50 to 5000 metres.', 50, 5000, true);
 
 type HousingType = (typeof HOUSING_TYPES)[number];
 
@@ -78,6 +93,8 @@ export const ListingSearchQuery = PageQuery.extend({
   available_by: filterParam<string>('Available by must be a date (YYYY-MM-DD).', (v) =>
     z.string().date().safeParse(v).success ? v : BAD,
   ),
+  near: nearParam,
+  max_nearby_m: nearbyRadiusParam,
   bbox: filterParam<{ minLng: number; minLat: number; maxLng: number; maxLat: number }>(
     'Bbox must be minLng,minLat,maxLng,maxLat with longitudes from -180 to 180, latitudes from -90 to 90 and min <= max.',
     (v) => {
@@ -98,11 +115,31 @@ export const ListingSearchQuery = PageQuery.extend({
   if (q.destination === undefined && q.sort === 'commute') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Sort by commute needs a destination.' });
   }
+  if (q.near === undefined && q.max_nearby_m !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Nearby radius needs at least one preference.' });
+  }
   if (q.min_rent !== undefined && q.max_rent !== undefined && q.min_rent > q.max_rent) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Min rent must not be greater than max rent.' });
   }
 });
 export type ListingSearch = z.infer<typeof ListingSearchQuery>;
+
+/** `near` is required: a recommendation without a preference would rank nothing. */
+export const RecommendationQuery = z
+  .object({
+    near: nearParam,
+    max_nearby_m: nearbyRadiusParam,
+    limit: numberParam('Limit must be a whole number from 1 to 50.', 1, 50, true),
+  })
+  .superRefine((q, ctx) => {
+    if (q.near === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Choose at least one preference: transport, grocery, hospital or kindergarten.',
+      });
+    }
+  });
+export type RecommendationQuery = z.infer<typeof RecommendationQuery>;
 
 function parseText(label: string) {
   return z

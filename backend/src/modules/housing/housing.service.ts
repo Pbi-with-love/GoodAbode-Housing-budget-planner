@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { MyListingsQuery } from '../user/user.schema.js';
 import { redisClient } from '../../infrastructure/redis.js';
 import { AppError } from '../../shared/errors.js';
-import { canSave, canView, MAX_IMAGES_PER_LISTING, type HousingImage, type HousingOption, type Viewer } from './housing.model.js';
+import { canSave, canView, MAX_IMAGES_PER_LISTING, total as monthlyTotal, type HousingImage, type HousingOption, type Viewer } from './housing.model.js';
 import { deleteVariants, processImage, saveVariants, type StorageDriver } from '../media/index.js';
 import { requiredUuid } from '../../shared/query.js';
 import type { HousingRepository } from './housing.repository.js';
@@ -12,7 +12,14 @@ import { offsetOf, type Page } from '../../shared/pagination.js';
 import type { PageParams } from '../../shared/pagination.js';
 import type { ListingStatus } from './housing.model.js';
 import { LISTING_TRANSITIONS, type ListingAction } from './housing.model.js';
-import { ImageOrderInput, ListingInput, ListingSearchQuery, ListingPatch } from './housing.schema.js';
+import { ImageOrderInput, ListingInput, ListingSearchQuery, ListingPatch, RecommendationQuery } from './housing.schema.js';
+import {
+  DEFAULT_NEARBY_M,
+  isNearAll,
+  type NearbyPlace,
+  type PlacesService,
+} from '../places/index.js';
+import { recommend, type Recommendation, type RecommendationPreferences } from './housing.recommendation.js';
 
 const HOUSING_TTL = 300; // 5 minutes
 
@@ -21,6 +28,7 @@ export class HousingService {
     private readonly repository: HousingRepository,
     private readonly destinations: DestinationService,
     private readonly storage: StorageDriver,
+    private readonly places: PlacesService,
   ) {}
 
   private async uncache(id: string): Promise<void> {
@@ -89,7 +97,7 @@ export class HousingService {
   async search(
     query: unknown,
     user?: { budget: number | undefined },
-  ): Promise<Page<HousingOption & { commute?: Commute }>> {
+  ): Promise<Page<HousingOption & { commute?: Commute; nearby?: NearbyPlace[] }>> {
     const result = ListingSearchQuery.safeParse(query);
     if (!result.success) {
       throw AppError.badRequest(result.error.errors[0]!.message);
@@ -104,27 +112,90 @@ export class HousingService {
       if (user.budget === undefined) return { items: [], page: q.page, page_size: q.page_size, total: 0 };
     }
     const filters = { ...q, total_below: q.within_budget ? user!.budget : undefined };
+    const preferences = q.near;
+    const maxNearbyM = q.max_nearby_m ?? DEFAULT_NEARBY_M;
 
-    let items: HousingOption[];
+    let items: (HousingOption & { commute?: Commute; nearby?: NearbyPlace[] })[];
     let total: number;
-    if (dest && (q.max_commute_min !== undefined || q.sort === 'commute')) {
-      // commute is computed in JS, so it can't sit inside the SQL LIMIT/OFFSET: filter and sort here, then page.
+    if (preferences !== undefined || (dest !== undefined && (q.max_commute_min !== undefined || q.sort === 'commute'))) {
+      // Proximity and commute are computed in JS, so they can't sit inside the SQL LIMIT/OFFSET:
+      // filter and sort here, then page. Fine while the published catalogue is small.
       const scored = (await this.repository.listPublishedPoints(filters))
-        .map((p) => ({ id: p.id, c: estimate(p, dest) }))
-        .filter((p) => q.max_commute_min === undefined || p.c.transit_minutes <= q.max_commute_min);
-      if (q.sort === 'commute') scored.sort((a, b) => a.c.distance_km - b.c.distance_km); // stable: ties keep newest order
+        .map((p) => ({
+          id: p.id,
+          commute: dest === undefined ? undefined : estimate(p, dest),
+          nearby: preferences === undefined ? undefined : this.places.nearest(p, preferences),
+        }))
+        .filter((p) => preferences === undefined || (p.nearby !== undefined && isNearAll(p.nearby, preferences, maxNearbyM)))
+        .filter((p) => q.max_commute_min === undefined || (p.commute !== undefined && p.commute.transit_minutes <= q.max_commute_min));
+      if (dest !== undefined && q.sort === 'commute') {
+        scored.sort((a, b) => a.commute!.distance_km - b.commute!.distance_km); // stable: ties keep newest order
+      }
       total = scored.length;
       const start = offsetOf(q);
-      items = await this.getMany(scored.slice(start, start + q.page_size).map((p) => p.id));
+      const page = scored.slice(start, start + q.page_size);
+      const byId = new Map(page.map((p) => [p.id, p]));
+      items = (await this.getMany(page.map((p) => p.id))).map((option) => {
+        const point = byId.get(option.id)!;
+        return {
+          ...option,
+          ...(point.commute === undefined ? {} : { commute: point.commute }),
+          ...(point.nearby === undefined ? {} : { nearby: point.nearby }),
+        };
+      });
     } else {
       ({ items, total } = await this.repository.listPublished(filters));
     }
     return {
-      items: dest ? items.map((o) => ({ ...o, commute: estimate(o.location, dest) })) : items,
+      items: dest ? items.map((o) => ({ ...o, commute: o.commute ?? estimate(o.location, dest) })) : items,
       page: q.page,
       page_size: q.page_size,
       total,
     };
+  }
+
+  /**
+   * Ranks published listings against the user's preferences. The filtered search
+   * supplies the candidates and their nearest places, so the filter and the
+   * ranking can never disagree about what "close to" means.
+   */
+  async recommend(
+    query: unknown,
+    user?: { budget: number | undefined },
+  ): Promise<{
+    preferences: RecommendationPreferences;
+    items: (HousingOption & { nearby?: NearbyPlace[]; recommendation: Recommendation })[];
+    total: number;
+  }> {
+    const parsed = RecommendationQuery.safeParse(query);
+    if (!parsed.success) {
+      throw AppError.badRequest(parsed.error.errors[0]!.message);
+    }
+    const q = parsed.data;
+    const near = q.near!;
+    const maxNearbyM = q.max_nearby_m ?? DEFAULT_NEARBY_M;
+    const preferences: RecommendationPreferences = {
+      near,
+      max_nearby_m: maxNearbyM,
+      ...(user?.budget === undefined ? {} : { budget: user.budget }),
+    };
+
+    // The filter parsers take query strings, so the same words are reused as text.
+    // A search page holds at most 100 listings; a larger catalogue needs a SQL prefilter.
+    const page = await this.search(
+      { near: near.join(','), max_nearby_m: String(maxNearbyM), page: 1, page_size: 100 },
+      user,
+    );
+    const ranked = page.items
+      .map((option) => ({ ...option, recommendation: recommend(option, option.nearby ?? [], preferences) }))
+      .sort(
+        (left, right) =>
+          right.recommendation.score - left.recommendation.score ||
+          monthlyTotal(left) - monthlyTotal(right) ||
+          left.id.localeCompare(right.id),
+      );
+
+    return { preferences, items: ranked.slice(0, q.limit ?? 6), total: ranked.length };
   }
 
   async get(id: string): Promise<HousingOption> {

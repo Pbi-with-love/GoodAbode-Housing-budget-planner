@@ -13,7 +13,7 @@ import {
 } from "react-map-gl/maplibre";
 import type { ExpressionSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { money, type HousingOption } from "../lib/housing";
+import { money, placeCategoryStyle, type HousingOption, type NearbyPlace } from "../lib/housing";
 import type { Destination, RoutePoint } from "../types/transport";
 import { MAP_STYLE, POI_CATEGORIES, POI_MIN_ZOOM, TAMPERE_CENTER, TAMPERE_ZOOM } from "../data/mapConfig";
 
@@ -24,6 +24,8 @@ type MapPanelProps = {
   selectedDestinationId?: string | null;
   /** Optional route geometry; rendered as a line once the backend provides it. */
   routeGeometry?: RoutePoint[];
+  /** Matched services of the selected home; drawn as dashed spokes from it. */
+  nearbyPlaces?: NearbyPlace[];
   onSelectHousing: (id: string) => void;
   detailsHref?: (housingId: string) => string;
 };
@@ -86,12 +88,16 @@ function accentColor() {
   return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#a8442e";
 }
 
+// Stable empty value so the centring effect does not re-run on every render.
+const NO_NEARBY: NearbyPlace[] = [];
+
 function MapPanel({
   options,
   destinations,
   selectedHousingId,
   selectedDestinationId,
   routeGeometry,
+  nearbyPlaces = NO_NEARBY,
   onSelectHousing,
   detailsHref,
 }: MapPanelProps) {
@@ -102,6 +108,7 @@ function MapPanel({
     "any",
     ...POI_CATEGORIES.filter((c) => shownCategories.includes(c.id)).map((c) => c.filter),
   ];
+  const selectedHousing = options.find((option) => option.id === selectedHousingId);
 
   // Keep the map focused on the selected home, or on the home–destination pair.
   useEffect(() => {
@@ -117,10 +124,21 @@ function MapPanel({
         ],
         { padding: 48 },
       );
+    } else if (housing && nearbyPlaces.length > 0) {
+      // Keep the home and every matched service in view, so the spokes are readable.
+      const longitudes = [housing.location.longitude, ...nearbyPlaces.map((item) => item.place.longitude)];
+      const latitudes = [housing.location.latitude, ...nearbyPlaces.map((item) => item.place.latitude)];
+      map.fitBounds(
+        [
+          [Math.min(...longitudes), Math.min(...latitudes)],
+          [Math.max(...longitudes), Math.max(...latitudes)],
+        ],
+        { padding: 56 },
+      );
     } else if (housing) {
       map.flyTo({ center: [housing.location.longitude, housing.location.latitude], zoom: 14 });
     }
-  }, [options, destinations, selectedHousingId, selectedDestinationId]);
+  }, [options, destinations, selectedHousingId, selectedDestinationId, nearbyPlaces]);
 
   function handlePoiClick(event: MapLayerMouseEvent) {
     const feature = event.features?.[0];
@@ -209,6 +227,65 @@ function MapPanel({
             <Layer type="line" paint={{ "line-color": accentColor(), "line-width": 4 }} />
           </Source>
         )}
+
+        {selectedHousing && nearbyPlaces.length > 0 && (
+          <Source
+            type="geojson"
+            data={{
+              type: "FeatureCollection",
+              features: nearbyPlaces.map((item) => ({
+                type: "Feature" as const,
+                properties: { color: placeCategoryStyle(item.category).color },
+                geometry: {
+                  type: "LineString" as const,
+                  coordinates: [
+                    [selectedHousing.location.longitude, selectedHousing.location.latitude],
+                    [item.place.longitude, item.place.latitude],
+                  ],
+                },
+              })),
+            }}
+          >
+            <Layer
+              type="line"
+              paint={{
+                "line-color": ["get", "color"],
+                "line-width": 2,
+                "line-dasharray": [2, 2],
+                "line-opacity": 0.85,
+              }}
+            />
+          </Source>
+        )}
+
+        {nearbyPlaces.map((item) => {
+          const style = placeCategoryStyle(item.category);
+          return (
+            <Marker
+              key={`${item.category}:${item.place.id}`}
+              longitude={item.place.longitude}
+              latitude={item.place.latitude}
+            >
+              <button
+                type="button"
+                className="map-marker nearby-marker"
+                style={{ background: style.color }}
+                title={`${item.place.name} — ${item.distance_m} m`}
+                aria-label={`${item.place.name}, ${item.distance_m} metres away, ${item.walking_minutes} minute walk`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setPopup({
+                    kind: "poi",
+                    lat: item.place.latitude,
+                    lng: item.place.longitude,
+                    name: item.place.name,
+                    category: `${style.label} · ${item.distance_m} m · ${item.walking_minutes} min walk`,
+                  });
+                }}
+              />
+            </Marker>
+          );
+        })}
 
         {options.map((option) => {
           const selected = option.id === selectedHousingId;
