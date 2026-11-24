@@ -16,6 +16,7 @@ export interface GeminiClient {
   /** Slice 03. */
   streamChat(req: ChatRequest): AsyncIterable<ChatEvent>;
 }
-export function normalize(_v: number[]): number[] {
-  throw new Error('not implemented');
+export function normalize(v: number[]): number[] {
+  const n = Math.hypot(...v);
+  return n === 0 ? v : v.map((x) => x / n);
 }
