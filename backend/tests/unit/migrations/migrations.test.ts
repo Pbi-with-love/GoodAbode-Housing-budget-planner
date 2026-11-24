@@ -137,3 +137,51 @@ describe('0006_drop_legacy_image_urls.sql', () => {
   });
   it('says it runs after 0005', () => expect(read(FILE)).toContain('0005_housing_image_metadata.sql'));
 });
+
+describe('0007_assistant.sql', () => {
+  const FILE = '0007_assistant.sql';
+  const TABLES = ['assistant_knowledge_chunks', 'assistant_listing_chunks', 'assistant_conversations', 'assistant_messages'];
+
+  it('follows the idempotent migration style', () => expectMigrationStyle(FILE));
+
+  it('enables pgvector in the extensions schema', () => {
+    expect(code(read(FILE))).toMatch(/CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions/);
+  });
+
+  it('creates the four assistant tables', () => {
+    const sql = code(read(FILE));
+    for (const t of TABLES) expect(sql).toMatch(new RegExp(`CREATE TABLE IF NOT EXISTS ${t}\\b`));
+  });
+
+  it('stores 1536-dimension vectors', () => {
+    expect(count(code(read(FILE)), /extensions\.vector\(1536\)/g)).toBe(2);
+  });
+
+  it('cascades listing and user deletes', () => {
+    const sql = code(read(FILE));
+    expect(sql).toContain('REFERENCES housing_options (id) ON DELETE CASCADE');
+    expect(sql).toContain('REFERENCES users (id) ON DELETE CASCADE');
+    expect(sql).toContain('REFERENCES assistant_conversations (id) ON DELETE CASCADE');
+  });
+
+  it('has english full-text columns with GIN indexes', () => {
+    const sql = code(read(FILE));
+    expect(count(sql, /to_tsvector\('english'/g)).toBe(2);
+    expect(count(sql, /USING gin/gi)).toBe(2);
+  });
+
+  it('has no HNSW index yet', () => {
+    expect(code(read(FILE))).not.toMatch(/hnsw/i);
+    expect(read(FILE)).toContain('iterative_scan');
+  });
+
+  it('constrains message role and status', () => {
+    const sql = code(read(FILE));
+    expect(sql).toMatch(/CHECK \(role IN \('user',\s*'assistant'\)\)/);
+    expect(sql).toMatch(/CHECK \(status IN \('complete',\s*'streaming',\s*'stopped',\s*'failed'\)\)/);
+  });
+
+  it('keeps knowledge chunks unique per source', () => {
+    expect(code(read(FILE))).toMatch(/UNIQUE \(source, chunk_index\)/);
+  });
+});
