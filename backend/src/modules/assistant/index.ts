@@ -26,3 +26,9 @@ export function createEmbeddingService(
     { places: new PlacesService(), destinations: new DestinationService() },
   );
 }
+
+export { RetrievalService } from './retrieval.service.js';
+export { RetrievalRepository } from './retrieval.repository.js';
+export { fuseRrf } from './retrieval.model.js';
+export type { RetrievalHit, ListingHit, KnowledgeHit, RetrievalInput, RetrievalFilters } from './retrieval.model.js';
+export { mapListingFilters, type DroppedFilter } from './listing-filters.js';

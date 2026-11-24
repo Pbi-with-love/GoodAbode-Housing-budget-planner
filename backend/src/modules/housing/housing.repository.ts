@@ -546,3 +546,21 @@ export class HousingRepository {
     return { items: await this.hydrate(rows), total: counts[0]!.total };
   }
 }
+
+// shortcut: duplicates searchFilters; merge after the human approves touching the housing module
+export function listingFilterSql(sql: postgres.Sql, p: ListingFilters) {
+  const b = p.bbox;
+  return sql`
+    ${p.city !== undefined ? sql`AND lower(l.city) = lower(${p.city}::text)` : sql``}
+    ${p.housing_type !== undefined ? sql`AND h.housing_type = ANY(${sql.array(p.housing_type)}::text[])` : sql``}
+    ${p.min_rent !== undefined ? sql`AND h.rent >= ${p.min_rent}::numeric` : sql``}
+    ${p.max_rent !== undefined ? sql`AND h.rent <= ${p.max_rent}::numeric` : sql``}
+    ${p.max_total !== undefined ? sql`AND (h.rent + h.utilities + h.internet) <= ${p.max_total}::numeric` : sql``}
+    ${p.bedrooms_min !== undefined ? sql`AND h.bedrooms >= ${p.bedrooms_min}::int` : sql``}
+    ${p.min_size_m2 !== undefined ? sql`AND h.size_m2 >= ${p.min_size_m2}::numeric` : sql``}
+    ${p.available_by !== undefined ? sql`AND (h.available_from IS NULL OR h.available_from <= ${p.available_by}::date)` : sql``}
+    ${p.total_below !== undefined ? sql`AND (h.rent + h.utilities + h.internet) < ${p.total_below}::numeric` : sql``}
+    ${p.amenities !== undefined ? sql`AND h.id IN (SELECT ha.housing_id FROM housing_amenities ha JOIN amenities a ON a.id = ha.amenity_id WHERE a.key = ANY(${sql.array(p.amenities)}::text[]) GROUP BY ha.housing_id HAVING COUNT(*) = ${p.amenities.length}::int)` : sql``}
+    ${b !== undefined ? sql`AND l.longitude BETWEEN ${b.minLng}::numeric AND ${b.maxLng}::numeric AND l.latitude BETWEEN ${b.minLat}::numeric AND ${b.maxLat}::numeric` : sql``}
+  `;
+}
