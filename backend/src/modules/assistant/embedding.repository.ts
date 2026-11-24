@@ -73,7 +73,7 @@ export class EmbeddingRepository {
     const res = await this.sql`
       DELETE FROM assistant_knowledge_chunks c
       WHERE NOT EXISTS (
-        SELECT 1 FROM jsonb_to_recordset(${JSON.stringify(keys)}::jsonb) AS k(source text, chunk_index int)
+        SELECT 1 FROM jsonb_to_recordset(${JSON.stringify(keys)}::text::jsonb) AS k(source text, chunk_index int)
         WHERE k.source = c.source AND k.chunk_index = c.chunk_index
       )
     `;
