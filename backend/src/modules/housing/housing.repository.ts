@@ -217,25 +217,6 @@ export class HousingRepository {
     return this.fetchOptions();
   }
 
-  /** Optional filter conditions; every value is a bound parameter. Build one per query, never share. */
-  private searchFilters(p: ListingFilters) {
-    const sql = this.sql;
-    const b = p.bbox;
-    return sql`
-      ${p.city !== undefined ? sql`AND lower(l.city) = lower(${p.city}::text)` : sql``}
-      ${p.housing_type !== undefined ? sql`AND h.housing_type = ANY(${sql.array(p.housing_type)}::text[])` : sql``}
-      ${p.min_rent !== undefined ? sql`AND h.rent >= ${p.min_rent}::numeric` : sql``}
-      ${p.max_rent !== undefined ? sql`AND h.rent <= ${p.max_rent}::numeric` : sql``}
-      ${p.max_total !== undefined ? sql`AND (h.rent + h.utilities + h.internet) <= ${p.max_total}::numeric` : sql``}
-      ${p.bedrooms_min !== undefined ? sql`AND h.bedrooms >= ${p.bedrooms_min}::int` : sql``}
-      ${p.min_size_m2 !== undefined ? sql`AND h.size_m2 >= ${p.min_size_m2}::numeric` : sql``}
-      ${p.available_by !== undefined ? sql`AND (h.available_from IS NULL OR h.available_from <= ${p.available_by}::date)` : sql``}
-      ${p.total_below !== undefined ? sql`AND (h.rent + h.utilities + h.internet) < ${p.total_below}::numeric` : sql``}
-      ${p.amenities !== undefined ? sql`AND h.id IN (SELECT ha.housing_id FROM housing_amenities ha JOIN amenities a ON a.id = ha.amenity_id WHERE a.key = ANY(${sql.array(p.amenities)}::text[]) GROUP BY ha.housing_id HAVING COUNT(*) = ${p.amenities.length}::int)` : sql``}
-      ${b !== undefined ? sql`AND l.longitude BETWEEN ${b.minLng}::numeric AND ${b.maxLng}::numeric AND l.latitude BETWEEN ${b.minLat}::numeric AND ${b.maxLat}::numeric` : sql``}
-    `;
-  }
-
   /** The sort fragment never comes from raw input; 'commute' is ordered in JS, so SQL uses newest. */
   private orderBy(sort: ListingSort) {
     switch (sort) {
@@ -270,7 +251,7 @@ export class HousingRepository {
         FROM housing_options h
         JOIN locations l ON l.id = h.location_id
         LEFT JOIN users u ON u.id = h.owner_id
-        WHERE h.status = 'published' ${this.searchFilters(params)}
+        WHERE h.status = 'published' ${listingFilterSql(this.sql, params)}
         ORDER BY ${this.orderBy(params.sort)}
         LIMIT ${params.page_size} OFFSET ${offsetOf(params)}
       `,
@@ -278,7 +259,7 @@ export class HousingRepository {
         SELECT COUNT(*)::int AS total
         FROM housing_options h
         JOIN locations l ON l.id = h.location_id
-        WHERE h.status = 'published' ${this.searchFilters(params)}
+        WHERE h.status = 'published' ${listingFilterSql(this.sql, params)}
       `,
     ]);
 
@@ -293,7 +274,7 @@ export class HousingRepository {
       SELECT h.id, l.latitude, l.longitude
       FROM housing_options h
       JOIN locations l ON l.id = h.location_id
-      WHERE h.status = 'published' ${this.searchFilters(params)}
+      WHERE h.status = 'published' ${listingFilterSql(this.sql, params)}
       ORDER BY ${this.orderBy(params.sort)}
     `;
     return rows.map((r) => ({ id: r.id, latitude: pf(r.latitude), longitude: pf(r.longitude) }));
@@ -547,6 +528,20 @@ export class HousingRepository {
   }
 }
 
-export function listingFilterSql(_sql: postgres.Sql, _p: ListingFilters): postgres.PendingQuery<postgres.Row[]> {
-  throw new Error('not implemented');
+/** Optional filter conditions; every value is a bound parameter. Build one per query, never share. */
+export function listingFilterSql(sql: postgres.Sql, p: ListingFilters) {
+  const b = p.bbox;
+  return sql`
+    ${p.city !== undefined ? sql`AND lower(l.city) = lower(${p.city}::text)` : sql``}
+    ${p.housing_type !== undefined ? sql`AND h.housing_type = ANY(${sql.array(p.housing_type)}::text[])` : sql``}
+    ${p.min_rent !== undefined ? sql`AND h.rent >= ${p.min_rent}::numeric` : sql``}
+    ${p.max_rent !== undefined ? sql`AND h.rent <= ${p.max_rent}::numeric` : sql``}
+    ${p.max_total !== undefined ? sql`AND (h.rent + h.utilities + h.internet) <= ${p.max_total}::numeric` : sql``}
+    ${p.bedrooms_min !== undefined ? sql`AND h.bedrooms >= ${p.bedrooms_min}::int` : sql``}
+    ${p.min_size_m2 !== undefined ? sql`AND h.size_m2 >= ${p.min_size_m2}::numeric` : sql``}
+    ${p.available_by !== undefined ? sql`AND (h.available_from IS NULL OR h.available_from <= ${p.available_by}::date)` : sql``}
+    ${p.total_below !== undefined ? sql`AND (h.rent + h.utilities + h.internet) < ${p.total_below}::numeric` : sql``}
+    ${p.amenities !== undefined ? sql`AND h.id IN (SELECT ha.housing_id FROM housing_amenities ha JOIN amenities a ON a.id = ha.amenity_id WHERE a.key = ANY(${sql.array(p.amenities)}::text[]) GROUP BY ha.housing_id HAVING COUNT(*) = ${p.amenities.length}::int)` : sql``}
+    ${b !== undefined ? sql`AND l.longitude BETWEEN ${b.minLng}::numeric AND ${b.maxLng}::numeric AND l.latitude BETWEEN ${b.minLat}::numeric AND ${b.maxLat}::numeric` : sql``}
+  `;
 }

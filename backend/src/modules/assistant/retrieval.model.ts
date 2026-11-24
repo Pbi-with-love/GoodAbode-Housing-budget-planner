@@ -10,6 +10,18 @@ export type RetrievalFilters = Pick<ListingSearch,
   'city' | 'housing_type' | 'amenities' | 'min_rent' | 'max_rent' | 'max_total' | 'bedrooms_min' | 'min_size_m2' | 'available_by'>;
 export type RetrievalInput = { question: string; filters?: RetrievalFilters; limit?: number };
 
-export function fuseRrf<T>(_legs: T[][], _key: (item: T) => string, _k?: number): (T & { score: number })[] {
-  throw new Error('not implemented');
+/** Reciprocal Rank Fusion: score = sum of 1/(k + rank) over legs; first occurrence keeps the data. */
+export function fuseRrf<T>(legs: T[][], key: (item: T) => string, k = 60): (T & { score: number })[] {
+  const byKey = new Map<string, { item: T; score: number }>();
+  for (const leg of legs) {
+    leg.forEach((item, i) => {
+      const id = key(item);
+      const e = byKey.get(id);
+      if (e) e.score += 1 / (k + i + 1);
+      else byKey.set(id, { item, score: 1 / (k + i + 1) });
+    });
+  }
+  return [...byKey.entries()]
+    .sort(([ka, a], [kb, b]) => b.score - a.score || (ka < kb ? -1 : ka > kb ? 1 : 0))
+    .map(([, e]) => ({ ...e.item, score: e.score }));
 }
