@@ -122,7 +122,7 @@ export class ChatService {
         let model: Content | undefined;
         rounds = round;
         const stream = this.gemini!.streamChat({
-          system: SYSTEM_PROMPT, contents: [...contents], tools: round < MAX_ROUNDS ? TOOL_DECLARATIONS : [], signal,
+          system: SYSTEM_PROMPT, contents: [...contents], tools: TOOL_DECLARATIONS, signal, forceText: round === MAX_ROUNDS,
         });
         for await (const ev of stream) {
           if (signal.aborted) break;

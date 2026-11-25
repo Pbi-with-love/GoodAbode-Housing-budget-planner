@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Part, type ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, type FunctionCallingConfigMode, type Part, type ThinkingLevel } from '@google/genai';
 import { EMBEDDING_DIM, normalize } from './gemini.client.js';
 import type { GeminiClient } from './gemini.client.js';
 
@@ -31,7 +31,7 @@ export function createGoogleGemini(opts: { apiKey: string; embedModel: string; b
       }
       return out;
     },
-    async *streamChat({ system, contents, tools, signal }) {
+    async *streamChat({ system, contents, tools, signal, forceText }) {
       if (!opts.chatModel) throw new Error('GEMINI_CHAT_MODEL is not set (chat model)');
       const stream = await ai.models.generateContentStream({
         model: opts.chatModel,
@@ -39,6 +39,8 @@ export function createGoogleGemini(opts: { apiKey: string; embedModel: string; b
         config: {
           systemInstruction: system,
           tools: tools.length ? [{ functionDeclarations: tools }] : undefined,
+          // NONE forces text but keeps the declarations, which the history's functionCall parts need.
+          ...(forceText && { toolConfig: { functionCallingConfig: { mode: 'NONE' as FunctionCallingConfigMode } } }),
           thinkingConfig: { thinkingLevel: level as ThinkingLevel },
           abortSignal: signal,
         },

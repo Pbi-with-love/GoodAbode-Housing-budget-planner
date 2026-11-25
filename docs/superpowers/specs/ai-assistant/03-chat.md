@@ -65,7 +65,7 @@ My calls (check these):
 - C1 **Enable rule:** chat needs `GEMINI_API_KEY` + `GEMINI_CHAT_MODEL` + `GEMINI_EMBED_MODEL` (search embeds the
   question). If any is missing, `POST /chat` → 503 `{ error: 'The assistant is not available right now.', code:
   'assistant_unavailable' }`. The conversation routes still work.
-- C2 **Rounds:** at most 3 Gemini calls per message. Calls 1–2 offer tools; call 3 offers none, which forces text.
+- C2 **Rounds:** at most 3 Gemini calls per message. Calls 1–2 offer tools; call 3 keeps the tools but forces text (toolConfig mode NONE).
   Typical message = 2 calls. At most 5 tool calls per round; extra calls get `{ error: 'too many tool calls' }`.
 - C3 **History sent to Gemini:** the last 10 stored messages before the current one, as text. Previous assistant
   messages get a line `Sources: [1] listing <id> "<title>"; …` from their `cited_sources`, so "compare those two" can
