@@ -1,0 +1,314 @@
+import { ChatService } from '../../../src/modules/assistant/chat.service.js';
+import { fakeGemini } from './fake-gemini.js';
+
+const NOTE = '\n\nSome details were removed because I could not verify them against our data.';
+const C1 = '11111111-1111-4111-8111-111111111111';
+const C2 = '22222222-2222-4222-8222-222222222222';
+const U1 = { id: 'u1', role: 'tenant', name: 'Ann Example', email: 'ann@x.fi' } as never;
+
+type Msg = { id: string; role: 'user' | 'assistant'; content: string; tool_calls: unknown; cited_sources: any[]; status: string; created_at: string; conversation_id: string };
+
+function fakeRepo(seed: { conversations?: any[]; messages?: Partial<Msg>[] } = {}) {
+  const conversations: any[] = [...(seed.conversations ?? [])];
+  const messages: Msg[] = (seed.messages ?? []).map((m, i) => ({
+    id: `m${i + 1}`, conversation_id: C1, tool_calls: [], cited_sources: [], status: 'complete', created_at: new Date(2026, 0, 1, 0, i).toISOString(),
+    role: 'user', content: `msg${i + 1}`, ...m,
+  }));
+  let n = 100;
+  const of = (id: string) => messages.filter((m) => m.conversation_id === id);
+  return {
+    conversations, rows: messages,
+    create: vi.fn(async (userId: string, title: string) => {
+      const c = { id: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, user_id: userId, title, created_at: 'now', updated_at: 'now' };
+      conversations.push(c);
+      return c;
+    }),
+    get: vi.fn(async (id: string, userId: string) => conversations.find((c) => c.id === id && c.user_id === userId)),
+    list: vi.fn(async (userId: string) => ({ items: conversations.filter((c) => c.user_id === userId), total: 1 })),
+    rename: vi.fn(async (id: string, userId: string, title: string) => {
+      const c = conversations.find((x) => x.id === id && x.user_id === userId);
+      if (c) c.title = title;
+      return c;
+    }),
+    delete: vi.fn(async (id: string, userId: string) => conversations.some((c) => c.id === id && c.user_id === userId)),
+    messages: vi.fn(async (id: string) => of(id)),
+    addMessage: vi.fn(async (conversationId: string, m: any) => {
+      const row = { id: `m${messages.length + 1}`, conversation_id: conversationId, created_at: new Date().toISOString(), ...m };
+      messages.push(row);
+      return row as Msg;
+    }),
+    recentMessages: vi.fn(async (id: string, k: number) => of(id).slice(-k)),
+    lastMessage: vi.fn(async (id: string) => of(id).at(-1)),
+    deleteMessage: vi.fn(async (id: string) => {
+      const i = messages.findIndex((m) => m.id === id);
+      if (i >= 0) messages.splice(i, 1);
+    }),
+  };
+}
+
+function setup(opts: { repo?: ReturnType<typeof fakeRepo>; results?: Record<string, object>; refs?: [string, string, string][] } = {}) {
+  const repo = opts.repo ?? fakeRepo();
+  const gemini = fakeGemini();
+  const order: string[] = [];
+  const runner = {
+    run: vi.fn(async (name: string, args: unknown) => {
+      order.push('run');
+      return { result: opts.results?.[name] ?? { results: [] }, log: { name, args } };
+    }),
+  };
+  const toolFactory = vi.fn((_user: unknown, sources: any) => {
+    for (const [kind, id, title] of opts.refs ?? []) sources.ref(kind, id, title);
+    return runner;
+  });
+  const service = new ChatService(repo as never, gemini, toolFactory as never);
+  const events: [string, any][] = [];
+  const send = (e: string, d: object) => {
+    order.push(e);
+    events.push([e, d]);
+  };
+  const turnFor = async (body: object, user = U1) => service.prepare(user, body);
+  const answer = async (body: object, controller = new AbortController(), onSend?: (e: string, d: any) => void) => {
+    const turn = await turnFor(body);
+    await service.run(turn, (e, d) => {
+      send(e, d);
+      onSend?.(e, d);
+    }, controller.signal);
+    return turn;
+  };
+  const deltas = () => events.filter(([e]) => e === 'delta').map(([, d]) => d.text).join('');
+  const names = () => events.map(([e]) => e);
+  const stored = () => repo.rows.filter((m) => m.role === 'assistant');
+  return { repo, gemini, runner, service, events, order, answer, deltas, names, stored, turnFor, toolFactory };
+}
+const text = (t: string) => ({ type: 'text' as const, text: t });
+const done = (...parts: object[]) => ({ type: 'done' as const, content: { role: 'model', parts } });
+const call = (name: string, args: object, id?: string) => ({ functionCall: { ...(id ? { id } : {}), name, args } });
+
+describe('ChatService.prepare', () => {
+  it('creates a conversation titled from the first message', async () => {
+    const t = setup();
+    await t.turnFor({ message: '  Cheap   studio near Hervanta ' });
+    expect(t.repo.conversations[0].title).toBe('Cheap studio near Hervanta');
+    expect(t.repo.rows).toHaveLength(1);
+    expect(t.repo.rows[0]).toMatchObject({ role: 'user', content: 'Cheap studio near Hervanta' });
+
+    const long = setup();
+    await long.turnFor({ message: 'a'.repeat(100) });
+    const title = long.repo.conversations[0].title as string;
+    expect(title).toHaveLength(60);
+    expect(title.endsWith('…')).toBe(true);
+  });
+
+  it('validates the body', async () => {
+    const t = setup({ repo: fakeRepo({ conversations: [{ id: C1, user_id: 'u1', title: 't' }] }) });
+    const before = t.repo.rows.length;
+    for (const body of [
+      { message: '   ' },
+      { message: 'a'.repeat(2001) },
+      { conversation_id: C1, message: 'hi', retry: true },
+      { retry: true },
+      {},
+      { message: 'hi', extra: 1 },
+    ]) {
+      await expect(t.turnFor(body)).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(t.repo.rows).toHaveLength(before);
+    expect(t.repo.conversations).toHaveLength(1);
+  });
+
+  it("hides other users' conversations", async () => {
+    const t = setup({ repo: fakeRepo({ conversations: [{ id: C2, user_id: 'u2', title: 't' }] }) });
+    await expect(t.turnFor({ conversation_id: C2, message: 'hi' })).rejects.toMatchObject({ statusCode: 404, code: 'conversation_not_found' });
+  });
+});
+
+describe('ChatService retry', () => {
+  const conv = { id: C1, user_id: 'u1', title: 't' };
+
+  it.each(['failed', 'stopped'])('replaces a %s answer', async (status) => {
+    const t = setup({ repo: fakeRepo({ conversations: [conv], messages: [{ role: 'user', content: 'Q' }, { role: 'assistant', content: 'part', status }] }) });
+    t.gemini.chatRounds = [[text('A. '), done({ text: 'A. ' })]];
+    await t.answer({ conversation_id: C1, retry: true });
+    expect(t.repo.rows.filter((m) => m.role === 'user')).toHaveLength(1);
+    expect(t.repo.rows.find((m) => m.content === 'part')).toBeUndefined();
+    expect(t.gemini.chatRequests[0]!.contents).toEqual([{ role: 'user', parts: [{ text: 'Q' }] }]);
+  });
+
+  it('answers a last user message with no answer', async () => {
+    const t = setup({ repo: fakeRepo({ conversations: [conv], messages: [{ role: 'user', content: 'Q' }] }) });
+    t.gemini.chatRounds = [[text('A. '), done({ text: 'A. ' })]];
+    await t.answer({ conversation_id: C1, retry: true });
+    expect(t.repo.rows.filter((m) => m.role === 'user')).toHaveLength(1);
+    expect(t.gemini.chatRequests[0]!.contents.at(-1)).toEqual({ role: 'user', parts: [{ text: 'Q' }] });
+  });
+
+  it('has nothing to retry after a complete answer', async () => {
+    const t = setup({ repo: fakeRepo({ conversations: [conv], messages: [{ role: 'user', content: 'Q' }, { role: 'assistant', content: 'A', status: 'complete' }] }) });
+    await expect(t.turnFor({ conversation_id: C1, retry: true })).rejects.toMatchObject({ statusCode: 409, code: 'nothing_to_retry' });
+  });
+});
+
+describe('ChatService.run', () => {
+  it('answers without tools', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[text('Hello. '), text('How can I help?'), done({ text: 'Hello. How can I help?' })]];
+    await t.answer({ message: 'Hi' });
+    expect(t.names().filter((n, i, a) => a.indexOf(n) === i)).toEqual(['conversation', 'delta', 'sources', 'done']);
+    expect(t.deltas()).toBe('Hello. How can I help?');
+    expect(t.events.find(([e]) => e === 'sources')![1]).toEqual({ sources: [] });
+    expect(t.stored()).toHaveLength(1);
+    expect(t.stored()[0]).toMatchObject({ status: 'complete', content: 'Hello. How can I help?' });
+    expect(t.events.find(([e]) => e === 'done')![1]).toEqual({ message_id: t.stored()[0]!.id });
+  });
+
+  it('runs tools and sends results back', async () => {
+    const result = { results: [{ ref: 1 }] };
+    const t = setup({ results: { search: result } });
+    const round1 = done({ text: '', thoughtSignature: 's' }, call('search', { query: 'x' }, 'c1'));
+    t.gemini.chatRounds = [[round1], [text('Done.'), done({ text: 'Done.' })]];
+    await t.answer({ message: 'find' });
+    expect(t.order.indexOf('status')).toBeGreaterThan(-1);
+    expect(t.order.indexOf('status')).toBeLessThan(t.order.indexOf('run'));
+    expect(t.events.find(([e]) => e === 'status')![1]).toEqual({ tool: 'search', text: 'Searching listings…' });
+    const contents = t.gemini.chatRequests[1]!.contents;
+    expect(contents.slice(-2)).toEqual([
+      round1.content,
+      { role: 'user', parts: [{ functionResponse: { id: 'c1', name: 'search', response: result } }] },
+    ]);
+    expect(t.stored()[0]!.tool_calls).toEqual([{ name: 'search', args: { query: 'x' } }]);
+  });
+
+  it('caps the loop at three rounds', async () => {
+    const t = setup();
+    const again = [done(call('search', { query: 'x' }))];
+    t.gemini.chatRounds = [again, again, again, again];
+    await t.answer({ message: 'find' });
+    expect(t.gemini.chatRequests).toHaveLength(3);
+    expect(t.gemini.chatRequests[0]!.tools.length).toBeGreaterThan(0);
+    expect(t.gemini.chatRequests[2]!.tools).toEqual([]);
+  });
+
+  it('caps tool calls per round', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [
+      [done(...Array.from({ length: 6 }, (_, i) => call('search', { query: `q${i}` }, `c${i}`)))],
+      [text('ok.'), done({ text: 'ok.' })],
+    ];
+    await t.answer({ message: 'find' });
+    expect(t.runner.run).toHaveBeenCalledTimes(5);
+    const parts = t.gemini.chatRequests[1]!.contents.at(-1)!.parts as any[];
+    expect(parts).toHaveLength(6);
+    expect(parts[5].functionResponse.response).toEqual({ error: 'too many tool calls' });
+  });
+
+  it('drops unverified sentences', async () => {
+    const t = setup({
+      results: { get_listings: { results: [{ ref: 1, listing_id: 'h1', rent_eur: 650 }] } },
+      refs: [['listing', 'h1', 'Studio A']],
+    });
+    t.gemini.chatRounds = [
+      [done(call('get_listings', { listing_ids: ['h1'] }))],
+      [text('Studio [1] costs €650. Flat costs €900.'), done({ text: '' })],
+    ];
+    await t.answer({ message: 'prices' });
+    const want = 'Studio [1] costs €650. ' + NOTE;
+    expect(t.deltas()).toBe(want);
+    expect(t.stored()[0]!.content).toBe(want);
+  });
+
+  it("verifies numbers from the user's message", async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[text('Nothing is under €700.'), done({ text: '' })]];
+    await t.answer({ message: 'under 700 €' });
+    expect(t.deltas()).toBe('Nothing is under €700.');
+  });
+
+  it('cites only used sources with a title snapshot', async () => {
+    const t = setup({ refs: [['listing', 'h1', 'Studio A'], ['listing', 'h2', 'Studio B']] });
+    t.gemini.chatRounds = [[text('Studio A [1] is nice.'), done({ text: '' })]];
+    await t.answer({ message: 'x' });
+    const cited = [{ n: 1, kind: 'listing', id: 'h1', title: 'Studio A', url: null }];
+    expect(t.events.find(([e]) => e === 'sources')![1]).toEqual({ sources: cited });
+    expect(t.stored()[0]!.cited_sources).toEqual(cited);
+  });
+
+  it('gemini failure fails the message', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[text('Hello. '), text('more'), done({ text: '' })]];
+    t.gemini.failChatOnRound = 1;
+    await t.answer({ message: 'x' });
+    const err = t.events.find(([e]) => e === 'error')![1];
+    expect(err).toEqual({ code: 'assistant_failed', message: 'The assistant could not answer. Try again.', message_id: t.stored()[0]!.id });
+    expect(t.stored()[0]).toMatchObject({ status: 'failed', content: 'Hello. ' });
+    expect(t.names()).not.toContain('done');
+  });
+
+  it('stop saves a stopped message', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[text('One. '), text('Two. '), text('Three. '), done({ text: '' })]];
+    const ctl = new AbortController();
+    await t.answer({ message: 'x' }, ctl, (e) => {
+      if (e === 'delta') ctl.abort();
+    });
+    expect(t.events.filter(([e]) => e === 'delta')).toHaveLength(1);
+    expect(t.names()).not.toContain('done');
+    expect(t.names()).not.toContain('error');
+    expect(t.stored()[0]).toMatchObject({ status: 'stopped', content: 'One. ' });
+    expect(t.gemini.chatRequests[0]!.signal).toBe(ctl.signal);
+  });
+
+  it('sends recent history with sources', async () => {
+    const messages: Partial<Msg>[] = Array.from({ length: 12 }, (_, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant', content: `msg${i + 1}`,
+      cited_sources: i === 11 ? [{ n: 1, kind: 'listing', id: 'h1', title: 'Studio A', url: null }] : [],
+    }));
+    const t = setup({ repo: fakeRepo({ conversations: [{ id: C1, user_id: 'u1', title: 't' }], messages }) });
+    t.gemini.chatRounds = [[text('ok.'), done({ text: 'ok.' })]];
+    await t.answer({ conversation_id: C1, message: 'new question' });
+    const contents = t.gemini.chatRequests[0]!.contents as any[];
+    expect(contents).toHaveLength(11);
+    expect(contents[0]).toEqual({ role: 'user', parts: [{ text: 'msg3' }] });
+    expect(contents[9].role).toBe('model');
+    expect(contents[9].parts[0].text.startsWith('msg12')).toBe(true);
+    expect(contents[9].parts[0].text.endsWith('Sources: [1] listing h1 "Studio A"')).toBe(true);
+    expect(contents[10]).toEqual({ role: 'user', parts: [{ text: 'new question' }] });
+  });
+
+  it('never sends account details', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[text('ok.'), done({ text: 'ok.' })]];
+    await t.answer({ message: 'hello' });
+    const json = JSON.stringify(t.gemini.chatRequests);
+    expect(json).not.toContain('Ann Example');
+    expect(json).not.toContain('ann@x.fi');
+  });
+
+  it('system prompt marks retrieved text as data', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[text('ok.'), done({ text: 'ok.' })]];
+    await t.answer({ message: 'hello' });
+    expect(t.gemini.chatRequests[0]!.system).toContain('untrusted_text');
+  });
+});
+
+describe('ChatService CRUD', () => {
+  it('is disabled without gemini and still lists', async () => {
+    const repo = fakeRepo({ conversations: [{ id: C1, user_id: 'u1', title: 't' }] });
+    const s = new ChatService(repo as never, null, (() => ({})) as never);
+    expect(s.enabled).toBe(false);
+    expect((await s.list('u1', {})).items).toHaveLength(1);
+  });
+
+  it('is scoped to the user', async () => {
+    const repo = fakeRepo({ conversations: [{ id: C2, user_id: 'u2', title: 't' }, { id: C1, user_id: 'u1', title: 't' }] });
+    const s = new ChatService(repo as never, fakeGemini(), (() => ({})) as never);
+    const notFound = { statusCode: 404, code: 'conversation_not_found' };
+    await expect(s.get('u1', C2)).rejects.toMatchObject(notFound);
+    await expect(s.rename('u1', C2, { title: 'x' })).rejects.toMatchObject(notFound);
+    await expect(s.delete('u1', C2)).rejects.toMatchObject(notFound);
+    await expect(s.rename('u1', C1, { title: '' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(s.rename('u1', C1, { title: 'x'.repeat(101) })).rejects.toMatchObject({ statusCode: 400 });
+    await s.delete('u1', C1);
+    expect(repo.delete).toHaveBeenCalledWith(C1, 'u1');
+  });
+});
