@@ -1,4 +1,5 @@
 import { ChatService } from '../../../src/modules/assistant/chat.service.js';
+import { TOOL_DECLARATIONS } from '../../../src/modules/assistant/chat-tools.js';
 import { fakeGemini } from './fake-gemini.js';
 
 const NOTE = '\n\nSome details were removed because I could not verify them against our data.';
@@ -184,8 +185,14 @@ describe('ChatService.run', () => {
     t.gemini.chatRounds = [again, again, again, again];
     await t.answer({ message: 'find' });
     expect(t.gemini.chatRequests).toHaveLength(3);
-    expect(t.gemini.chatRequests[0]!.tools.length).toBeGreaterThan(0);
-    expect(t.gemini.chatRequests[2]!.tools).toEqual([]);
+    // spec 03 C2 (round 3 offers no tools) is superseded: tools stay, round 3 forces text
+    const [r1, r2, r3] = t.gemini.chatRequests;
+    for (const r of [r1!, r2!]) {
+      expect(r.tools).toEqual(TOOL_DECLARATIONS);
+      expect(r.forceText).toBeFalsy();
+    }
+    expect(r3!.tools).toEqual(TOOL_DECLARATIONS);
+    expect(r3!.forceText).toBe(true);
   });
 
   it('caps tool calls per round', async () => {

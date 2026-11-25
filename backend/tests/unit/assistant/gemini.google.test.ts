@@ -83,6 +83,18 @@ describe('createGoogleGemini', () => {
       expect(arg.config.abortSignal).toBe(signal);
     });
 
+    it('forceText keeps tools and sets function calling mode NONE', async () => {
+      await collect(chat().streamChat({ system: 's', contents: [], tools: [tool], forceText: true }));
+      const config = generateContentStream.mock.calls[0]![0].config;
+      expect(config.tools[0].functionDeclarations).toEqual([tool]);
+      expect(config.toolConfig.functionCallingConfig.mode).toBe('NONE');
+    });
+
+    it('has no toolConfig without forceText', async () => {
+      await collect(chat().streamChat({ system: 's', contents: [], tools: [tool] }));
+      expect(generateContentStream.mock.calls[0]![0].config.toolConfig).toBeUndefined();
+    });
+
     it('omits tools when none are given', async () => {
       await collect(chat().streamChat({ system: 's', contents: [], tools: [] }));
       expect(generateContentStream.mock.calls[0]![0].config.tools).toBeUndefined();
