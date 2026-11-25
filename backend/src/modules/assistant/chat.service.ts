@@ -106,6 +106,8 @@ export class ChatService {
     const toolCalls: ToolCallLog[] = [];
     const contents: Content[] = [...turn.history.filter((m) => m.content).map(toContent), { role: 'user', parts: [{ text: turn.text }] }];
     let emitted = '';
+    let rounds = 0;
+    let finishReason: string | undefined;
     const emit = (t: string) => {
       if (!t) return;
       emitted += t;
@@ -118,13 +120,17 @@ export class ChatService {
     try {
       for (let round = 1; round <= MAX_ROUNDS; round++) {
         let model: Content | undefined;
+        rounds = round;
         const stream = this.gemini!.streamChat({
           system: SYSTEM_PROMPT, contents: [...contents], tools: round < MAX_ROUNDS ? TOOL_DECLARATIONS : [], signal,
         });
         for await (const ev of stream) {
           if (signal.aborted) break;
           if (ev.type === 'text') emit(grounded.push(ev.text));
-          else model = ev.content;
+          else {
+            model = ev.content;
+            finishReason = ev.finishReason;
+          }
         }
         if (signal.aborted) {
           await save('stopped');
@@ -148,6 +154,12 @@ export class ChatService {
         contents.push(model!, { role: 'user', parts });
       }
       emit(grounded.end());
+      if (emitted === '') {
+        console.warn(`Assistant gave an empty answer: rounds=${rounds} tools=[${toolCalls.map((t) => t.name)}] finishReason=${finishReason}`);
+        const saved = await save('failed');
+        send('error', { code: 'assistant_failed', message: 'The assistant could not answer. Try again.', message_id: saved.id });
+        return;
+      }
       send('sources', { sources: sources.cited(emitted) });
       const saved = await save('complete');
       send('done', { message_id: saved.id });

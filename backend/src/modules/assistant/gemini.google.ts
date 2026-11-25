@@ -44,13 +44,15 @@ export function createGoogleGemini(opts: { apiKey: string; embedModel: string; b
         },
       });
       const parts: Part[] = [];
+      let finishReason: string | undefined;
       for await (const chunk of stream) {
+        finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
         for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
           parts.push(part);
           if (part.text && !part.thought) yield { type: 'text', text: part.text };
         }
       }
-      yield { type: 'done', content: { role: 'model', parts } };
+      yield { type: 'done', content: { role: 'model', parts }, ...(finishReason && { finishReason }) };
     },
   };
 }
