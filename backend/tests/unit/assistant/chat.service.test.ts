@@ -291,6 +291,62 @@ describe('ChatService.run', () => {
   });
 });
 
+describe('ChatService empty answers', () => {
+  const expectFailedEmpty = (t: ReturnType<typeof setup>) => {
+    expect(t.stored()).toHaveLength(1);
+    expect(t.stored()[0]).toMatchObject({ status: 'failed', content: '' });
+    expect(t.events.find(([e]) => e === 'error')![1]).toEqual({
+      code: 'assistant_failed', message: 'The assistant could not answer. Try again.', message_id: t.stored()[0]!.id,
+    });
+    expect(t.names()).not.toContain('done');
+  };
+
+  it('fails when the last round has only function calls and no text', async () => {
+    const t = setup();
+    const again = [done(call('search', { query: 'x' }))];
+    t.gemini.chatRounds = [again, again, again];
+    await t.answer({ message: 'find' });
+    expectFailedEmpty(t);
+  });
+
+  it('fails when the model returns only thought parts', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[done({ thought: true, text: 'hmm' })]];
+    await t.answer({ message: 'hi' });
+    expectFailedEmpty(t);
+  });
+
+  it('fails when tools ran and the final round yields nothing', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[done(call('search', { query: 'x' }, 'c1'))], [done()]];
+    await t.answer({ message: 'find' });
+    expectFailedEmpty(t);
+  });
+
+  it('is not empty when every sentence was dropped but the closing note was emitted', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[text('Flat costs €900.'), done({ text: '' })]];
+    await t.answer({ message: 'x' });
+    expect(t.deltas()).toBe(NOTE);
+    expect(t.stored()[0]).toMatchObject({ status: 'complete', content: NOTE });
+    expect(t.names()).toContain('done');
+    expect(t.names()).not.toContain('error');
+  });
+
+  it('retry after an empty failed answer re-answers the last user message', async () => {
+    const t = setup();
+    t.gemini.chatRounds = [[done({ thought: true, text: 'hmm' })], [text('Now. '), done({ text: 'Now. ' })]];
+    await t.answer({ message: 'Q' });
+    const convId = t.repo.conversations[0].id;
+    t.events.length = 0;
+    await t.answer({ conversation_id: convId, retry: true });
+    expect(t.repo.rows.filter((m) => m.role === 'user')).toHaveLength(1);
+    expect(t.stored()).toHaveLength(1);
+    expect(t.stored()[0]).toMatchObject({ status: 'complete', content: 'Now. ' });
+    expect(t.gemini.chatRequests[1]!.contents).toEqual([{ role: 'user', parts: [{ text: 'Q' }] }]);
+  });
+});
+
 describe('ChatService CRUD', () => {
   it('is disabled without gemini and still lists', async () => {
     const repo = fakeRepo({ conversations: [{ id: C1, user_id: 'u1', title: 't' }] });
