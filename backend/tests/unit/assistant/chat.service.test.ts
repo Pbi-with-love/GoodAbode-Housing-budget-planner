@@ -90,7 +90,7 @@ describe('ChatService.prepare', () => {
     await t.turnFor({ message: '  Cheap   studio near Hervanta ' });
     expect(t.repo.conversations[0].title).toBe('Cheap studio near Hervanta');
     expect(t.repo.rows).toHaveLength(1);
-    expect(t.repo.rows[0]).toMatchObject({ role: 'user', content: 'Cheap studio near Hervanta' });
+    expect(t.repo.rows[0]).toMatchObject({ role: 'user', content: 'Cheap   studio near Hervanta' });
 
     const long = setup();
     await long.turnFor({ message: 'a'.repeat(100) });

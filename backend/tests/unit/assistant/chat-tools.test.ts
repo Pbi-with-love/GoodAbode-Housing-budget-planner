@@ -131,6 +131,18 @@ describe('createToolRunner', () => {
     expect(deps.housing.getVisible).toHaveBeenCalledWith('h1', { id: 'u1', role: 'tenant' });
   });
 
+  it('get_listings turns a failing id into an error entry without throwing', async () => {
+    const { runner, deps, h1 } = setup();
+    deps.housing.getVisible.mockImplementation(async (id: string) => {
+      if (id === 'not-a-uuid') throw new Error('invalid input syntax for type uuid');
+      return h1;
+    });
+    const { result } = await call(runner, 'get_listings', { listing_ids: ['h1', 'not-a-uuid'] });
+    expect(result.results[0]).toMatchObject({ listing_id: 'h1' });
+    expect(result.results[1]).toMatchObject({ listing_id: 'not-a-uuid' });
+    expect(result.results[1].error).toBeTruthy();
+  });
+
   it('get_listings adds commutes and nearby places', async () => {
     const { runner, deps, h1 } = setup();
     const { result } = await call(runner, 'get_listings', { listing_ids: ['h1'] });

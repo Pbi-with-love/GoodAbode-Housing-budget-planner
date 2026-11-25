@@ -85,7 +85,9 @@ describe('GroundedText', () => {
   });
 
   it('newline is a boundary', () => {
-    const g = grounded();
+    const sources = new SourceTable();
+    sources.ref('listing', 'h1', 'Studio A');
+    const g = grounded([], [], sources);
     expect(g.push('- Studio [1]\n- Flat')).toBe('- Studio [1]\n');
     expect(g.end()).toBe('- Flat');
   });
