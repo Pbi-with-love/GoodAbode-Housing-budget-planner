@@ -5,9 +5,8 @@ change when their backend spec is written. Rules: `frontend/AGENTS.md`.
 
 ## Settled
 - 01 vector store + embedding: no UI.
-- 01b places catalogue: no change now. Backend `near` accepts 3 more categories (cafe, kiosk, sights) but only returns
-  `nearby` for categories the UI requests, so today's 4 chips keep working. If chips are added later: extend FE
-  `PLACE_CATEGORIES` and show "© OpenStreetMap contributors" next to OSM places.
+- 01b places catalogue: no change. Additive backend only (assistant-only catalogue); public `near` stays 4 categories because the FE
+  validators (`isPlaceCategory`) reject any other category and would drop the whole listing.
 - 02 hybrid search: no UI (internal service, no route).
 
 ## Planned (not specced yet, do not build)

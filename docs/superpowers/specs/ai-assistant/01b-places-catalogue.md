@@ -1,102 +1,112 @@
-# 01b · Places catalogue: OSM cafés, kiosks, supermarkets, sights (backend)
+# 01b · Assistant places catalogue: OSM cafés, kiosks, supermarkets, sights (backend, additive)
 
-Status: draft for human review · 2026-11-24 · Depends on: nothing · Runs after 01 (new categories change the listing text hash,
-so the next embed run re-embeds those listings) · Shared names: `00-backend-inventory.md`.
+Status: draft for human review · 2026-11-24 (rewritten: additive only) · Depends on: 01 (merged) · Runs after 01, before 03 ·
+Shared names: `00-backend-inventory.md`.
 
 ## Why
 The assistant must answer "which home is near a café?" and "how far is home X from Tampere Hall?" with real distances.
-Today `PlacesService` knows 28 hand-picked places in 4 categories. The map's other POIs (cafés, kiosks, sights) come from
-OpenFreeMap tiles in the browser, so the backend has no data for them.
+`PlacesService` knows only 28 hand-picked places in 4 categories. The map's other POIs come from OpenFreeMap tiles in the
+browser, so the backend has no data for them.
+
+## Production rule (human, 2026-11-24)
+Production is live. **No existing endpoint, schema, validation, message or SQL changes in this slice.** Checked against the
+frontend: it validates `category` against its own 4 values (`frontend/src/lib/housing.ts: isPlaceCategory`, used by
+`isNearbyPlace`, `isRecommendation`, `isHousingOption`), so a new category in any existing response would make the FE
+reject the whole listing. The public `PLACE_CATEGORIES` therefore stays exactly 4 values.
+Untouched files: `places/places.model.ts`, `places/places.service.ts`, `housing/*`, `openapi.ts`, all FE files.
+Touched (all new, unpushed slice-01 code): `assistant/embedding.service.ts`, `assistant/listing-chunks.ts`,
+`assistant/index.ts`. **NEEDS HUMAN APPROVAL: none.**
 
 ## Decisions (human, 2026-11-24)
-- MVP: scrape **once** from OpenStreetMap (Overpass), keep forever. No refresh job, no import pipeline, no "as of" line.
-  Small errors are fine: distances are already straight-line estimates.
-- Distances reuse existing code only: `nearestPlaces` / `PlacesService.nearest`, `distanceMetres`, `walkingMinutes`.
-- Opus fetches the data (task 1), the human skims the file once before commit. Builders never call Overpass.
-- Not n8n, no script, no new dependency.
-
-## Scope / out of scope
-In: data file, 3 new categories, supermarkets added to `grocery`, name lookup on `PlacesService`, wording and OpenAPI
-updates. Out: chat tool wrapping (03), embedding lines (01 task 5 already iterates `PLACE_CATEGORIES`), any frontend
-change (FE keeps its own 4 chips).
+- MVP: scrape once from OpenStreetMap (Overpass), keep forever. No refresh job, no script, no n8n. Small errors are fine:
+  distances are straight-line estimates.
+- Distances reuse existing functions by import only: `distanceMetres`, `walkingMinutes` from `places/places.model.ts`.
+- Data prepared by Opus (task 1), skimmed by the human, then committed. Builders never call Overpass.
+- OSM cleanups chosen by the human: garbled names dropped, generic supermarket names get the street, non-sights dropped.
+- **Storage (my call, see C5):** like the existing campuses and 28 places, the catalogue lives in code as a reviewed JSON
+  file, not in a DB table. No migration, no seed script, no DB write.
 
 ## Design
-- New categories appended (order matters for `Near:` lines): `PLACE_CATEGORIES = ['transport', 'grocery', 'hospital',
-  'kindergarten', 'cafe', 'kiosk', 'sights']`.
-- Data: `backend/src/modules/places/osm-pois.json` (inside `src/` because `rootDir` is `./src`; imported with
-  `with { type: 'json' }`, `resolveJsonModule` is already on). Shape:
-  `{ "source": "© OpenStreetMap contributors (ODbL), via Overpass API", "fetched_at": "YYYY-MM-DD", "places": Place[] }`
-  where `Place.id` = `osm-<node|way>-<id>` and `category` ∈ `grocery | cafe | kiosk | sights`.
-- `PLACES` = existing hand-picked list + `osm-pois.json` places, **validated once at module load with Zod** (bad file →
-  throw at startup, never silently skipped). Duplicates by id are a load error.
-- `PlacesService.findByName(query: string, limit = 5): Place[]`: case- and diacritic-insensitive substring match on
-  `name` (`ä` = `a`), exact matches first, then by name; empty/blank query → `[]`. The chat tool (03) then calls the
-  existing `distanceMetres(listingPoint, place)` + `walkingMinutes`. No match → the tool says "no data", never guesses.
-- Labels: `PLACE_CATEGORY_LABELS` adds `cafe: 'café'`, `kiosk: 'kiosk or convenience store'`, `sights: 'sight'`.
-- User-facing messages listing the categories are built from `PLACE_CATEGORIES` (no hand-written list), so they stay in
-  sync: `housing.schema.ts:38` and `:138`, OpenAPI descriptions at `openapi.ts:736` and `:761`.
-- Recommendation score formula unchanged (70/30); new categories simply become valid `near` values.
+- New `assistant/assistant-places.ts`:
+  - `ASSISTANT_PLACE_CATEGORIES = [...PLACE_CATEGORIES, 'cafe', 'kiosk', 'sights']` (first four keep their order).
+  - `AssistantPlace` / `AssistantNearby`: same shape as `Place` / `NearbyPlace` but with the wider category type.
+  - `parseOsmCatalogue(raw: unknown): AssistantPlace[]`: Zod, validated once at module load. Bad file → throws at startup,
+    never silently skipped.
+  - `class AssistantPlaces(handPicked: Pick<PlacesService, 'list'>, osm: readonly AssistantPlace[] = bundled)`:
+    `list(category?)`, `nearest(from, categories)` (closest first, categories without a place omitted, same as the public
+    one), `findByName(query, limit = 5)`.
+  - Catalogue = hand-picked 28 (read through the existing `PlacesService.list()`) + OSM places. In this catalogue the OSM
+    supermarkets join `grocery`; that is invisible to the public API.
+- Data file `assistant/osm-pois.json` (inside `src/` because `rootDir` is `./src`, imported as JSON; `resolveJsonModule` is on):
+  `{ "source": "© OpenStreetMap contributors (ODbL), via Overpass API", "fetched_at": "2026-11-24", "places": [...] }`,
+  `id` = `osm-<node|way>-<osm id>`, `category` ∈ `grocery | cafe | kiosk | sights`, coordinates rounded to 5 decimals.
+- `findByName`: case- and diacritic-insensitive substring on `name` (`ä` = `a`); exact matches first, then alphabetical;
+  blank query → `[]`. The chat tool (slice 03) then calls `distanceMetres(listingPoint, place)`; no match → "no data".
+- Wiring (slice 01 code): `EmbeddingService` takes `geo.places` as `{ nearest(from, categories: readonly
+  AssistantPlaceCategory[]): AssistantNearby[] }` and iterates `ASSISTANT_PLACE_CATEGORIES`; `buildListingText` accepts
+  `AssistantNearby[]` and orders the `Near:` line by `ASSISTANT_PLACE_CATEGORIES`; `createEmbeddingService` passes
+  `new AssistantPlaces(new PlacesService())`. Existing slice-01 tests must pass **unchanged**.
+- Effect: listing text gains café/kiosk/sight names → `content_hash` changes → the next `npm run embed:run` re-embeds all
+  listings once (a few Gemini calls). Names only, never distances.
 
 ## Tasks
 
-### 1. Fetch the data — Opus (not a builder task), before test-writer runs
-One Overpass request (`https://overpass-api.de/api/interpreter`), bbox Tampere urban area `61.40,23.60,61.56,23.95`,
-nodes and ways (`out center`) with a `name` tag:
-- `grocery`: `shop=supermarket`
-- `cafe`: `amenity=cafe`, `shop=bakery`
-- `kiosk`: `shop=kiosk`, `shop=convenience`
-- `sights`: `tourism=attraction|museum`, `historic=monument`, `amenity=theatre`
-Keep at most ~25 per category, preferring those closest to the city centre, the 4 campuses and the demo listings'
-areas; address from `addr:street` + `addr:housenumber` + `addr:postcode` + "Tampere" (fallback: "Tampere");
-coordinates rounded to 5 decimals. Drop places whose name duplicates a hand-picked one in the same category. Human
-skims the file, then it is committed as `chore(places): add OSM POI snapshot`.
+### 1. Data file: Opus, before test-writer runs (not a builder task)
+Done by Opus from one Overpass call (bbox `61.40,23.60,61.56,23.95`, named nodes/ways, `out center`), max ~25 per category
+nearest the centre, the campuses and the demo listings. Cleanups: dropped `Aal!onmurt?ja` (garbled),
+`Laivaravintola Suvi`, `Liberty`, `TTT-Klubi` (not sights); supermarket names get the street, e.g. `Lidl (Pietilänkatu)`.
+Result 78 places: grocery 7, cafe 25, kiosk 25, sights 21; ids unique. Copied to `backend/src/modules/assistant/osm-pois.json`
+on the feature branch; the human skims it, then it is committed as `chore(assistant): add OSM POI snapshot`.
 
-### 2. Catalogue load + validation — backend
-Files: `backend/src/modules/places/places.model.ts`, `places.service.ts`, `osm-pois.json` (from task 1).
-Tests (`backend/tests/unit/places/places.service.test.ts`, `places.model.test.ts`):
-- `every category has at least one place` · (existing test, now covers 7 categories) → passes for cafe, kiosk, sights.
-- `loads OSM places with their osm id` · `list('cafe')` → non-empty, every id matches `/^osm-(node|way)-\d+$/`.
-- `rejects a malformed catalogue` · `parseCatalogue({ places: [{ id: 'x', name: '', category: 'cafe', … }] })` →
-  throws (empty name); also throws for `category: 'bar'`, latitude 200, and a duplicate id.
-- `keeps every place inside Tampere` · all places → latitude 61.40–61.56, longitude 23.60–23.95.
-- `nearest finds a café` · `nearest(TAMK main campus point, ['cafe'])` → one item, `category: 'cafe'`,
-  `distance_m` = `distanceMetres(point, item.place)`.
-(`parseCatalogue(raw: unknown): Place[]` is the exported Zod loader the module calls at load time.)
-
-### 3. Name lookup — backend
-Files: `backend/src/modules/places/places.service.ts`.
-Tests (`places.service.test.ts`, with a small injected catalogue via constructor arg `places?: readonly Place[]`,
-default = the real `PLACES`):
+### 2. Catalogue + name lookup: backend
+Files: `backend/src/modules/assistant/assistant-places.ts`, `osm-pois.json`, `index.ts` (export only).
+Tests (`backend/tests/unit/assistant/assistant-places.test.ts`):
+- `accepts a valid catalogue` · `parseOsmCatalogue({ places: [valid cafe] })` → 1 place.
+- `rejects a malformed catalogue` · each of: empty name; `category: 'bar'`; `category: 'hospital'` (not an OSM category);
+  latitude 62.5; id `x-1` (not `osm-(node|way)-N`); duplicate id → throws.
+- `bundled file is valid` · `new AssistantPlaces(new PlacesService())` constructs; ≥1 place in each of grocery, cafe, kiosk,
+  sights from OSM; every id unique across hand-picked + OSM; all inside lat 61.40–61.56, lon 23.60–23.95.
+- `public categories are untouched` · `PLACE_CATEGORIES` equals `['transport','grocery','hospital','kindergarten']` and
+  `new PlacesService().list()` has the same 28 ids as before (guard for production).
+- `lists by category` · `list('cafe')` → only cafés; `list()` → hand-picked + OSM.
+- `nearest finds a café` · TAMK main campus point, `['cafe']` → one item, `category: 'cafe'`,
+  `distance_m = distanceMetres(point, item.place)`, `walking_minutes = walkingMinutes(distance_m)`.
+- `nearest matches the public service for old categories` · `['transport']` → equal to `PlacesService.nearest(point, ['transport'])`.
+- `nearest is closest first and skips empty categories` · injected catalogue with a café and a kiosk, ask for
+  `['cafe','kiosk','sights']` → two items ordered by distance, no `sights`.
 - `finds by name ignoring case and diacritics` · catalogue has `Hatanpää Hospital`; query `hatanpaa` → that place.
 - `exact match comes first` · `Tullikamari` and `Tullikamari Café`; query `tullikamari` → `Tullikamari` first.
-- `limits results` · 8 matches, limit 3 → 3 items.
-- `blank query finds nothing` · `'  '` → `[]`.
+- `limits results` · 8 matches, limit 3 → 3 items. `blank query finds nothing` · `'  '` → `[]`.
 
-### 4. Labels and messages from the category list — backend
-Files: `housing.recommendation.ts`, `housing.schema.ts`, `openapi.ts`, tests `housing.nearby.test.ts` (2 expected
-messages updated by test-writer), `housing.recommendation.test.ts`.
-Tests:
-- `explains a café preference` · option with a café 200 m away, `near: ['cafe']`, radius 800 → reasons contain
-  `200 m to <name> (café).`
-- `rejects an unknown preference` (existing, message updated) · `near=bar` → `Preferences must be a comma-separated list
-  of: transport, grocery, hospital, kindergarten, cafe, kiosk, sights.`
-- `requires a preference` (existing, message updated) · no `near` → `Choose at least one preference: transport,
-  grocery, hospital, kindergarten, cafe, kiosk or sights.`
-- `accepts the new categories in search` · `GET /api/listings?near=cafe,sights` parses to `['cafe','sights']`.
-- OpenAPI: `near` enum lists 7 values (existing openapi test pattern).
+### 3. Embedding uses the assistant catalogue: backend
+Files: `backend/src/modules/assistant/embedding.service.ts`, `listing-chunks.ts`, `index.ts`.
+Tests (new file `backend/tests/unit/assistant/embedding.places.test.ts`; slice-01 tests stay untouched):
+- `near line includes cafés` · `buildListingText` with nearby `[transport stop, café]` → `Near: <stop> (transport), <café> (cafe)`.
+- `near line follows the assistant order` · nearby given as `[sights, cafe, grocery]` → text order grocery, cafe, sights.
+- `embedding asks for every assistant category within range` · fake `geo.places.nearest` called with
+  `ASSISTANT_PLACE_CATEGORIES`; a café at 900 m is left out, one at 300 m is kept (`DEFAULT_NEARBY_M` = 800).
+- `listing text has no distances` · text contains neither `300` nor `m)`.
 
 ## Done
-`npm run build` and `npx vitest run` pass in `backend/`. Existing GET behaviour for the 4 old categories is unchanged.
+`npm run build` and `npx vitest run` pass in `backend/`. No existing test file is edited.
 
 ## Risks / calls to check
-- C1 (my call) Supermarkets from OSM join the existing `grocery` category, so `near=grocery` results may change (more
-  stores → more listings match). Say if `grocery` must stay hand-picked only.
-- C2 (my call) ~25 per category keeps the file small (~100 places); `nearestPlaces` is a linear scan, fine at this size.
-- C3 Overpass data quality: some names/addresses may be missing or odd; the human skim in task 1 is the only check.
-- Attribution "© OpenStreetMap contributors" must appear wherever the UI shows a place from this file (memo).
+- C1 Two catalogues now exist (public 4 categories; assistant 7). Merging them needs a separate spec that changes the API and
+  the frontend together, after approval.
+- C2 `AssistantPlaces.nearest` repeats the ~15-line loop of `nearestPlaces` instead of editing `places.model.ts`
+  (`shortcut: duplicates nearestPlaces; merge after the human approves touching the places module`).
+- C3 Overpass quality: ~20 places have only "Tampere" as address; some names are odd. The human skim is the only check.
+- C4 Attribution "© OpenStreetMap contributors" must appear wherever the UI shows a place from this file.
+- C5 Places live in code (JSON), not in a DB table, like the existing `PLACES` and campuses. Option if the human wants a
+  table: migration `assistant_places` + loader into `AssistantPlaces` at startup (needs the human to apply SQL on the shared
+  DB; the JSON would stay the reviewed source or be dropped). Decided 2026-11-24: keep in code. Why (checked with
+  CodeGraph): `PlacesService` has no route and no persisted reference; its only consumers are `HousingService.search/recommend`
+  (in-memory `nearest` per listing) and `EmbeddingService`; `list()` has no production caller. ~106 read-only rows, scanned
+  in memory. Revisit when: places need runtime editing (admin CRUD), exceed a few thousand rows, or distance filtering moves
+  into SQL (that is the real scaling limit: `HousingService.search` loads all published points and loops in JS).
+- C6 Slice 03 stores cited ids in `assistant_messages.cited_sources` (jsonb): store a title snapshot with the id, so an old
+  chat still reads correctly if a place is later removed from the file.
 
 ## For frontend (memo)
-- No change needed now. FE chips keep the 4 categories; the backend only returns `nearby` for requested categories, so
-  `isNearbyPlace` never sees the new ones unless the UI asks for them.
-- Later (if the UI adds café/kiosk/sights chips): extend FE `PLACE_CATEGORIES` in `frontend/src/lib/housing.ts` with
-  labels/colours, and show "© OpenStreetMap contributors" next to OSM places.
+- No change. No endpoint changes, no new response fields. Chips keep the 4 categories.
+- Later (slice 03): when a chat answer cites a place, show "© OpenStreetMap contributors" next to OSM places (ids start with `osm-`).

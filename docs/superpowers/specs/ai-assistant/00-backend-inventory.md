@@ -39,8 +39,10 @@ Shared input for every AI-assistant backend spec. Decisions: `docs/ideas/ai-assi
   matches). shortcut: add HNSW + `hnsw.iterative_scan` when a table passes ~10k rows.
 - LLM output never reaches SQL directly: Gemini schema (enum/min/max) → code mapper → existing Zod
   `ListingSearchQuery` → bound params via the existing `searchFilters`. Invalid fields are dropped, never guessed.
-- Places: 01b adds a one-off OSM snapshot (cafe, kiosk, sights, more grocery) to `PlacesService`; distances reuse
-  `nearestPlaces`/`distanceMetres`. Order: 01 → 01b → 02.
+- Places: 01b adds an assistant-only catalogue (hand-picked + one-off OSM snapshot: cafe, kiosk, sights, more grocery);
+  the public `PlacesService`/`PLACE_CATEGORIES` stay untouched (production, FE validators). Distances reuse `distanceMetres`.
+  Order done/planned: 01 ✔, 02 ✔, 01b next.
+- Production rule: no edits to existing endpoints/schema/validation/SQL without the human's approval; specs mark such tasks NEEDS HUMAN APPROVAL.
 - Backend stays TypeScript; no n8n, no webhooks. SDK `@google/genai` (<3.0.0). LLM rerank is v2.
 - Each spec ends with `## For frontend (memo)`: endpoints, request/response shapes, SSE events, states the UI must show.
   Opus copies those into `frontend-memo.md`.
