@@ -1,5 +1,4 @@
-import { PLACE_CATEGORIES } from '../places/places.model.js';
-import type { NearbyPlace } from '../places/places.model.js';
+import { ASSISTANT_PLACE_CATEGORIES, type AssistantNearby } from './assistant-places.js';
 
 export interface ListingRow {
   name: string;
@@ -9,14 +8,14 @@ export interface ListingRow {
   city: string;
   description: string | null;
   amenities: string[];
-  nearby: NearbyPlace[];
+  nearby: AssistantNearby[];
   campus: string | null;
 }
 
 /** The text that is embedded. Names only, never prices or distances: numbers come from tools. */
 export function buildListingText(row: ListingRow): string {
   const near = [...row.nearby].sort(
-    (a, b) => PLACE_CATEGORIES.indexOf(a.category) - PLACE_CATEGORIES.indexOf(b.category),
+    (a, b) => ASSISTANT_PLACE_CATEGORIES.indexOf(a.category) - ASSISTANT_PLACE_CATEGORIES.indexOf(b.category),
   );
   const lines = [
     row.name,

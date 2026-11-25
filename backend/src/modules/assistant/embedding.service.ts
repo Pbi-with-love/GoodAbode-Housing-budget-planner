@@ -1,18 +1,18 @@
 import { createHash } from 'node:crypto';
 import { config } from '../../config.js';
-import { DEFAULT_NEARBY_M, PLACE_CATEGORIES } from '../places/places.model.js';
+import { DEFAULT_NEARBY_M } from '../places/places.model.js';
+import { ASSISTANT_PLACE_CATEGORIES, type AssistantPlaces } from './assistant-places.js';
 import { buildListingText } from './listing-chunks.js';
 import type { GeminiClient } from './gemini.client.js';
 import type { KnowledgeChunk } from './knowledge.js';
 import type { EmbeddingRepository } from './embedding.repository.js';
-import type { PlacesService } from '../places/places.service.js';
 import type { DestinationService } from '../destination/destination.service.js';
 export class EmbeddingService {
   constructor(
     private readonly repo: EmbeddingRepository,
     private readonly gemini: GeminiClient,
     private readonly loadKnowledge: () => Promise<KnowledgeChunk[]>,
-    private readonly geo: { places: Pick<PlacesService, 'nearest'>; destinations: Pick<DestinationService, 'estimates'> },
+    private readonly geo: { places: Pick<AssistantPlaces, 'nearest'>; destinations: Pick<DestinationService, 'estimates'> },
   ) {}
   async run({ force = false }: { force?: boolean } = {}): Promise<{ embedded: number; unchanged: number; deleted: number }> {
     const model = this.gemini.embedModel;
@@ -33,7 +33,7 @@ export class EmbeddingService {
     const listingState = await this.repo.listingState();
     const listings = (await this.repo.listListingSources()).map((l) => {
       const point = { latitude: l.latitude, longitude: l.longitude };
-      const nearby = this.geo.places.nearest(point, PLACE_CATEGORIES).filter((n) => n.distance_m <= DEFAULT_NEARBY_M);
+      const nearby = this.geo.places.nearest(point, ASSISTANT_PLACE_CATEGORIES).filter((n) => n.distance_m <= DEFAULT_NEARBY_M);
       const campus = this.geo.destinations.estimates(point)[0]?.destination.display_name ?? null;
       const text = buildListingText({ ...l, nearby, campus });
       return { id: l.id, text, hash: sha(text) };

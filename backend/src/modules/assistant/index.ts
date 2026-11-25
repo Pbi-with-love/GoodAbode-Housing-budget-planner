@@ -3,6 +3,7 @@ import type postgres from 'postgres';
 import { AmenitiesRepository, AmenitiesService } from '../amenities/index.js';
 import { DestinationService } from '../destination/destination.service.js';
 import { PlacesService } from '../places/places.service.js';
+import { AssistantPlaces } from './assistant-places.js';
 import { buildAppDocs } from './app-docs.js';
 import { EmbeddingRepository } from './embedding.repository.js';
 import { EmbeddingService } from './embedding.service.js';
@@ -23,7 +24,7 @@ export function createEmbeddingService(
     new EmbeddingRepository(sql),
     createGoogleGemini(gemini),
     async () => [...(await loadFaqDir(faqDir)), ...buildAppDocs(await amenities.list())],
-    { places: new PlacesService(), destinations: new DestinationService() },
+    { places: new AssistantPlaces(new PlacesService()), destinations: new DestinationService() },
   );
 }
 
