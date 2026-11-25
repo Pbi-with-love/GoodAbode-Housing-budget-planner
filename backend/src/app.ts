@@ -18,6 +18,7 @@ import { AuthRepository, AuthService, AuthController, createAuthRouter } from '.
 import { LocalDiskStorage } from './modules/media/index.js';
 import { config } from './config.js';
 import { openApiDocument } from './openapi.js';
+import { createAssistant, createGoogleGemini } from './modules/assistant/index.js';
 
 const app = express();
 
@@ -94,6 +95,14 @@ app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
 app.use(createAmenitiesRouter(amenitiesController, authenticate));
 app.use(createUserRouter(userController, authenticate, optionalAuth));
+
+// --- Assistant (additive: owns /api/assistant/* only) ---
+const assistantGemini = config.geminiApiKey && config.geminiChatModel && config.geminiEmbedModel
+  ? createGoogleGemini({ apiKey: config.geminiApiKey, embedModel: config.geminiEmbedModel,
+      batchSize: config.embedBatchSize, chatModel: config.geminiChatModel, chatThinking: config.geminiChatThinking })
+  : null;
+app.use(createAssistant({ sql, gemini: assistantGemini, authenticate, housingService, destinationService,
+  favoritesService, budgetService, amenitiesService }));
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {

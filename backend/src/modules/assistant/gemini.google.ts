@@ -1,8 +1,10 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, type Part, type ThinkingLevel } from '@google/genai';
 import { EMBEDDING_DIM, normalize } from './gemini.client.js';
 import type { GeminiClient } from './gemini.client.js';
 
-export function createGoogleGemini(opts: { apiKey: string; embedModel: string; batchSize: number }): GeminiClient {
+export function createGoogleGemini(opts: { apiKey: string; embedModel: string; batchSize: number; chatModel?: string; chatThinking?: string }): GeminiClient {
+  const level = (opts.chatThinking ?? 'medium').toUpperCase();
+  if (!['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'].includes(level)) throw new Error(`Unknown GEMINI_CHAT_THINKING: ${opts.chatThinking}`);
   const ai = new GoogleGenAI({ apiKey: opts.apiKey });
   return {
     embedModel: opts.embedModel,
@@ -29,8 +31,26 @@ export function createGoogleGemini(opts: { apiKey: string; embedModel: string; b
       }
       return out;
     },
-    streamChat() {
-      throw new Error('streamChat is implemented in slice 03');
+    async *streamChat({ system, contents, tools, signal }) {
+      if (!opts.chatModel) throw new Error('GEMINI_CHAT_MODEL is not set (chat model)');
+      const stream = await ai.models.generateContentStream({
+        model: opts.chatModel,
+        contents,
+        config: {
+          systemInstruction: system,
+          tools: tools.length ? [{ functionDeclarations: tools }] : undefined,
+          thinkingConfig: { thinkingLevel: level as ThinkingLevel },
+          abortSignal: signal,
+        },
+      });
+      const parts: Part[] = [];
+      for await (const chunk of stream) {
+        for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+          parts.push(part);
+          if (part.text && !part.thought) yield { type: 'text', text: part.text };
+        }
+      }
+      yield { type: 'done', content: { role: 'model', parts } };
     },
   };
 }

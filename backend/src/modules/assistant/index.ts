@@ -1,5 +1,18 @@
 import { join } from 'node:path';
+import type { Router } from 'express';
 import type postgres from 'postgres';
+import type { createAuthMiddleware } from '../../middleware/authenticate.js';
+import type { BudgetService } from '../budget/budget.service.js';
+import type { FavoritesService } from '../favorites/favorites.service.js';
+import type { HousingService } from '../housing/housing.service.js';
+import { createAssistantRouter } from './assistant.routes.js';
+import { ChatController } from './chat.controller.js';
+import { ChatService } from './chat.service.js';
+import { createToolRunner } from './chat-tools.js';
+import { ConversationRepository } from './conversation.repository.js';
+import type { GeminiClient } from './gemini.client.js';
+import { RetrievalRepository } from './retrieval.repository.js';
+import { RetrievalService } from './retrieval.service.js';
 import { AmenitiesRepository, AmenitiesService } from '../amenities/index.js';
 import { DestinationService } from '../destination/destination.service.js';
 import { PlacesService } from '../places/places.service.js';
@@ -28,8 +41,41 @@ export function createEmbeddingService(
   );
 }
 
-export { RetrievalService } from './retrieval.service.js';
-export { RetrievalRepository } from './retrieval.repository.js';
+export { RetrievalService, RetrievalRepository };
 export { fuseRrf } from './retrieval.model.js';
 export type { RetrievalHit, ListingHit, KnowledgeHit, RetrievalInput, RetrievalFilters } from './retrieval.model.js';
 export { mapListingFilters, type DroppedFilter } from './listing-filters.js';
+
+export { createAssistantRouter, ChatService, ConversationRepository, createGoogleGemini };
+
+/** Wires chat for app.ts. `gemini` is null when the Gemini env keys are missing: chat then answers 503. */
+export function createAssistant(deps: {
+  sql: postgres.Sql;
+  gemini: GeminiClient | null;
+  authenticate: ReturnType<typeof createAuthMiddleware>;
+  housingService: HousingService;
+  destinationService: DestinationService;
+  favoritesService: FavoritesService;
+  budgetService: BudgetService;
+  amenitiesService: AmenitiesService;
+}): Router {
+  const { gemini } = deps;
+  const places = new AssistantPlaces(new PlacesService());
+  const retrieval = gemini && new RetrievalService(new RetrievalRepository(deps.sql), gemini, gemini.embedModel);
+  const service = new ChatService(new ConversationRepository(deps.sql), gemini, (user, sources) =>
+    createToolRunner(
+      {
+        retrieval: retrieval!,
+        housing: deps.housingService,
+        destinations: deps.destinationService,
+        places,
+        favorites: deps.favoritesService,
+        budget: deps.budgetService,
+        amenityKeys: async () => (await deps.amenitiesService.list()).map((a) => a.key),
+      },
+      user,
+      sources,
+    ),
+  );
+  return createAssistantRouter(new ChatController(service), deps.authenticate);
+}
