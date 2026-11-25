@@ -102,6 +102,20 @@ describe('createGoogleGemini', () => {
       expect(events.at(-1)).toEqual({ type: 'done', content: { role: 'model', parts: [a, b] } });
     });
 
+    it('yields no text for thought-only chunks and still ends with done', async () => {
+      const thought = { thought: true, text: 'hmm' };
+      script(chunk(thought));
+      const events = await collect(chat().streamChat({ system: 's', contents: [], tools: [] }));
+      expect(events.some((e) => e.type === 'text')).toBe(false);
+      expect(events.at(-1)).toMatchObject({ type: 'done', content: { role: 'model', parts: [thought] } });
+    });
+
+    it('passes finishReason through on done', async () => {
+      script({ candidates: [{ content: { parts: [{ thought: true, text: 'x' }] }, finishReason: 'MAX_TOKENS' }] });
+      const events = await collect(chat().streamChat({ system: 's', contents: [], tools: [] }));
+      expect(events.at(-1)).toEqual({ type: 'done', content: { role: 'model', parts: [{ thought: true, text: 'x' }] }, finishReason: 'MAX_TOKENS' });
+    });
+
     it('without chatModel throws', async () => {
       const g = chat({ chatModel: undefined });
       await expect(async () => collect(g.streamChat({ system: 's', contents: [], tools: [] }))).rejects.toThrow(/chat model/i);
