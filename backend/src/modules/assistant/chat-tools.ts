@@ -125,6 +125,8 @@ export function createToolRunner(deps: ToolDeps, user: { id: string; role: Role 
       return await deps.housing.getVisible(id, user);
     } catch (e) {
       if (e instanceof AppError) return undefined;
+      // Postgres rejects a non-UUID id the model made up; that is a bad id, not an outage.
+      if ((e as { code?: string }).code === '22P02' || /invalid input syntax for type uuid/.test(String((e as Error).message))) return undefined;
       throw e;
     }
   };

@@ -89,8 +89,9 @@ export class ChatService {
       return { user: who, conversation: conversation!, text: question.content, user_message_id: null, history: recent };
     }
 
-    const text = message!.replace(/\s+/g, ' ');
-    conversation ??= await this.repo.create(user.id, text.length > 60 ? text.slice(0, 59) + '…' : text);
+    const text = message!;
+    const title = text.replace(/\s+/g, ' ');
+    conversation ??= await this.repo.create(user.id, title.length > 60 ? title.slice(0, 59) + '…' : title);
     const history = await this.repo.recentMessages(conversation.id, HISTORY);
     const saved = await this.repo.addMessage(conversation.id, { role: 'user', content: text, tool_calls: [], cited_sources: [], status: 'complete' });
     return { user: who, conversation, text, user_message_id: saved.id, history };
