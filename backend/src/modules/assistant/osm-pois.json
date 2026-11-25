@@ -595,14 +595,6 @@
    "address": "Mariankatu 40, Tampere"
   },
   {
-   "id": "osm-way-134461794",
-   "name": "Vuorineuvos Emil Aaltosen muistomerkki",
-   "category": "sights",
-   "latitude": 61.50221,
-   "longitude": 23.78042,
-   "address": "Tampere"
-  },
-  {
    "id": "osm-node-4868406530",
    "name": "Muumimuseo",
    "category": "sights",
@@ -643,20 +635,52 @@
    "address": "Tampere"
   },
   {
-   "id": "osm-way-136018916",
-   "name": "Lauri Viidan syntymäkoti",
-   "category": "sights",
-   "latitude": 61.50212,
-   "longitude": 23.71538,
-   "address": "Pispalanharju 31, Tampere"
-  },
-  {
    "id": "osm-node-853918732",
    "name": "Lauri Viita -museo",
    "category": "sights",
    "latitude": 61.50396,
    "longitude": 23.71041,
    "address": "Portaanpää 8, Tampere"
+  },
+  {
+   "id": "osm-way-680725378",
+   "name": "Näsinneula",
+   "category": "sights",
+   "latitude": 61.50497,
+   "longitude": 23.74329,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-way-1218752643",
+   "name": "Pyynikin näkötorni",
+   "category": "sights",
+   "latitude": 61.49638,
+   "longitude": 23.73196,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-way-88874701",
+   "name": "Tampereen tuomiokirkko",
+   "category": "sights",
+   "latitude": 61.50252,
+   "longitude": 23.76983,
+   "address": "Tuomiokirkonkatu 3, Tampere"
+  },
+  {
+   "id": "osm-way-88027718",
+   "name": "Tampere-talo",
+   "category": "sights",
+   "latitude": 61.49589,
+   "longitude": 23.78236,
+   "address": "Yliopistonkatu 55, Tampere"
+  },
+  {
+   "id": "osm-relation-13384500",
+   "name": "Finlayson",
+   "category": "sights",
+   "latitude": 61.50193,
+   "longitude": 23.75545,
+   "address": "Tampere"
   }
  ]
 }
