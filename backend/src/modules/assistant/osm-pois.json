@@ -1,0 +1,662 @@
+{
+ "source": "© OpenStreetMap contributors (ODbL), via Overpass API",
+ "fetched_at": "2026-11-25",
+ "places": [
+  {
+   "id": "osm-node-8412631724",
+   "name": "Prisma (Hämeenkatu)",
+   "category": "grocery",
+   "latitude": 61.49732,
+   "longitude": 23.75806,
+   "address": "Hämeenkatu 21, Tampere"
+  },
+  {
+   "id": "osm-node-3295628523",
+   "name": "Lidl (Hallituskatu)",
+   "category": "grocery",
+   "latitude": 61.49647,
+   "longitude": 23.75627,
+   "address": "Hallituskatu 14, Tampere"
+  },
+  {
+   "id": "osm-node-826055771",
+   "name": "K-Supermarket (Kuninkaankatu)",
+   "category": "grocery",
+   "latitude": 61.49939,
+   "longitude": 23.75606,
+   "address": "Kuninkaankatu 14-16, Tampere"
+  },
+  {
+   "id": "osm-node-9135406865",
+   "name": "K-Supermarket (Hämeenkatu)",
+   "category": "grocery",
+   "latitude": 61.49859,
+   "longitude": 23.76973,
+   "address": "Hämeenkatu 4, Tampere"
+  },
+  {
+   "id": "osm-node-4938693261",
+   "name": "Lidl (Finlaysoninkatu)",
+   "category": "grocery",
+   "latitude": 61.50215,
+   "longitude": 23.75837,
+   "address": "Finlaysoninkatu 7, Tampere"
+  },
+  {
+   "id": "osm-node-1224551916",
+   "name": "Lidl (Rautatienkatu)",
+   "category": "grocery",
+   "latitude": 61.50007,
+   "longitude": 23.77161,
+   "address": "Rautatienkatu 21, Tampere"
+  },
+  {
+   "id": "osm-node-5838518229",
+   "name": "K-Supermarket (Vuolteenkatu)",
+   "category": "grocery",
+   "latitude": 61.49334,
+   "longitude": 23.76796,
+   "address": "Vuolteenkatu 1, Tampere"
+  },
+  {
+   "id": "osm-node-872093166",
+   "name": "Cake House Café",
+   "category": "cafe",
+   "latitude": 61.49738,
+   "longitude": 23.76198,
+   "address": "Keskustori 1, Tampere"
+  },
+  {
+   "id": "osm-node-3825159496",
+   "name": "Fazer Café Tampere",
+   "category": "cafe",
+   "latitude": 61.49771,
+   "longitude": 23.76283,
+   "address": "Hämeenkatu 15, Tampere"
+  },
+  {
+   "id": "osm-node-14399684954",
+   "name": "Kahvila Laikku",
+   "category": "cafe",
+   "latitude": 61.49876,
+   "longitude": 23.76206,
+   "address": "Keskustori 4, Tampere"
+  },
+  {
+   "id": "osm-node-850325856",
+   "name": "Kaffila",
+   "category": "cafe",
+   "latitude": 61.49672,
+   "longitude": 23.76034,
+   "address": "Aleksis Kiven katu 11, Tampere"
+  },
+  {
+   "id": "osm-node-2935875698",
+   "name": "Panttitalon vohvelikahvila",
+   "category": "cafe",
+   "latitude": 61.49918,
+   "longitude": 23.75788,
+   "address": "Puutarhakatu 11, Tampere"
+  },
+  {
+   "id": "osm-node-13997708795",
+   "name": "Kahvila-ravintola Viistokatu",
+   "category": "cafe",
+   "latitude": 61.49961,
+   "longitude": 23.7587,
+   "address": "Aleksis Kiven katu 14-16, Tampere"
+  },
+  {
+   "id": "osm-node-12568598929",
+   "name": "Pyymäen Aira",
+   "category": "cafe",
+   "latitude": 61.49828,
+   "longitude": 23.76594,
+   "address": "Hämeenkatu 14, Tampere"
+  },
+  {
+   "id": "osm-node-13414083369",
+   "name": "Pella's cafe & bakery",
+   "category": "cafe",
+   "latitude": 61.49859,
+   "longitude": 23.7658,
+   "address": "Koskikatu 7, Tampere"
+  },
+  {
+   "id": "osm-node-4803790621",
+   "name": "Koskilinnan kahvikauppa",
+   "category": "cafe",
+   "latitude": 61.49755,
+   "longitude": 23.76619,
+   "address": "Hatanpään valtatie 2B, Tampere"
+  },
+  {
+   "id": "osm-node-9792346039",
+   "name": "Kunkun lounaskahvila",
+   "category": "cafe",
+   "latitude": 61.49932,
+   "longitude": 23.75634,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-846469862",
+   "name": "Karalis",
+   "category": "cafe",
+   "latitude": 61.49958,
+   "longitude": 23.75669,
+   "address": "Kuninkaankatu 15, Tampere"
+  },
+  {
+   "id": "osm-node-12977018448",
+   "name": "Kahvila Leena",
+   "category": "cafe",
+   "latitude": 61.49892,
+   "longitude": 23.7556,
+   "address": "Puutarhakatu 17, Tampere"
+  },
+  {
+   "id": "osm-node-11746794051",
+   "name": "Kahvisalonki (Satakunnankatu)",
+   "category": "cafe",
+   "latitude": 61.50048,
+   "longitude": 23.75822,
+   "address": "Satakunnankatu 19, Tampere"
+  },
+  {
+   "id": "osm-node-14001718642",
+   "name": "Kahvila Lempi",
+   "category": "cafe",
+   "latitude": 61.50002,
+   "longitude": 23.76606,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-896600877",
+   "name": "Coffee House",
+   "category": "cafe",
+   "latitude": 61.49808,
+   "longitude": 23.76805,
+   "address": "Hämeenkatu 9, Tampere"
+  },
+  {
+   "id": "osm-node-3896296278",
+   "name": "Pala Café",
+   "category": "cafe",
+   "latitude": 61.5011,
+   "longitude": 23.75932,
+   "address": "Itäinenkatu 9, Tampere"
+  },
+  {
+   "id": "osm-node-4803788624",
+   "name": "Thé Hidden",
+   "category": "cafe",
+   "latitude": 61.49634,
+   "longitude": 23.76817,
+   "address": "Hatanpään valtatie 6, Tampere"
+  },
+  {
+   "id": "osm-way-89322096",
+   "name": "Vohvelikahvila",
+   "category": "cafe",
+   "latitude": 61.50059,
+   "longitude": 23.76704,
+   "address": "Ojakatu 2, Tampere"
+  },
+  {
+   "id": "osm-node-9083893226",
+   "name": "Opetuskahvila Nauha's",
+   "category": "cafe",
+   "latitude": 61.49797,
+   "longitude": 23.75254,
+   "address": "Hämeenpuisto 27, Tampere"
+  },
+  {
+   "id": "osm-node-9715828869",
+   "name": "Arnolds",
+   "category": "cafe",
+   "latitude": 61.49541,
+   "longitude": 23.76824,
+   "address": "Hatanpään valtatie 1, Tampere"
+  },
+  {
+   "id": "osm-node-3921671083",
+   "name": "Pyymäen Oma",
+   "category": "cafe",
+   "latitude": 61.49755,
+   "longitude": 23.77,
+   "address": "Tuomiokirkonkatu 32, Tampere"
+  },
+  {
+   "id": "osm-node-4805656522",
+   "name": "RetroStella",
+   "category": "cafe",
+   "latitude": 61.49742,
+   "longitude": 23.77003,
+   "address": "Verkatehtaankatu 9, Tampere"
+  },
+  {
+   "id": "osm-node-533711728",
+   "name": "Kahvila Runo",
+   "category": "cafe",
+   "latitude": 61.50108,
+   "longitude": 23.76733,
+   "address": "Ojakatu 3, Tampere"
+  },
+  {
+   "id": "osm-node-4805664822",
+   "name": "Kahvisalonki (Tuomiokirkonkatu)",
+   "category": "cafe",
+   "latitude": 61.49707,
+   "longitude": 23.77022,
+   "address": "Tuomiokirkonkatu 34, Tampere"
+  },
+  {
+   "id": "osm-node-10250582162",
+   "name": "Espresso House (Hämeenkatu)",
+   "category": "cafe",
+   "latitude": 61.49859,
+   "longitude": 23.77026,
+   "address": "Hämeenkatu 4, Tampere"
+  },
+  {
+   "id": "osm-node-867612085",
+   "name": "Kioski Centre 24h",
+   "category": "kiosk",
+   "latitude": 61.49742,
+   "longitude": 23.76014,
+   "address": "Keskustori, Tampere"
+  },
+  {
+   "id": "osm-node-894853324",
+   "name": "R-Kioski (Keskustori)",
+   "category": "kiosk",
+   "latitude": 61.49769,
+   "longitude": 23.76232,
+   "address": "Keskustori 1, Tampere"
+  },
+  {
+   "id": "osm-node-867612130",
+   "name": "Keskustorin Ellari",
+   "category": "kiosk",
+   "latitude": 61.49734,
+   "longitude": 23.75983,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-9081775233",
+   "name": "R-Kioski (Hämeenkatu)",
+   "category": "kiosk",
+   "latitude": 61.49764,
+   "longitude": 23.7574,
+   "address": "Hämeenkatu 20, Tampere"
+  },
+  {
+   "id": "osm-node-850326258",
+   "name": "R-Kioski (Hatanpään valtatie)",
+   "category": "kiosk",
+   "latitude": 61.49734,
+   "longitude": 23.76659,
+   "address": "Hatanpään valtatie 2, Tampere"
+  },
+  {
+   "id": "osm-way-1424287107",
+   "name": "R-Kioski (Rautatienkatu)",
+   "category": "kiosk",
+   "latitude": 61.49845,
+   "longitude": 23.77315,
+   "address": "Rautatienkatu 25, Tampere"
+  },
+  {
+   "id": "osm-node-13969271461",
+   "name": "Terassikioski",
+   "category": "kiosk",
+   "latitude": 61.50306,
+   "longitude": 23.7549,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-14150079666",
+   "name": "T Kioski",
+   "category": "kiosk",
+   "latitude": 61.50009,
+   "longitude": 23.78001,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-2432261375",
+   "name": "R-Kioski (Kyllikinkatu)",
+   "category": "kiosk",
+   "latitude": 61.5025,
+   "longitude": 23.77918,
+   "address": "Kyllikinkatu 11, Tampere"
+  },
+  {
+   "id": "osm-way-124181892",
+   "name": "Koskiaukion Hodari",
+   "category": "kiosk",
+   "latitude": 61.50448,
+   "longitude": 23.74314,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-way-124181874",
+   "name": "Koskiaukion jäätelökioski",
+   "category": "kiosk",
+   "latitude": 61.50463,
+   "longitude": 23.74309,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-10173933333",
+   "name": "R-Kioski (Lapinniemenranta)",
+   "category": "kiosk",
+   "latitude": 61.51099,
+   "longitude": 23.77353,
+   "address": "Lapinniemenranta 12, Tampere"
+  },
+  {
+   "id": "osm-way-1499810216",
+   "name": "Viinikan lankarullakioski",
+   "category": "kiosk",
+   "latitude": 61.48703,
+   "longitude": 23.78391,
+   "address": "Ahlmanintie 23b, Tampere"
+  },
+  {
+   "id": "osm-node-885718497",
+   "name": "R-Kioski (Sammonkatu)",
+   "category": "kiosk",
+   "latitude": 61.49702,
+   "longitude": 23.79811,
+   "address": "Sammonkatu 26, Tampere"
+  },
+  {
+   "id": "osm-node-2169184005",
+   "name": "Rauhaniemen uimarannan kioski",
+   "category": "kiosk",
+   "latitude": 61.51517,
+   "longitude": 23.78602,
+   "address": "Rauhaniementie 23b, Tampere"
+  },
+  {
+   "id": "osm-node-6903756278",
+   "name": "R-Kioski (Kuntokatu)",
+   "category": "kiosk",
+   "latitude": 61.50484,
+   "longitude": 23.81422,
+   "address": "Kuntokatu 2, Tampere"
+  },
+  {
+   "id": "osm-node-931899617",
+   "name": "R-Kioski (Nuolialantie)",
+   "category": "kiosk",
+   "latitude": 61.47083,
+   "longitude": 23.73183,
+   "address": "Nuolialantie 52, Tampere"
+  },
+  {
+   "id": "osm-node-14091324778",
+   "name": "Saarishop",
+   "category": "kiosk",
+   "latitude": 61.48484,
+   "longitude": 23.69814,
+   "address": "Viikinsaari, Tampere"
+  },
+  {
+   "id": "osm-node-1463813199",
+   "name": "Katin Kioski",
+   "category": "kiosk",
+   "latitude": 61.49854,
+   "longitude": 23.83792,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-13586884077",
+   "name": "R-Kioski (Peltolamminkatu)",
+   "category": "kiosk",
+   "latitude": 61.45512,
+   "longitude": 23.75804,
+   "address": "Peltolamminkatu 10, Tampere"
+  },
+  {
+   "id": "osm-node-862428910",
+   "name": "R-Kioski (Pispalan valtatie)",
+   "category": "kiosk",
+   "latitude": 61.50798,
+   "longitude": 23.67019,
+   "address": "Pispalan valtatie 131, Tampere"
+  },
+  {
+   "id": "osm-node-3089651778",
+   "name": "Helin kioski",
+   "category": "kiosk",
+   "latitude": 61.47335,
+   "longitude": 23.84963,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-521892306",
+   "name": "R-Kioski (Possijärvenkatu)",
+   "category": "kiosk",
+   "latitude": 61.51797,
+   "longitude": 23.66267,
+   "address": "Possijärvenkatu 3, Tampere"
+  },
+  {
+   "id": "osm-node-11947679019",
+   "name": "R-Kioski (Keskisenkatu)",
+   "category": "kiosk",
+   "latitude": 61.47342,
+   "longitude": 23.87401,
+   "address": "Keskisenkatu 5, Tampere"
+  },
+  {
+   "id": "osm-node-9776622224",
+   "name": "R-Kioski (Mäentakusenkatu)",
+   "category": "kiosk",
+   "latitude": 61.49719,
+   "longitude": 23.89051,
+   "address": "Mäentakusenkatu 1, Tampere"
+  },
+  {
+   "id": "osm-node-1242390704",
+   "name": "Vakoilumuseo",
+   "category": "sights",
+   "latitude": 61.5011,
+   "longitude": 23.76102,
+   "address": "Satakunnankatu 18, Tampere"
+  },
+  {
+   "id": "osm-node-11659822614",
+   "name": "Roof Walk Finlayson Area",
+   "category": "sights",
+   "latitude": 61.50115,
+   "longitude": 23.76129,
+   "address": "Satakunnankatu 18A, Tampere"
+  },
+  {
+   "id": "osm-way-87221901",
+   "name": "Työväenmuseo Werstas",
+   "category": "sights",
+   "latitude": 61.50149,
+   "longitude": 23.75931,
+   "address": "Väinö Linnan aukio 8, Tampere"
+  },
+  {
+   "id": "osm-node-849122855",
+   "name": "Vapaudenpatsas",
+   "category": "sights",
+   "latitude": 61.49745,
+   "longitude": 23.75208,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-14378088722",
+   "name": "Suomen Nyrkkeilymuseo",
+   "category": "sights",
+   "latitude": 61.49496,
+   "longitude": 23.75351,
+   "address": "Hämeenpuisto 39, Tampere"
+  },
+  {
+   "id": "osm-node-611053262",
+   "name": "Idänsuhteiden museo Nootti",
+   "category": "sights",
+   "latitude": 61.49569,
+   "longitude": 23.7518,
+   "address": "Hämeenpuisto 28, Tampere"
+  },
+  {
+   "id": "osm-way-23704451",
+   "name": "Museokeskus Vapriikki",
+   "category": "sights",
+   "latitude": 61.50297,
+   "longitude": 23.76029,
+   "address": "Alaverstaanraitti 5, Tampere"
+  },
+  {
+   "id": "osm-node-1242390702",
+   "name": "Mediamuseo Rupriikki",
+   "category": "sights",
+   "latitude": 61.50302,
+   "longitude": 23.76042,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-693196939",
+   "name": "Höyryveturi numero 315 \"Pikku-Rusko\"",
+   "category": "sights",
+   "latitude": 61.50341,
+   "longitude": 23.7615,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-way-93350124",
+   "name": "Hiekan taidemuseo",
+   "category": "sights",
+   "latitude": 61.49778,
+   "longitude": 23.74852,
+   "address": "Pirkankatu 6, Tampere"
+  },
+  {
+   "id": "osm-node-860739032",
+   "name": "Tallipiha",
+   "category": "sights",
+   "latitude": 61.50336,
+   "longitude": 23.75455,
+   "address": "Kuninkaankatu 4, Tampere"
+  },
+  {
+   "id": "osm-node-3655924158",
+   "name": "Museo Milavida",
+   "category": "sights",
+   "latitude": 61.50404,
+   "longitude": 23.75249,
+   "address": "Milavidanrinne 8, Tampere"
+  },
+  {
+   "id": "osm-way-247930891",
+   "name": "Kuralan porttipylväät - Amurin työläiskorttelin muistomerkki",
+   "category": "sights",
+   "latitude": 61.50131,
+   "longitude": 23.74723,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-way-248340321",
+   "name": "Höyrylaiva Kurun haaksirikon muistomerkki",
+   "category": "sights",
+   "latitude": 61.5043,
+   "longitude": 23.75101,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-way-93350227",
+   "name": "Tampereen taidemuseo",
+   "category": "sights",
+   "latitude": 61.49859,
+   "longitude": 23.74375,
+   "address": "Puutarhakatu 34, Tampere"
+  },
+  {
+   "id": "osm-way-1460071257",
+   "name": "Amurin työläismuseokortteli",
+   "category": "sights",
+   "latitude": 61.49914,
+   "longitude": 23.74343,
+   "address": "Satakunnankatu 49, Tampere"
+  },
+  {
+   "id": "osm-node-3978082316",
+   "name": "Emil Aaltosen museo",
+   "category": "sights",
+   "latitude": 61.49262,
+   "longitude": 23.74554,
+   "address": "Mariankatu 40, Tampere"
+  },
+  {
+   "id": "osm-way-134461794",
+   "name": "Vuorineuvos Emil Aaltosen muistomerkki",
+   "category": "sights",
+   "latitude": 61.50221,
+   "longitude": 23.78042,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-4868406530",
+   "name": "Muumimuseo",
+   "category": "sights",
+   "latitude": 61.49607,
+   "longitude": 23.7829,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-way-247920267",
+   "name": "Lokomon höyryvasara",
+   "category": "sights",
+   "latitude": 61.48696,
+   "longitude": 23.76679,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-10087202868",
+   "name": "Hatanpään kartano",
+   "category": "sights",
+   "latitude": 61.48338,
+   "longitude": 23.75085,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-562719942",
+   "name": "Nimikallio",
+   "category": "sights",
+   "latitude": 61.4951,
+   "longitude": 23.72668,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-node-2415312884",
+   "name": "Haulinkallio",
+   "category": "sights",
+   "latitude": 61.49477,
+   "longitude": 23.72261,
+   "address": "Tampere"
+  },
+  {
+   "id": "osm-way-136018916",
+   "name": "Lauri Viidan syntymäkoti",
+   "category": "sights",
+   "latitude": 61.50212,
+   "longitude": 23.71538,
+   "address": "Pispalanharju 31, Tampere"
+  },
+  {
+   "id": "osm-node-853918732",
+   "name": "Lauri Viita -museo",
+   "category": "sights",
+   "latitude": 61.50396,
+   "longitude": 23.71041,
+   "address": "Portaanpää 8, Tampere"
+  }
+ ]
+}
