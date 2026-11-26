@@ -11,7 +11,8 @@ here is **Open**: ask through grill.md, never assume.
 - English only.
 
 ## Architecture (settled)
-- Real LLM with RAG. Chat model is **not chosen yet**: read it from `.env`. Provider: Gemini API (free tier).
+- Real LLM with RAG. Chat: `gpt-6-luna` on the Hostinger AI Router (OpenAI-compatible, model id from `.env`).
+  Gemini API is used only for embeddings.
 - LLM runs only in the backend, in a new module `assistant`. API key only in `backend/.env`.
 - Tools = **in-process function calling** that call existing services (HousingService, DestinationService, places,
   favorites…). Not a real MCP server. Tool schemas are plain JSON schema so an MCP wrapper can be added later.
@@ -45,8 +46,8 @@ here is **Open**: ask through grill.md, never assume.
   the future social-media messages. Per message: role, content, tool calls + args, cited source ids. Users can rename
   and delete conversations; deleting the account deletes them. Kept indefinitely.
 - Chat requires login. Quick match works for guests and stores nothing.
-- Gemini free tier quota: Gemini cuts off by itself, no billing risk. No app-side per-user limit and **no special
-  error message** is needed for quota errors. Design for 1–2 LLM calls per message where possible.
+- Chat runs on prepaid Hostinger AI Router credits (spend limits are set on the key). Provider errors show the
+  generic "could not answer" message. Design for 1–2 LLM calls per message where possible.
 - Suggested starter questions include "Compare my saved homes" → a read-only favorites tool is allowed.
 
 ## Quick match + AI
@@ -59,9 +60,9 @@ here is **Open**: ask through grill.md, never assume.
 - Tools are read-only; scores come from the formula, never from the LLM.
 - Runtime grounding check without extra LLM calls: every price, distance and listing id in an answer must appear in
   the tool results of that turn; anything else is removed.
-- Never send the user's email, phone or real name to Gemini. The page shows: "Messages are processed by Google Gemini;
-  don't share personal details." (free tier content may be used by Google).
-- Tests never call Gemini: the client is injected and faked.
+- Never send the user's email, phone or real name to the chat model or Gemini. The page shows: "Messages are
+  processed by an external AI service (Hostinger AI Router); don't share personal details."
+- Tests never call a model API: the clients are injected and faked.
 
 ## Eval
 - ~30 golden questions with expected sources / listings, including prompt-injection cases. Measures: right

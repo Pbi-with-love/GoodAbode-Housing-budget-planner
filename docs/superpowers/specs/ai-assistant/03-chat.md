@@ -1,4 +1,5 @@
 # AI assistant, slice 03: chat (tools, SSE, history) — backend
+> Superseded in part by spec 07 (chat model and message format).
 
 Date: 2026-11-25 · Side: backend only · Source of truth: `docs/ideas/ai-assistant.md`, shared names:
 `00-backend-inventory.md`. Depends on 01 (tables, `GeminiClient`), 01b (`AssistantPlaces`, merged), 02
