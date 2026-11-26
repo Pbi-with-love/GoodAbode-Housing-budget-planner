@@ -261,7 +261,7 @@ describe('ChatService.run', () => {
     expect(t.names()).not.toContain('done');
     expect(t.names()).not.toContain('error');
     expect(t.stored()[0]).toMatchObject({ status: 'stopped', content: 'One. ' });
-    expect(t.gemini.chatRequests[0]!.signal).toBe(ctl.signal);
+    expect(t.gemini.chatRequests[0]!.signal!.aborted).toBe(true);
   });
 
   it('sends recent history with sources', async () => {
