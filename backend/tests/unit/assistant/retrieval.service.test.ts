@@ -7,7 +7,7 @@ vi.mock('../../../src/infrastructure/redis.js', () => ({
 
 const { redisClient } = await import('../../../src/infrastructure/redis.js');
 const { RetrievalService } = await import('../../../src/modules/assistant/retrieval/retrieval.service.js');
-const { fakeGemini } = await import('./fake-gemini.js');
+const { fakeEmbedder } = await import('./fake-embedder.js');
 
 const L = (id: string) => ({ listing_id: id, title: `T${id}`, content: `c${id}` });
 const K = (id: string) => ({ chunk_id: id, title: `T${id}`, heading: null, url: null, content: `c${id}` });
@@ -19,10 +19,10 @@ function setup() {
     knowledgeText: vi.fn().mockResolvedValue([]),
     knowledgeVector: vi.fn().mockResolvedValue([]),
   };
-  const gemini = fakeGemini('m1');
-  const embed = vi.spyOn(gemini, 'embed');
-  const svc = new RetrievalService(repo as any, gemini, 'm1');
-  return { repo, gemini, embed, svc };
+  const embedder = fakeEmbedder('m1');
+  const embed = vi.spyOn(embedder, 'embed');
+  const svc = new RetrievalService(repo as any, embedder, 'm1');
+  return { repo, embedder, embed, svc };
 }
 
 const key = (norm: string) => 'assistant:qemb:' + createHash('sha256').update('m1\n' + norm).digest('hex');

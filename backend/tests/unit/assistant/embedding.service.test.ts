@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { EmbeddingService as Svc } from '../../../src/modules/assistant/embedding/embedding.service.js';
 import type { KnowledgeChunk } from '../../../src/modules/assistant/embedding/knowledge.js';
-import { fakeGemini } from './fake-gemini.js';
+import { fakeEmbedder } from './fake-embedder.js';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const listing = (n: number) => ({
@@ -41,9 +41,9 @@ async function setup(opts: { listings?: number; knowledge?: KnowledgeChunk[]; mo
     Array.from({ length: opts.listings ?? 3 }, (_, i) => listing(i + 1)),
     opts.kstate,
   );
-  const gemini = fakeGemini(opts.model ?? 'm-embed');
-  const service: Svc = new EmbeddingService(repo as any, gemini, async () => opts.knowledge ?? [], geo as any);
-  return { service, repo, lstate, gemini };
+  const embedder = fakeEmbedder(opts.model ?? 'm-embed');
+  const service: Svc = new EmbeddingService(repo as any, embedder, async () => opts.knowledge ?? [], geo as any);
+  return { service, repo, lstate, embedder };
 }
 
 afterEach(() => {
@@ -51,63 +51,63 @@ afterEach(() => {
   vi.resetModules();
 });
 
-const embeddedTexts = (g: ReturnType<typeof fakeGemini>) => g.calls.flatMap((c) => c.texts);
+const embeddedTexts = (g: ReturnType<typeof fakeEmbedder>) => g.calls.flatMap((c) => c.texts);
 
 describe('EmbeddingService.run', () => {
   it('embeds missing rows', async () => {
-    const { service, gemini } = await setup();
+    const { service, embedder } = await setup();
     const res = await service.run();
-    expect(embeddedTexts(gemini)).toHaveLength(3);
-    expect(gemini.calls.every((c) => c.task === 'RETRIEVAL_DOCUMENT')).toBe(true);
+    expect(embeddedTexts(embedder)).toHaveLength(3);
+    expect(embedder.calls.every((c) => c.task === 'RETRIEVAL_DOCUMENT')).toBe(true);
     expect(res.embedded).toBe(3);
   });
 
   it('skips unchanged rows', async () => {
-    const { service, gemini } = await setup();
+    const { service, embedder } = await setup();
     await service.run();
-    gemini.calls.length = 0;
+    embedder.calls.length = 0;
     const res = await service.run();
-    expect(gemini.calls).toHaveLength(0);
+    expect(embedder.calls).toHaveLength(0);
     expect(res).toMatchObject({ embedded: 0, unchanged: 3 });
   });
 
   it('re-embeds when text changes', async () => {
-    const { service, gemini, lstate } = await setup();
+    const { service, embedder, lstate } = await setup();
     await service.run();
-    gemini.calls.length = 0;
+    embedder.calls.length = 0;
     lstate.set('l2', { content_hash: 'different', model: 'm-embed' });
     await service.run();
-    expect(embeddedTexts(gemini)).toHaveLength(1);
-    expect(embeddedTexts(gemini)[0]).toContain('Home 2');
+    expect(embeddedTexts(embedder)).toHaveLength(1);
+    expect(embeddedTexts(embedder)[0]).toContain('Home 2');
   });
 
   it('re-embeds when the model changes', async () => {
-    const { service, gemini, lstate } = await setup();
+    const { service, embedder, lstate } = await setup();
     await service.run();
-    gemini.calls.length = 0;
+    embedder.calls.length = 0;
     for (const [k, v] of lstate) lstate.set(k, { ...v, model: 'old' });
     await service.run();
-    expect(embeddedTexts(gemini)).toHaveLength(3);
+    expect(embeddedTexts(embedder)).toHaveLength(3);
   });
 
   it('force re-embeds everything', async () => {
-    const { service, gemini } = await setup();
+    const { service, embedder } = await setup();
     await service.run();
-    gemini.calls.length = 0;
+    embedder.calls.length = 0;
     await service.run({ force: true });
-    expect(embeddedTexts(gemini)).toHaveLength(3);
+    expect(embeddedTexts(embedder)).toHaveLength(3);
   });
 
   it('upserts after each batch', async () => {
-    const { service, repo, gemini } = await setup({ listings: 5 });
+    const { service, repo, embedder } = await setup({ listings: 5 });
     await service.run();
     expect(repo.upsertListingChunks).toHaveBeenCalledTimes(3);
 
     const second = await setup({ listings: 5 });
-    second.gemini.failOnCall = 2;
+    second.embedder.failOnCall = 2;
     await expect(second.service.run()).rejects.toThrow();
     expect(second.repo.upsertListingChunks).toHaveBeenCalledTimes(1);
-    expect(gemini.calls).toHaveLength(3);
+    expect(embedder.calls).toHaveLength(3);
   });
 
   it('deletes knowledge rows that no longer exist', async () => {

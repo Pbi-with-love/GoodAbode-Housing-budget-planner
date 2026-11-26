@@ -1,6 +1,6 @@
 import { ASSISTANT_PLACE_CATEGORIES } from '../../../src/modules/assistant/places/assistant-places.js';
 import { buildListingText } from '../../../src/modules/assistant/embedding/listing-chunks.js';
-import { fakeGemini } from './fake-gemini.js';
+import { fakeEmbedder } from './fake-embedder.js';
 
 const base = {
   name: 'Sunny Studio', housing_type: 'studio', address: 'Hämeenkatu 1', postal_code: '33100', city: 'Tampere',
@@ -46,10 +46,10 @@ describe('EmbeddingService with assistant places', () => {
     };
     const nearest = vi.fn(() => [near('Close Cafe', 'cafe', 300), near('Far Kiosk', 'kiosk', 900)]);
     const geo = { places: { nearest }, destinations: { estimates: () => [] as any[] } };
-    const gemini = fakeGemini('m');
-    await new EmbeddingService(repo as any, gemini, async () => [], geo as any).run();
+    const embedder = fakeEmbedder('m');
+    await new EmbeddingService(repo as any, embedder, async () => [], geo as any).run();
     expect(nearest).toHaveBeenCalledWith(expect.anything(), ASSISTANT_PLACE_CATEGORIES);
-    const text = gemini.calls.flatMap((c) => c.texts)[0]!;
+    const text = embedder.calls.flatMap((c) => c.texts)[0]!;
     expect(text).toContain('Close Cafe (cafe)');
     expect(text).not.toContain('Far Kiosk');
     vi.unstubAllEnvs();

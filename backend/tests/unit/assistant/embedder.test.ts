@@ -1,4 +1,4 @@
-import { normalize } from '../../../src/modules/assistant/llm/gemini.client.js';
+import { normalize } from '../../../src/modules/assistant/llm/embedder.js';
 
 describe('normalize', () => {
   it('returns a unit vector', () => {

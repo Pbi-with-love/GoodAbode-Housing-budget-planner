@@ -1,8 +1,7 @@
 const embedContent = vi.fn();
-const generateContentStream = vi.fn();
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
-    models = { embedContent, generateContentStream };
+    models = { embedContent };
   },
 }));
 
@@ -48,95 +47,5 @@ describe('createGoogleGemini', () => {
   it('rejects a count mismatch', async () => {
     embedContent.mockResolvedValue({ embeddings: [vec(1536)] });
     await expect(make().embed(['a', 'b'], 'RETRIEVAL_DOCUMENT')).rejects.toThrow();
-  });
-
-  describe('streamChat', () => {
-    const chunk = (...parts: object[]) => ({ candidates: [{ content: { parts } }] });
-    const script = (...chunks: object[]) =>
-      generateContentStream.mockImplementation(async () =>
-        (async function* () {
-          yield* chunks;
-        })(),
-      );
-    const chat = (opts: Partial<Parameters<typeof createGoogleGemini>[0]> = {}) =>
-      createGoogleGemini({ apiKey: 'k', embedModel: 'm', batchSize: 20, chatModel: 'c1', chatThinking: 'medium', ...opts });
-    const collect = async (it: AsyncIterable<any>) => {
-      const out: any[] = [];
-      for await (const e of it) out.push(e);
-      return out;
-    };
-    const tool = { name: 'search', description: 'd', parametersJsonSchema: { type: 'object' } };
-
-    beforeEach(() => {
-      generateContentStream.mockReset();
-      script();
-    });
-
-    it('sends model, system, tools, thinking and signal', async () => {
-      const signal = new AbortController().signal;
-      await collect(chat().streamChat({ system: 'sys', contents: [], tools: [tool], signal }));
-      const arg = generateContentStream.mock.calls[0]![0];
-      expect(arg.model).toBe('c1');
-      expect(arg.config.systemInstruction).toBe('sys');
-      expect(arg.config.tools[0].functionDeclarations).toEqual([tool]);
-      expect(arg.config.thinkingConfig.thinkingLevel).toBe('MEDIUM');
-      expect(arg.config.abortSignal).toBe(signal);
-    });
-
-    it('forceText keeps tools and sets function calling mode NONE', async () => {
-      await collect(chat().streamChat({ system: 's', contents: [], tools: [tool], forceText: true }));
-      const config = generateContentStream.mock.calls[0]![0].config;
-      expect(config.tools[0].functionDeclarations).toEqual([tool]);
-      expect(config.toolConfig.functionCallingConfig.mode).toBe('NONE');
-    });
-
-    it('has no toolConfig without forceText', async () => {
-      await collect(chat().streamChat({ system: 's', contents: [], tools: [tool] }));
-      expect(generateContentStream.mock.calls[0]![0].config.toolConfig).toBeUndefined();
-    });
-
-    it('omits tools when none are given', async () => {
-      await collect(chat().streamChat({ system: 's', contents: [], tools: [] }));
-      expect(generateContentStream.mock.calls[0]![0].config.tools).toBeUndefined();
-    });
-
-    it('yields text deltas without thoughts', async () => {
-      script(chunk({ thought: true, text: 'hmm' }), chunk({ text: 'Hi ' }), chunk({ text: 'there' }));
-      const events = await collect(chat().streamChat({ system: 's', contents: [], tools: [] }));
-      expect(events.filter((e) => e.type === 'text').map((e) => e.text)).toEqual(['Hi ', 'there']);
-    });
-
-    it('ends with the full model turn', async () => {
-      const a = { text: 'a', thoughtSignature: 's1' };
-      const b = { functionCall: { name: 'search', args: { query: 'x' } } };
-      script(chunk(a), chunk(b));
-      const events = await collect(chat().streamChat({ system: 's', contents: [], tools: [] }));
-      expect(events.at(-1)).toEqual({ type: 'done', content: { role: 'model', parts: [a, b] } });
-    });
-
-    it('yields no text for thought-only chunks and still ends with done', async () => {
-      const thought = { thought: true, text: 'hmm' };
-      script(chunk(thought));
-      const events = await collect(chat().streamChat({ system: 's', contents: [], tools: [] }));
-      expect(events.some((e) => e.type === 'text')).toBe(false);
-      expect(events.at(-1)).toMatchObject({ type: 'done', content: { role: 'model', parts: [thought] } });
-    });
-
-    it('passes finishReason through on done', async () => {
-      script({ candidates: [{ content: { parts: [{ thought: true, text: 'x' }] }, finishReason: 'MAX_TOKENS' }] });
-      const events = await collect(chat().streamChat({ system: 's', contents: [], tools: [] }));
-      expect(events.at(-1)).toEqual({ type: 'done', content: { role: 'model', parts: [{ thought: true, text: 'x' }] }, finishReason: 'MAX_TOKENS' });
-    });
-
-    it('without chatModel throws', async () => {
-      const g = chat({ chatModel: undefined });
-      await expect(async () => collect(g.streamChat({ system: 's', contents: [], tools: [] }))).rejects.toThrow(/chat model/i);
-      expect(generateContentStream).not.toHaveBeenCalled();
-    });
-  });
-
-  it('unknown thinking level throws at creation', () => {
-    expect(() => createGoogleGemini({ apiKey: 'k', embedModel: 'm', batchSize: 20, chatModel: 'c', chatThinking: 'extreme' })).toThrow();
-    expect(() => createGoogleGemini({ apiKey: 'k', embedModel: 'm', batchSize: 20, chatModel: 'c', chatThinking: 'HIGH' })).not.toThrow();
   });
 });
