@@ -31,7 +31,7 @@ function setup(enabled = true) {
   app.use(express.json());
   app.use(createAssistantRouter(new ChatController(service as never), createAuthMiddleware({ authenticate } as never)));
   app.use(errorHandler);
-  return { app, service };
+  return { app, service, authenticate };
 }
 const auth = { Authorization: 'Bearer good' };
 const asText = (res: any, cb: (e: Error | null, b: string) => void) => {
@@ -52,6 +52,14 @@ describe('assistant routes', () => {
       request(app).delete(`/api/assistant/conversations/${ID}`),
     ]);
     expect(codes.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
+  });
+
+  it('status needs no auth and returns the controller body', async () => {
+    const { app, authenticate } = setup(false);
+    const res = await request(app).get('/api/assistant/status');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ chat: false });
+    expect(authenticate).not.toHaveBeenCalled();
   });
 
   it('chat streams events', async () => {

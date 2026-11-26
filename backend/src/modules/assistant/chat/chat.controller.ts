@@ -9,6 +9,10 @@ const id = (req: Request) => requiredUuid(req.params.id, 'Conversation ID');
 export class ChatController {
   constructor(private readonly service: ChatService) {}
 
+  status = (_req: Request, res: Response): void => {
+    res.status(200).json({ chat: this.service.enabled });
+  };
+
   chat = async (req: Request, res: Response): Promise<void> => {
     if (!this.service.enabled) {
       // AppError has no 503 factory, so write the same { error, code } shape by hand.
