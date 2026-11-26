@@ -27,6 +27,16 @@ function setup(writableEnded: boolean) {
   return { run: () => controller.chat(req, res), res, service, signal: () => signal, finish: () => finish() };
 }
 
+describe('ChatController.status', () => {
+  it.each([true, false])('responds 200 { chat: %s } from service.enabled', (enabled) => {
+    const res: any = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+    const controller: any = new ChatController({ enabled } as never);
+    controller.status({} as never, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({ chat: enabled });
+  });
+});
+
 describe('ChatController.chat', () => {
   it('client close aborts the run', async () => {
     const t = setup(false);
