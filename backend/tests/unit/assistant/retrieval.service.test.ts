@@ -6,7 +6,7 @@ vi.mock('../../../src/infrastructure/redis.js', () => ({
 }));
 
 const { redisClient } = await import('../../../src/infrastructure/redis.js');
-const { RetrievalService } = await import('../../../src/modules/assistant/retrieval.service.js');
+const { RetrievalService } = await import('../../../src/modules/assistant/retrieval/retrieval.service.js');
 const { fakeGemini } = await import('./fake-gemini.js');
 
 const L = (id: string) => ({ listing_id: id, title: `T${id}`, content: `c${id}` });

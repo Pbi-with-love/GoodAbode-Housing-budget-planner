@@ -1,4 +1,4 @@
-import { SYSTEM_PROMPT } from '../../../src/modules/assistant/chat.prompt.js';
+import { SYSTEM_PROMPT } from '../../../src/modules/assistant/chat/chat.prompt.js';
 
 describe('SYSTEM_PROMPT', () => {
   it('tells the model to relax constraints one at a time when a search is empty', () => {

@@ -1,4 +1,4 @@
-import { GroundedText, SourceTable, numbersIn, textNumbers } from '../../../src/modules/assistant/grounding.js';
+import { GroundedText, SourceTable, numbersIn, textNumbers } from '../../../src/modules/assistant/chat/grounding.js';
 
 const NOTE = '\n\nSome details were removed because I could not verify them against our data.';
 const ID = '11111111-1111-1111-1111-111111111111';

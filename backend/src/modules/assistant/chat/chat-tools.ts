@@ -1,20 +1,20 @@
 import type { FunctionDeclaration } from '@google/genai';
-import { AppError } from '../../shared/errors.js';
-import type { BudgetService } from '../budget/budget.service.js';
-import { DestinationService } from '../destination/destination.service.js';
-import type { Commute } from '../destination/destination.model.js';
-import type { FavoritesService } from '../favorites/favorites.service.js';
-import { total, type HousingOption } from '../housing/housing.model.js';
-import { HOUSING_TYPES } from '../housing/housing.schema.js';
-import type { HousingService } from '../housing/housing.service.js';
-import { PLACE_CATEGORIES, distanceMetres, walkingMinutes } from '../places/places.model.js';
-import type { Role } from '../user/user.model.js';
-import { ASSISTANT_PLACE_CATEGORIES, type AssistantNearby, type AssistantPlace, type AssistantPlaces } from './assistant-places.js';
+import { AppError } from '../../../shared/errors.js';
+import type { BudgetService } from '../../budget/budget.service.js';
+import { DestinationService } from '../../destination/destination.service.js';
+import type { Commute } from '../../destination/destination.model.js';
+import type { FavoritesService } from '../../favorites/favorites.service.js';
+import { total, type HousingOption } from '../../housing/housing.model.js';
+import { HOUSING_TYPES } from '../../housing/housing.schema.js';
+import type { HousingService } from '../../housing/housing.service.js';
+import { PLACE_CATEGORIES, distanceMetres, walkingMinutes } from '../../places/places.model.js';
+import type { Role } from '../../user/user.model.js';
+import { ASSISTANT_PLACE_CATEGORIES, type AssistantNearby, type AssistantPlace, type AssistantPlaces } from '../places/assistant-places.js';
 import type { SourceTable } from './grounding.js';
 import type { ToolCallLog } from './chat.model.js';
-import { mapListingFilters, type DroppedFilter } from './listing-filters.js';
+import { mapListingFilters, type DroppedFilter } from '../retrieval/listing-filters.js';
 import { mapFilterListingsArgs } from './listing-search-args.js';
-import type { RetrievalService } from './retrieval.service.js';
+import type { RetrievalService } from '../retrieval/retrieval.service.js';
 
 const filterProps = {
   city: { type: 'string' },

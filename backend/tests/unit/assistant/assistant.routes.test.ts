@@ -3,8 +3,8 @@ import request from 'supertest';
 import { AppError } from '../../../src/shared/errors.js';
 import { errorHandler } from '../../../src/middleware/error-handler.js';
 import { createAuthMiddleware } from '../../../src/middleware/authenticate.js';
-import { ChatController } from '../../../src/modules/assistant/chat.controller.js';
-import { createAssistantRouter } from '../../../src/modules/assistant/assistant.routes.js';
+import { ChatController } from '../../../src/modules/assistant/chat/chat.controller.js';
+import { createAssistantRouter } from '../../../src/modules/assistant/chat/assistant.routes.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const conv = { id: ID, title: 't', created_at: 'a', updated_at: 'b' };

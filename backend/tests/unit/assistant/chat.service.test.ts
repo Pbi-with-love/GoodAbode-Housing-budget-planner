@@ -1,5 +1,5 @@
-import { ChatService } from '../../../src/modules/assistant/chat.service.js';
-import { TOOL_DECLARATIONS } from '../../../src/modules/assistant/chat-tools.js';
+import { ChatService } from '../../../src/modules/assistant/chat/chat.service.js';
+import { TOOL_DECLARATIONS } from '../../../src/modules/assistant/chat/chat-tools.js';
 import { fakeGemini } from './fake-gemini.js';
 
 const NOTE = '\n\nSome details were removed because I could not verify them against our data.';

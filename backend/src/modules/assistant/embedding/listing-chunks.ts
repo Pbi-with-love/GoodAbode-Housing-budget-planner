@@ -1,4 +1,4 @@
-import { ASSISTANT_PLACE_CATEGORIES, type AssistantNearby } from './assistant-places.js';
+import { ASSISTANT_PLACE_CATEGORIES, type AssistantNearby } from '../places/assistant-places.js';
 
 export interface ListingRow {
   name: string;

@@ -1,4 +1,4 @@
-import { mapListingFilters } from '../../../src/modules/assistant/listing-filters.js';
+import { mapListingFilters } from '../../../src/modules/assistant/retrieval/listing-filters.js';
 
 const keys = ['sauna', 'balcony'];
 const map = (a: unknown) => mapListingFilters(a, keys);

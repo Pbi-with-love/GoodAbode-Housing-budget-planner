@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { EmbeddingRepository } from '../../../src/modules/assistant/embedding.repository.js';
+import { EmbeddingRepository } from '../../../src/modules/assistant/embedding/embedding.repository.js';
 
 it('deleteKnowledgeExcept sends keys as text then casts to jsonb', async () => {
   const fn = vi.fn().mockResolvedValue([]);

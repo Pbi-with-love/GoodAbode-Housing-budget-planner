@@ -1,4 +1,4 @@
-import { openSse } from '../../../src/modules/assistant/sse.js';
+import { openSse } from '../../../src/modules/assistant/chat/sse.js';
 
 function fakeRes() {
   const log: string[] = [];

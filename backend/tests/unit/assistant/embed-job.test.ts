@@ -1,4 +1,4 @@
-import { startEmbeddingJob } from '../../../src/modules/assistant/embed-job.js';
+import { startEmbeddingJob } from '../../../src/modules/assistant/embedding/embed-job.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 

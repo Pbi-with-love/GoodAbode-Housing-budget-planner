@@ -1,4 +1,4 @@
-import { HOUSING_TYPES, ListingSearchQuery } from '../housing/housing.schema.js';
+import { HOUSING_TYPES, ListingSearchQuery } from '../../housing/housing.schema.js';
 import type { RetrievalFilters } from './retrieval.model.js';
 
 export type DroppedFilter = { field: string; value: unknown; reason: string };

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { loadFaqDir, parseFaq } from '../../../src/modules/assistant/knowledge.js';
+import { loadFaqDir, parseFaq } from '../../../src/modules/assistant/embedding/knowledge.js';
 
 const dir = fileURLToPath(new URL('../../fixtures/knowledge', import.meta.url));
 const head = (title = 'Title') => `# ${title}\n\nSources:\n- https://a.test/1\n- https://a.test/2\n\n`;

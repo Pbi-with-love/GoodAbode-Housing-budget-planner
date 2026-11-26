@@ -1,6 +1,6 @@
-import { ListingSearchQuery } from '../housing/housing.schema.js';
-import { PLACE_CATEGORIES } from '../places/places.model.js';
-import { mapListingFilters, type DroppedFilter } from './listing-filters.js';
+import { ListingSearchQuery } from '../../housing/housing.schema.js';
+import { PLACE_CATEGORIES } from '../../places/places.model.js';
+import { mapListingFilters, type DroppedFilter } from '../retrieval/listing-filters.js';
 
 const BASE = ['city', 'housing_type', 'amenities', 'min_rent', 'max_rent', 'max_total', 'bedrooms_min', 'min_size_m2', 'available_by'];
 const EXTRAS = ['destination', 'max_commute_min', 'near', 'max_nearby_m', 'within_budget', 'sort'];

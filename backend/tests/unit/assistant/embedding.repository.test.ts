@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { EmbeddingRepository } from '../../../src/modules/assistant/embedding.repository.js';
+import { EmbeddingRepository } from '../../../src/modules/assistant/embedding/embedding.repository.js';
 
 type SqlMock = ReturnType<typeof vi.fn>;
 const fakeSql = (result: unknown = []) => vi.fn().mockResolvedValue(result) as unknown as postgres.Sql;
