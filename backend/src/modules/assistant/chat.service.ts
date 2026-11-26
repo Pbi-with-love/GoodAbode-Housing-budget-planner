@@ -13,7 +13,7 @@ const HISTORY = 10;
 const MAX_ROUNDS = 3;
 const MAX_TOOL_CALLS = 5;
 const STATUS: Record<string, string> = {
-  search: 'Searching listings…',
+  search: 'Searching…',
   filter_listings: 'Filtering listings…',
   get_listings: 'Reading listing details…',
   place_distance: 'Measuring distances…',

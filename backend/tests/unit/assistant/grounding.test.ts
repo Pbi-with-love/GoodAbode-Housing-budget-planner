@@ -106,6 +106,28 @@ describe('SourceTable', () => {
     expect(t.has(3)).toBe(false);
   });
 
+  it('reuses a knowledge ref for the same document (kind + url + title)', () => {
+    const t = new SourceTable();
+    expect(t.ref('knowledge', 'c1', 'Kela', '/faq/kela')).toBe(1);
+    expect(t.ref('knowledge', 'c2', 'Kela', '/faq/kela')).toBe(1);
+    expect(t.ref('knowledge', 'c3', 'Kela', '/faq/other')).toBe(2);
+    expect(t.ref('knowledge', 'c4', 'Other title', '/faq/kela')).toBe(3);
+    expect(t.cited('[1] [1] [2] [3]').filter((c) => c.title === 'Kela' && c.url === '/faq/kela')).toEqual([
+      { n: 1, kind: 'knowledge', id: 'c1', title: 'Kela', url: '/faq/kela' },
+    ]);
+  });
+
+  it('keeps knowledge hits without url separate by id, and listings/places by id only', () => {
+    const t = new SourceTable();
+    expect(t.ref('knowledge', 'c1', 'Same')).toBe(1);
+    expect(t.ref('knowledge', 'c2', 'Same')).toBe(2);
+    expect(t.ref('knowledge', 'c1', 'Same')).toBe(1);
+    expect(t.ref('listing', 'h1', 'Same', '/listings/h1')).toBe(3);
+    expect(t.ref('listing', 'h2', 'Same', '/listings/h1')).toBe(4);
+    expect(t.ref('place', 'p1', 'Same')).toBe(5);
+    expect(t.ref('place', 'p2', 'Same')).toBe(6);
+  });
+
   it('cited returns only refs in the text, sorted', () => {
     const t = new SourceTable();
     t.ref('listing', 'h1', 'A');

@@ -82,6 +82,14 @@ describe('createToolRunner', () => {
     expect(result.results[0]).toEqual({ ref: 1, kind: 'faq', title: 'Deposits', heading: 'How much', url: '/faq/deposits', untrusted_text: 'Text' });
   });
 
+  it('FAQ chunks of the same document share one ref', async () => {
+    const { runner, deps } = setup();
+    const hit = (id: string, title: string, url: string) => ({ source: 'knowledge', chunk_id: id, title, heading: id, url, content: id, score: 1 });
+    deps.retrieval.search.mockResolvedValue([hit('c1', 'Kela', '/faq/kela'), hit('c2', 'Kela', '/faq/kela'), hit('c3', 'Kela', '/faq/other')]);
+    const { result } = await call(runner, 'search', { query: 'kela' });
+    expect(result.results.map((r: any) => r.ref)).toEqual([1, 1, 2]);
+  });
+
   it('same listing keeps its ref across tools', async () => {
     const { runner, deps } = setup();
     deps.retrieval.search.mockResolvedValue([{ source: 'listing', listing_id: 'h1', title: 'Studio h1', content: 'c', score: 1 }]);

@@ -170,7 +170,7 @@ describe('ChatService.run', () => {
     await t.answer({ message: 'find' });
     expect(t.order.indexOf('status')).toBeGreaterThan(-1);
     expect(t.order.indexOf('status')).toBeLessThan(t.order.indexOf('run'));
-    expect(t.events.find(([e]) => e === 'status')![1]).toEqual({ tool: 'search', text: 'Searching listings…' });
+    expect(t.events.find(([e]) => e === 'status')![1]).toEqual({ tool: 'search', text: 'Searching…' });
     const contents = t.gemini.chatRequests[1]!.contents;
     expect(contents.slice(-2)).toEqual([
       round1.content,

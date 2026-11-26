@@ -31,7 +31,9 @@ export class SourceTable {
   private readonly items: CitedSource[] = [];
 
   ref(kind: SourceKind, id: string, title: string, url?: string): number {
-    const found = this.items.find((s) => s.kind === kind && s.id === id);
+    const found = this.items.find(
+      (s) => s.kind === kind && (s.id === id || (kind === 'knowledge' && url != null && s.url === url && s.title === title)),
+    );
     if (found) return found.n;
     this.items.push({ n: this.items.length + 1, kind, id, title, url: url ?? null });
     return this.items.length;
