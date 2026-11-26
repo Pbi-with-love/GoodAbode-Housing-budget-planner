@@ -2,6 +2,8 @@
 
 Date 2026-11-24 · Side: backend only · Decisions: `docs/ideas/ai-assistant.md`, shared names:
 `00-backend-inventory.md` (use those names; propose changes as questions).
+> Updated 2026-11-26 to match spec 07: chat uses the OpenAI format on the Hostinger AI Router; Gemini only embeds.
+> Code paths are the current ones under `backend/src/modules/assistant/{llm,embedding,retrieval,places,chat}/`.
 
 ## Why
 Slices 02–05 (hybrid search, chat, quick match AI, eval) need listing and knowledge text stored with embeddings
@@ -10,9 +12,11 @@ the schema file (never run by agents), the Gemini client seam, the chunk builder
 
 ## Scope
 - Migration file `backend/migrations/0007_assistant.sql` (4 tables; the human applies it).
-- `GeminiClient` interface (embed now, chat-stream signature declared for slice 03), real impl with
-  `@google/genai`, a fake for tests.
-- Config/env: `GEMINI_API_KEY`, `GEMINI_EMBED_MODEL`, `GEMINI_CHAT_MODEL`, `EMBED_BATCH_SIZE`.
+- `Embedder` interface (`llm/embedder.ts`), real impl with `@google/genai` (`llm/gemini.google.ts`), a fake for tests.
+  (changed in 07: this was a Gemini client with a chat-stream signature declared for slice 03; chat is now a separate
+  `ChatModel`, see 03 and 07.)
+- Config/env: `GEMINI_API_KEY`, `GEMINI_EMBED_MODEL`, `EMBED_BATCH_SIZE`. (changed in 07: the Gemini chat-model
+  placeholder was removed; chat keys are in 06.)
 - Listing chunk builder, FAQ markdown loader + heading chunker, app-derived knowledge docs.
 - Incremental embed run (`content_hash` + model check, batches, normalized vectors), daily job, `npm run embed:run`
   / `embed:rebuild`.
@@ -41,10 +45,10 @@ From the human (2026-11-24):
 My calls (check these):
 - C1 `GEMINI_EMBED_MODEL` has no code default (no hard-coded model id); `.env.example` sets
   `gemini-embedding-001`. The job needs both key and embed model; either missing → skipped with one log line.
-- C2 `GeminiClient.embed` returns **unit vectors** (the real impl normalizes and checks length 1536), so slice 02's
+- C2 `Embedder.embed` returns **unit vectors** (the real impl normalizes and checks length 1536), so slice 02's
   query embeddings can't forget to normalize.
-- C3 Chat part of the interface is declared now (`streamChat`) with minimal types; the real impl and the fake throw
-  `Error('streamChat is implemented in slice 03')`. Slice 03 may refine the types.
+- C3 The embedding client has no chat part. (changed in 07: a `streamChat` stub was declared here for slice 03, then
+  implemented on Gemini in 03; 07 moved chat to `ChatModel` in `llm/chat-model.ts` and Gemini now only embeds.)
 - C4 `content_hash` = sha256 hex of the exact embedded text. A row is stale when missing, hash differs, or `model`
   differs from the configured model. `embed:rebuild` = `run({ force: true })`. A dimension change needs a new
   migration anyway (column type is fixed).
@@ -113,41 +117,40 @@ Tests (`migrations.test.ts` · describe `0007_assistant.sql`, text checks on com
 ### 2. Config + env — backend
 Files: `backend/src/config.ts`, `backend/.env.example`, `backend/tests/unit/config.test.ts`.
 Add `geminiApiKey: string | undefined` (empty string → undefined), `geminiEmbedModel: string | undefined`,
-`geminiChatModel: string | undefined`, `embedBatchSize: number` (default 20). `.env.example`: commented
-`# GEMINI_API_KEY=` with a note "only in backend/.env, never commit", `GEMINI_EMBED_MODEL=gemini-embedding-001`,
-`# GEMINI_CHAT_MODEL=` (chosen in slice 03), `EMBED_BATCH_SIZE=20`.
+`embedBatchSize: number` (default 20). `.env.example`: commented `# GEMINI_API_KEY=` with a note "only in
+backend/.env, never commit", `GEMINI_EMBED_MODEL=gemini-embedding-001`, `EMBED_BATCH_SIZE=20`.
+(changed in 07: a `geminiChatModel` / chat-model placeholder was added here and later removed as dead config.)
 Tests (`config.test.ts`):
-- `leaves Gemini settings undefined when unset` · DATABASE_URL only → key, embed model, chat model undefined; batch 20.
+- `leaves Gemini settings undefined when unset` · DATABASE_URL only → key and embed model undefined; batch 20.
 - `treats an empty GEMINI_API_KEY as unset` · `GEMINI_API_KEY=''` → undefined.
-- `reads the Gemini settings` · all four set (`k`, `m-embed`, `m-chat`, `7`) → same values, batch 7 (number).
+- `reads the Gemini settings` · key, embed model, batch set (`k`, `m-embed`, `7`) → same values, batch 7 (number);
+  config has no `geminiChatModel` / `geminiChatThinking` property (07).
 - `does not require a Gemini key` · no key → import does not throw.
 
 ### 3. Dependency — backend
 Files: `backend/package.json`, `backend/package-lock.json`. Add `@google/genai` with range `<3.0.0` (latest below 3
 at install time). No test.
 
-### 4. GeminiClient interface, real impl, fake — backend
-Files: `backend/src/modules/assistant/gemini.client.ts` (interface + types + `normalize`),
-`backend/src/modules/assistant/gemini.google.ts` (real impl), `backend/tests/unit/assistant/fake-gemini.ts` (fake).
+### 4. Embedder interface, real impl, fake — backend
+Files: `backend/src/modules/assistant/llm/embedder.ts` (interface + types + `normalize`),
+`backend/src/modules/assistant/llm/gemini.google.ts` (real impl), `backend/tests/unit/assistant/fake-embedder.ts` (fake).
+(changed in 07: the interface was a Gemini client in `gemini.client.ts` with chat types; it is now embed only.)
 ```ts
 export const EMBEDDING_DIM = 1536;
 export type EmbedTask = 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY';
-export interface GeminiClient {
+export interface Embedder {
   readonly embedModel: string;
   /** One unit-length vector of EMBEDDING_DIM per input, same order. */
   embed(texts: string[], task: EmbedTask): Promise<number[][]>;
-  /** Slice 03. */
-  streamChat(req: ChatRequest): AsyncIterable<ChatEvent>;
 }
-export interface ChatRequest { system: string; turns: { role: 'user' | 'model'; text: string }[]; tools: { name: string; description: string; parameters: object }[] }
-export type ChatEvent = { type: 'text'; text: string } | { type: 'tool_call'; name: string; args: unknown } | { type: 'done' };
 export function normalize(v: number[]): number[];
 ```
-Real impl `createGoogleGemini({ apiKey, embedModel, batchSize })`: `new GoogleGenAI({ apiKey })`; for each slice of
-`batchSize` texts call `ai.models.embedContent({ model, contents, config: { taskType, outputDimensionality: 1536 } })`;
-map `embeddings[i].values` → `normalize`; throw if a vector length ≠ 1536 or the count ≠ inputs. `streamChat` throws
-(C3). The fake: deterministic vectors (e.g. from a sha256 of the text), already normalized, records calls.
-Tests (`gemini.client.test.ts`):
+Real impl `createGoogleGemini({ apiKey, embedModel, batchSize }): Embedder`: `new GoogleGenAI({ apiKey })`; for each
+slice of `batchSize` texts call `ai.models.embedContent({ model, contents, config: { taskType, outputDimensionality: 1536 } })`;
+map `embeddings[i].values` → `normalize`; throw if a vector length ≠ 1536 or the count ≠ inputs. The fake
+`fakeEmbedder(embedModel = 'm-embed')`: deterministic vectors from a sha256 of the text, already normalized, records
+`calls`, `failOnCall?` makes the n-th call reject.
+Tests (`embedder.test.ts`):
 - `normalize returns a unit vector` · `[3,4]` → `[0.6,0.8]`.
 - `normalize leaves a zero vector unchanged` · `[0,0]` → `[0,0]` (no NaN).
 Tests (`gemini.google.test.ts`, `vi.mock('@google/genai')` with a stub `GoogleGenAI` whose `models.embedContent` returns vectors):
@@ -157,10 +160,9 @@ Tests (`gemini.google.test.ts`, `vi.mock('@google/genai')` with a stub `GoogleGe
 - `returns normalized vectors` · stub returns 1536 values all `2` → every value ≈ `1/sqrt(1536)`.
 - `rejects a wrong dimension` · stub returns 768 values → rejects with an error mentioning 1536.
 - `rejects a count mismatch` · 2 texts, stub returns 1 embedding → rejects.
-- `streamChat is not implemented yet` · iterating → throws `/slice 03/`.
 
 ### 5. Listing chunk builder — backend
-Files: `backend/src/modules/assistant/listing-chunks.ts`.
+Files: `backend/src/modules/assistant/embedding/listing-chunks.ts`.
 `buildListingText(row: { name; housing_type; address; postal_code; city; description: string | null; amenities: string[] }): string`
 → lines: `name`; `Type: <housing_type with _ → space>`; `Address: <address>, <postal_code> <city>`;
 `Amenities: <names sorted, joined ", ">` (line omitted if none); blank line + description (omitted if null/blank).
@@ -182,7 +184,7 @@ Tests (`listing-chunks.test.ts`):
 - `never includes numbers from rent or size` · row object with extra `rent: 650, size_m2: 40` → text contains neither `650` nor `40`.
 
 ### 6. FAQ loader + heading chunker — backend
-Files: `backend/src/modules/assistant/knowledge.ts`, fixtures `backend/tests/fixtures/knowledge/deposit.md`,
+Files: `backend/src/modules/assistant/embedding/knowledge.ts`, fixtures `backend/tests/fixtures/knowledge/deposit.md`,
 `backend/tests/fixtures/knowledge/no-sources.md`.
 `type KnowledgeChunk = { source; chunk_index; title; heading: string | null; url: string | null; text }` (`text` = the
 C9 embedded text; `content` stored = body).
@@ -202,7 +204,7 @@ Tests (`knowledge.test.ts`):
 - `loadFaqDir returns [] for a missing dir` · `/nonexistent` → `[]`.
 
 ### 7. App-derived knowledge docs (confirm with human) — backend
-Files: `backend/src/modules/assistant/app-docs.ts`; export `PROXIMITY_WEIGHT`, `BUDGET_WEIGHT` from
+Files: `backend/src/modules/assistant/embedding/app-docs.ts`; export `PROXIMITY_WEIGHT`, `BUDGET_WEIGHT` from
 `backend/src/modules/housing/housing.recommendation.ts` (export only, no behaviour change).
 `buildAppDocs(amenities: Amenity[]): KnowledgeChunk[]` — one chunk per doc, `url: null`, sources
 `app:campuses` (from `new DestinationService().list()`: display names, note commute minutes are estimates),
@@ -216,7 +218,7 @@ Tests (`app-docs.test.ts`):
 - `has stable keys` · → sources exactly `['app:campuses','app:amenities','app:nearby-places','app:recommendation-score']`, chunk_index 0.
 
 ### 8. Repository + embed run + job + scripts — backend
-Files: `backend/src/modules/assistant/embedding.repository.ts`, `embedding.service.ts`, `embed-job.ts`,
+Files: `backend/src/modules/assistant/embedding/embedding.repository.ts`, `embedding.service.ts`, `embed-job.ts`,
 `backend/src/modules/assistant/index.ts`, `backend/src/server.ts`, `backend/scripts/embed.ts`, `backend/package.json`
 (scripts `"embed:run": "tsx scripts/embed.ts"`, `"embed:rebuild": "tsx scripts/embed.ts --rebuild"`).
 Repository (postgres `sql` injected; vectors sent as `'[…]'` text cast `::extensions.vector`):
@@ -227,7 +229,8 @@ upserted content contains `Near:`);
 `listingState(): Map<listing_id, {content_hash, model}>`; `upsertListingChunks(rows)` (`ON CONFLICT (listing_id) DO UPDATE`,
 sets `updated_at = now()`); `knowledgeState(): Map<"source#index", {content_hash, model}>`; `upsertKnowledgeChunks(rows)`
 (`ON CONFLICT (source, chunk_index)`); `deleteKnowledgeExcept(keys: {source; chunk_index}[])`.
-Service `EmbeddingService(repo, gemini, loadKnowledge: () => Promise<KnowledgeChunk[]>)`;
+Service `EmbeddingService(repo, embedder: Embedder, loadKnowledge: () => Promise<KnowledgeChunk[]>, geo)` (`geo` added
+in 01b; `createEmbeddingService(sql, { apiKey, embedModel, batchSize })` in `index.ts` builds the Gemini embedder);
 `run({ force = false }) → { embedded: number; unchanged: number; deleted: number }`: build listing texts + knowledge
 (FAQ + app docs), hash each, pick stale (C4), embed in batches of `config.embedBatchSize` with
 `RETRIEVAL_DOCUMENT`, upsert after each batch (C10), then `deleteKnowledgeExcept(current keys)`.
@@ -241,7 +244,7 @@ Tests (`embedding.repository.test.ts`, fakeSql):
   and `ON CONFLICT (listing_id)`; a value equals `'[0.6,0.8]'`-style text of the vector.
 - `deleteKnowledgeExcept keeps only current keys` · 2 keys → one DELETE on `assistant_knowledge_chunks` with both keys bound.
 - `listListingSources does not filter by status` · → SQL text has no `status =`.
-Tests (`embedding.service.test.ts`, in-memory fake repo + fake gemini, batch size 2):
+Tests (`embedding.service.test.ts`, in-memory fake repo + `fakeEmbedder`, batch size 2):
 - `embeds missing rows` · 3 listings, empty state → embed called with all 3 texts and `RETRIEVAL_DOCUMENT`; result `embedded: 3`.
 - `skips unchanged rows` · state has same hash + model → no embed call; `unchanged` counts them.
 - `re-embeds when text changes` · one hash differs → only that text embedded.
@@ -251,7 +254,7 @@ Tests (`embedding.service.test.ts`, in-memory fake repo + fake gemini, batch siz
   upserted, run rejects.
 - `deletes knowledge rows that no longer exist` · state has `faq/old.md#0` → `deleteKnowledgeExcept` called with
   only the current keys; `deleted` from the repo's return.
-- `stores model and content hash` · → upserted rows carry `model = gemini.embedModel` and sha256 hex (64 chars) of the text.
+- `stores model and content hash` · → upserted rows carry `model = embedder.embedModel` and sha256 hex (64 chars) of the text.
 Tests (`embed-job.test.ts`, fake timers, same shape as `session-cleanup.test.ts`):
 - `runs at startup and every 24 hours` · → 1 call, +DAY → 2.
 - `logs a failed run and keeps the schedule` · run rejects → `console.error`, next DAY runs again.

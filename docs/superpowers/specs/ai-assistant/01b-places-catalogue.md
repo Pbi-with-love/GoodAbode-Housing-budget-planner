@@ -2,6 +2,8 @@
 
 Status: draft for human review · 2026-11-24 (rewritten: additive only) · Depends on: 01 (merged) · Runs after 01, before 03 ·
 Shared names: `00-backend-inventory.md`.
+> Updated 2026-11-26: paths match the regrouped module (`assistant/{llm,embedding,retrieval,places,chat}/`, commit
+> `07a26b2`). Nothing else changed by 07; Gemini still embeds the listing text.
 
 ## Why
 The assistant must answer "which home is near a café?" and "how far is home X from Tampere Hall?" with real distances.
@@ -14,8 +16,8 @@ frontend: it validates `category` against its own 4 values (`frontend/src/lib/ho
 `isNearbyPlace`, `isRecommendation`, `isHousingOption`), so a new category in any existing response would make the FE
 reject the whole listing. The public `PLACE_CATEGORIES` therefore stays exactly 4 values.
 Untouched files: `places/places.model.ts`, `places/places.service.ts`, `housing/*`, `openapi.ts`, all FE files.
-Touched (all new, unpushed slice-01 code): `assistant/embedding.service.ts`, `assistant/listing-chunks.ts`,
-`assistant/index.ts`. **NEEDS HUMAN APPROVAL: none.**
+Touched (all new, unpushed slice-01 code): `assistant/embedding/embedding.service.ts`,
+`assistant/embedding/listing-chunks.ts`, `assistant/index.ts`. **NEEDS HUMAN APPROVAL: none.**
 
 ## Decisions (human, 2026-11-24)
 - MVP: scrape once from OpenStreetMap (Overpass), keep forever. No refresh job, no script, no n8n. Small errors are fine:
@@ -27,7 +29,7 @@ Touched (all new, unpushed slice-01 code): `assistant/embedding.service.ts`, `as
   file, not in a DB table. No migration, no seed script, no DB write.
 
 ## Design
-- New `assistant/assistant-places.ts`:
+- New `assistant/places/assistant-places.ts`:
   - `ASSISTANT_PLACE_CATEGORIES = [...PLACE_CATEGORIES, 'cafe', 'kiosk', 'sights']` (first four keep their order).
   - `AssistantPlace` / `AssistantNearby`: same shape as `Place` / `NearbyPlace` but with the wider category type.
   - `parseOsmCatalogue(raw: unknown): AssistantPlace[]`: Zod, validated once at module load. Bad file → throws at startup,
@@ -55,11 +57,11 @@ Touched (all new, unpushed slice-01 code): `assistant/embedding.service.ts`, `as
 Done by Opus from one Overpass call (bbox `61.40,23.60,61.56,23.95`, named nodes/ways, `out center`), max ~25 per category
 nearest the centre, the campuses and the demo listings. Cleanups: dropped `Aal!onmurt?ja` (garbled),
 `Laivaravintola Suvi`, `Liberty`, `TTT-Klubi` (not sights); supermarket names get the street, e.g. `Lidl (Pietilänkatu)`.
-Result 78 places: grocery 7, cafe 25, kiosk 25, sights 21; ids unique. Copied to `backend/src/modules/assistant/osm-pois.json`
+Result 78 places: grocery 7, cafe 25, kiosk 25, sights 21; ids unique. Copied to `backend/src/modules/assistant/places/osm-pois.json`
 on the feature branch; the human skims it, then it is committed as `chore(assistant): add OSM POI snapshot`.
 
 ### 2. Catalogue + name lookup: backend
-Files: `backend/src/modules/assistant/assistant-places.ts`, `osm-pois.json`, `index.ts` (export only).
+Files: `backend/src/modules/assistant/places/assistant-places.ts`, `places/osm-pois.json`, `index.ts` (export only).
 Tests (`backend/tests/unit/assistant/assistant-places.test.ts`):
 - `accepts a valid catalogue` · `parseOsmCatalogue({ places: [valid cafe] })` → 1 place.
 - `rejects a malformed catalogue` · each of: empty name; `category: 'bar'`; `category: 'hospital'` (not an OSM category);
@@ -79,7 +81,7 @@ Tests (`backend/tests/unit/assistant/assistant-places.test.ts`):
 - `limits results` · 8 matches, limit 3 → 3 items. `blank query finds nothing` · `'  '` → `[]`.
 
 ### 3. Embedding uses the assistant catalogue: backend
-Files: `backend/src/modules/assistant/embedding.service.ts`, `listing-chunks.ts`, `index.ts`.
+Files: `backend/src/modules/assistant/embedding/embedding.service.ts`, `embedding/listing-chunks.ts`, `index.ts`.
 Tests (new file `backend/tests/unit/assistant/embedding.places.test.ts`; slice-01 tests stay untouched):
 - `near line includes cafés` · `buildListingText` with nearby `[transport stop, café]` → `Near: <stop> (transport), <café> (cafe)`.
 - `near line follows the assistant order` · nearby given as `[sights, cafe, grocery]` → text order grocery, cafe, sights.

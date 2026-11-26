@@ -18,6 +18,6 @@ change when their backend spec is written. Rules: `frontend/AGENTS.md`.
 - Chat (03): login required; answers stream over SSE via `fetch` POST with the Bearer header (not EventSource);
   status line while tools run, Stop button, Retry on failure; numbered citations [1] [2] (listing → `/listings/:id`,
   FAQ → title + source URL); conversation list with rename/delete; notice text:
-  "Messages are processed by Google Gemini; don't share personal details."
+  "Messages are processed by an external AI service (Hostinger AI Router); don't share personal details."
 - Quick match AI (04): guests allowed; free text → editable chips of the interpreted filters; deterministic score
   shown unchanged; AI "why" per card; falls back to the normal order when AI is unavailable.

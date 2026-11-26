@@ -1,9 +1,10 @@
 # AI assistant, slice 06: chat model on the Hostinger AI Router — backend
-> Superseded in part by spec 07 (chat model and message format).
+> Updated 2026-11-26 to match spec 07: chat uses the OpenAI format on the Hostinger AI Router; Gemini only embeds.
 
 Date: 2026-11-26 · Side: backend only · Depends on 03 (chat, merged and built). Source of truth:
-`docs/ideas/ai-assistant.md`; shared names: `00-backend-inventory.md`. Spec 03 is not edited; this file overrides it
-only where it says so.
+`docs/ideas/ai-assistant.md`; shared names: `00-backend-inventory.md`. This slice did not edit 03; it overrode it only
+where it says so (03 was later updated to the current state). Paths are the current ones (`assistant/llm/`, commit
+`07a26b2`).
 
 ## Why
 The human is moving the chat model from Gemini to the Hostinger AI Router, which has an OpenAI-compatible API, and
@@ -11,11 +12,12 @@ chose the model `gpt-6-luna`. Embeddings stay on Gemini exactly as they are. Onl
 changes. The tool loop, grounding, SSE, retry, the 90 s deadline and history stay as they are.
 
 ## Scope
-- New file `assistant/hostinger.chat.ts`: `createHostingerChat()` returns a `ChatModel` (only `streamChat`). It
-  translates Gemini `Content[]` to OpenAI chat messages and maps the streamed chunks back to the existing `ChatEvent`.
-- New export `createAssistantModel(cfg)` in `assistant/index.ts`. It combines Gemini `embed` with Hostinger
-  `streamChat` into the `GeminiClient` that `createAssistant` already takes. It returns `null` (chat 503) when any
-  key is missing.
+- New file `assistant/llm/hostinger.chat.ts`: `createHostingerChat()` returns a `ChatModel` (only `streamChat`). It
+  sends OpenAI chat messages and maps the streamed chunks to `ChatEvent`. (changed in 07: it first translated the
+  Gemini message format both ways; now `ChatModel` uses OpenAI types and nothing is translated.)
+- New export in `assistant/index.ts`, now `createAssistantModels(cfg)`: it returns `{ embedder, chat }` (Gemini
+  `Embedder`, Hostinger `ChatModel`), which `createAssistant` takes. `chat` is `null` (chat 503) when any key is
+  missing. (changed in 07: 06 built `createAssistantModel`, which merged both into one Gemini-shaped client.)
 - Three new env keys in `config.ts`. `app.ts` swaps one expression (**NEEDS HUMAN APPROVAL**, see below).
 - Human-run smoke test with the real key.
 
@@ -24,8 +26,8 @@ changes. The tool loop, grounding, SSE, retry, the 90 s deadline and history sta
   `embed-job.ts`, `server.ts`, `scripts/embed.ts`, `embed:run`/`embed:rebuild`. All untouched.
 - `ChatService`, `chat-tools.ts`, `grounding.ts`, `sse.ts`, `chat.controller.ts`, routes, DB, migrations. All untouched.
 - The `openai` npm package. Human decision 1a: `package.json` and the lockfile are untouched.
-- Removing Gemini chat code. `gemini.google.ts` `streamChat` and its tests stay as they are; they are just no longer
-  wired. `GEMINI_CHAT_MODEL` and `GEMINI_CHAT_THINKING` stay in `config.ts` but are no longer used.
+- Removing Gemini chat code. (changed in 07: the Gemini `streamChat`, its tests and the two Gemini chat config keys
+  were removed; `llm/gemini.google.ts` now only embeds.)
 - Spec 04 `generateJson` (not built). Note: when 04 is built, it should target the chat provider chosen here, for
   example a Hostinger `response_format: { type: 'json_schema' }` call in a new file. 04 must be re-checked before
   building. Not designed here.
@@ -62,7 +64,9 @@ affected. The human still re-approves these edits when reading this spec:
      An invalid `CHAT_REASONING_EFFORT` does NOT stop the app (human chose B, 2026-11-26): `createAssistantModel` logs one
      `console.error` naming `CHAT_REASONING_EFFORT` and returns `null`, so chat answers 503 and every other route runs.
    - Additive alternative: keep `app.ts` as it is and have `createAssistant` swap in Hostinger `streamChat` itself.
-     Rejected because `app.ts` would still need `GEMINI_CHAT_MODEL` set for no reason.
+     Rejected because `app.ts` would still need the Gemini chat model key set for no reason.
+   - (changed in 07: the import is now `createAssistantModels` and lines 100–102 spread `{ embedder, chat }` into
+     `createAssistant`; see 03 task 8.)
 3. `backend/.env.example` (unshipped section, comments plus one default only): see task 3.
 
 Unshipped assistant files (no approval needed): `index.ts` gets one new export. One new source file, two new test
@@ -82,30 +86,35 @@ Human (2026-11-26):
 7. Nobody (builders, test-writer, this spec) reads `backend/.env` or prints a key.
 
 My calls:
-- C1 Adapter, not a rewrite. The Hostinger client speaks the existing `ChatRequest`/`ChatEvent` (Gemini `Content`
-  shapes), so `ChatService` and its 03 tests stay as they are. Rejected: (b) port `ChatService` to OpenAI messages,
-  which rewrites the service and its tests. Rejected: (c) a neutral message type, which is more code for one
-  provider.
-- C2 Interface split, types only. `hostinger.chat.ts` exports `type ChatModel = Pick<GeminiClient, 'streamChat'>`.
-  `createAssistantModel` returns `{ ...gemini, streamChat: hostinger.streamChat }`, and both `streamChat` and the
-  Gemini methods are closures that do not use `this`. `gemini.client.ts` is unchanged.
-- C3 Missing key: `createAssistantModel` returns `null`, which gives chat 503 (existing path). Embeddings and the
+- C1 Adapter first, then OpenAI native. 06 built an adapter so `ChatService` and its 03 tests stayed as they were,
+  rejecting (b) port `ChatService` to OpenAI messages (rewrites the service and its tests) and (c) a neutral message
+  type (more code for one provider). (changed in 07: the human chose (b); `ChatService` now holds OpenAI
+  `ChatMessage[]` and the client passes them through.)
+- C2 Interface split. `ChatModel` (`llm/chat-model.ts`, only `streamChat`) and `Embedder` (`llm/embedder.ts`, only
+  `embed`) are separate interfaces; `createAssistantModels` returns both. (changed in 07: 06 typed `ChatModel` as a
+  `Pick` of the Gemini client and merged both into one object.)
+- C3 Missing key: `createAssistantModels` returns `chat: null`, which gives chat 503 (existing path); `embedder` is
+  `null` only without the Gemini keys. Embeddings and the
   embed job are unaffected because `server.ts` does not change. Chat also needs the Gemini embed keys, because the
   `search` tool embeds the query.
 - C4 `reasoning_effort` defaults to `none`. OpenAI says function calling in Chat Completions needs `none`, and
   reasoning tokens may cost more. Allowed values: `none|minimal|low|medium|high|xhigh|max`; anything else makes
-  `createHostingerChat` throw at creation; `createAssistantModel` catches that, logs it and returns `null` (human choice B).
-- C5 `forceText` maps to `tool_choice: 'none'` and keeps `tools`, because the history holds `tool_calls`. Otherwise
-  `tool_choice` is omitted (defaults to `auto`).
+  `createHostingerChat` throw at creation; `createAssistantModels` catches that, logs it and returns `chat: null`
+  (human choice B).
+- C5 The last round sends `toolChoice: 'none'` → `tool_choice: 'none'` and keeps `tools`, because the history holds
+  `tool_calls`. Otherwise `tool_choice` is omitted (defaults to `auto`). (changed in 07: the request flag was a
+  Gemini-style `forceText`.)
 - C6 One retry layer. A non-2xx reply throws `Error` with `.status`, so `ChatService.isTransient` (429/503) retries
   as today. `fetch` has no retry of its own.
-- C7 Bad tool-argument JSON never crashes the stream. Arguments are parsed once, at the end. If they do not parse,
-  `args` is the raw string, and the existing `ToolRunner.run` answers `{ error: 'arguments must be an object' }`.
-  That error goes back to the model as a tool result.
-- C8 Tool schemas are passed as they are: `parametersJsonSchema` becomes `parameters`. `strict` is not set, because
-  the schemas use `minLength`/`maxItems`, which strict mode may reject.
-- C9 The system prompt is sent as `role: 'system'`. The smoke test checks that it is accepted; if not, use
-  `'developer'` (change only `hostinger.chat.ts`).
+- C7 Bad tool-argument JSON never crashes the stream. The client keeps `function.arguments` as the raw string;
+  `ChatService` parses it once. If it does not parse, the raw string goes to `ToolRunner.run`, which answers
+  `{ error: 'arguments must be an object' }`. That error goes back to the model as a tool message. (changed in 07:
+  parsing moved from the client to `ChatService`.)
+- C8 Tool schemas are passed as they are: `TOOL_DECLARATIONS` are `ToolSpec`s with `function.parameters` (changed in
+  07: 06 mapped them from Gemini declarations). `strict` is not set, because the schemas use `minLength`/`maxItems`,
+  which strict mode may reject.
+- C9 The system prompt is sent as `role: 'system'` (`messages[0]`, built by `ChatService`). The smoke test checks that
+  it is accepted; if not, use `'developer'`.
 - C10 No `stream_options.include_usage` (no usage logging asked for), but a usage-only chunk is tolerated anyway.
 
 ## How to find the model id (human, documented, not guessed)
@@ -136,17 +145,12 @@ Request: `POST https://router.hostinger.com/v1/chat/completions`, headers
 `Authorization: Bearer <HOSTINGER_API_KEY>` and `Content-Type: application/json`. Body:
 ```json
 { "model": "<HOSTINGER_CHAT_MODEL>", "stream": true, "reasoning_effort": "none",
-  "messages": [...], "tools": [...] /* omitted when empty */, "tool_choice": "none" /* only when forceText */ }
+  "messages": [...], "tools": [...] /* omitted when empty */, "tool_choice": "none" /* only when toolChoice is given */ }
 ```
-`Content[]` → `messages` (in order, after `{ role: 'system', content: system }`):
-- `role 'user'`: each `functionResponse` part becomes `{ role: 'tool', tool_call_id: id, content:
-  JSON.stringify(response) }`, in part order. Any text parts are joined into one `{ role: 'user', content }` after
-  them, if there is any text.
-- `role 'model'`: `{ role: 'assistant', content: <joined non-thought text or null>, tool_calls?: [{ id, type:
-  'function', function: { name, arguments } }] }`. `arguments` is `JSON.stringify(args)`, or the raw string when
-  `args` is a string (C7). `tool_calls` is omitted when there are no `functionCall` parts.
-
-`FunctionDeclaration` → `{ type: 'function', function: { name, description, parameters: parametersJsonSchema } }`.
+`messages` and `tools` are sent exactly as given in `ChatRequest` (types in `llm/chat-model.ts`, see 03 Shapes):
+system first, then `user`/`assistant` history, the user message, and per tool round the assistant message with
+`tool_calls` plus one `{ role: 'tool', tool_call_id, content }` per call. Tools are `{ type: 'function', function:
+{ name, description, parameters } }`. (changed in 07: 06 translated the Gemini history and declarations here.)
 
 Stream parsing (defensive):
 - Split the body on `\n`, buffering partial lines across reads.
@@ -161,11 +165,12 @@ Stream parsing (defensive):
   `function.arguments` fragments are concatenated.
 - `choices[0].finish_reason`: the last non-null value is kept.
 
-End: yield `{ type: 'done', content: { role: 'model', parts }, finishReason? }`:
-- `parts` is `[{ text: <all text> }]` when there was any text, then one `{ functionCall: { id, name, args } }` per
-  tool call in index order.
-- `args`: an empty string becomes `{}`. Otherwise `JSON.parse` the string, falling back to the raw string (C7).
-- A missing `id` becomes `call_<index>`.
+End: yield `{ type: 'done', message: { role: 'assistant', content: <all text or null>, tool_calls? }, finishReason? }`
+(changed in 07: was a Gemini model turn):
+- `tool_calls` is one `{ id, type: 'function', function: { name, arguments } }` per tool call in index order (sparse
+  indices skipped), omitted when there are none.
+- `arguments` is the raw concatenated string, never parsed here; an empty string becomes `'{}'` (C7).
+- A missing `id` becomes `call_<index>`; a missing name becomes `''`.
 - `finishReason` is omitted when none came.
 
 Errors:
@@ -178,12 +183,12 @@ Errors:
 
 ## Tasks
 
-### 1 · backend · `hostinger.chat.ts` (the adapter)
-Files: new `backend/src/modules/assistant/hostinger.chat.ts`.
+### 1 · backend · `hostinger.chat.ts` (the chat client)
+Files: new `backend/src/modules/assistant/llm/hostinger.chat.ts`.
 
 Exports:
-- `type ChatModel = Pick<GeminiClient, 'streamChat'>`.
-- `createHostingerChat(opts: { apiKey: string; model: string; reasoningEffort: string; baseUrl?: string }): ChatModel`.
+- `createHostingerChat(opts: { apiKey: string; model: string; reasoningEffort: string; baseUrl?: string }): ChatModel`
+  (`ChatModel` from `llm/chat-model.ts`; changed in 07: 06 exported a `Pick` of the Gemini client type here).
   `baseUrl` defaults to `https://router.hostinger.com/v1`. That is the endpoint, not a model id; it is overridable
   for tests only if needed.
 
@@ -202,27 +207,21 @@ Tests use `vi.stubGlobal('fetch', vi.fn(...))` and `vi.unstubAllGlobals()` in `a
   `Content-Type: 'application/json'`; body JSON with `model 'm1'`, `stream true`, `reasoning_effort 'none'`; no
   `temperature` and no `max_tokens` keys.
 - `passes the abort signal to fetch` · request with `signal` S → `fetch` init `.signal === S`.
-- `sends system first, then history as OpenAI messages` · system `'SYS'`, contents
-  `[{role:'user',parts:[{text:'hi'}]}, {role:'model',parts:[{text:'yo'}]}, {role:'user',parts:[{text:'q'}]}]` →
-  `messages` equals `[{role:'system',content:'SYS'},{role:'user',content:'hi'},{role:'assistant',content:'yo'},
-  {role:'user',content:'q'}]`.
-- `maps a model tool call turn and its responses` · contents `[user 'q', {role:'model',parts:[{text:'Let me
-  check.'},{functionCall:{id:'c1',name:'search',args:{query:'x'}}}]}, {role:'user',parts:[{functionResponse:{id:'c1',
-  name:'search',response:{results:[1]}}}]}]` → messages[2] is `{role:'assistant',content:'Let me check.',
-  tool_calls:[{id:'c1',type:'function',function:{name:'search',arguments:'{"query":"x"}'}}]}` and messages[3] is
-  `{role:'tool',tool_call_id:'c1',content:'{"results":[1]}'}`.
-- `model turn with only tool calls has null content` · a model turn with only a `functionCall` part →
-  assistant `content: null`.
-- `raw-string args are sent back unchanged` · a functionCall with `args: '{bad'` → `arguments: '{bad'`.
-- `maps tool declarations to OpenAI tools` · tools `[{name:'search',description:'d',parametersJsonSchema:{type:
-  'object',properties:{}}}]` → body `tools` equals `[{type:'function',function:{name:'search',description:'d',
-  parameters:{type:'object',properties:{}}}}]`, and there is no `tool_choice` key.
+(changed in 07: the message-translation tests were replaced by pass-through tests; the request helper is
+`{ messages: [{ role: 'system', content: 'SYS' }], tools: [] }`.)
+- `sends messages exactly as given` · system, user 'hi', assistant 'yo', user 'q' → body `messages` deep-equals the
+  input.
+- `sends assistant tool_calls and tool messages unchanged` · user 'q', `{role:'assistant',content:'Let me check.',
+  tool_calls:[{id:'c1',type:'function',function:{name:'search',arguments:'{"query":"x"}'}}]}`,
+  `{role:'tool',tool_call_id:'c1',content:'{"results":[1]}'}` → body `messages` deep-equals the input.
+- `sends tools as given with no tool_choice by default` · one `ToolSpec` → body `tools` deep-equals the input, and
+  there is no `tool_choice` key.
 - `omits tools when none are given` · `tools: []` → body has no `tools` key.
-- `forceText sends tool_choice none and keeps tools` · `forceText: true`, one tool → `tool_choice: 'none'` and
-  `tools` has length 1.
+- `toolChoice none sends tool_choice none and keeps tools` · `toolChoice: 'none'`, one tool → `tool_choice: 'none'`
+  and `tools` has length 1.
 - `yields text deltas in order` · lines `chunk({role:'assistant',content:''})`, `chunk({content:'Hi '})`,
   `chunk({content:'there'})`, `chunk({},'stop')`, `'data: [DONE]'` → events `text 'Hi '`, `text 'there'`, then
-  `{type:'done',content:{role:'model',parts:[{text:'Hi there'}]},finishReason:'stop'}`.
+  `{type:'done',message:{role:'assistant',content:'Hi there'},finishReason:'stop'}` (no `tool_calls` key).
 - `accumulates tool call fragments across chunks` · deltas:
   - `{tool_calls:[{index:0,id:'c1',type:'function',function:{name:'search',arguments:''}}]}`
   - `{tool_calls:[{index:0,function:{arguments:'{"que'}}]}`
@@ -230,16 +229,18 @@ Tests use `vi.stubGlobal('fetch', vi.fn(...))` and `vi.unstubAllGlobals()` in `a
   - `{tool_calls:[{index:1,id:'c2',function:{name:'saved_homes',arguments:''}}]}`
   - then finish `'tool_calls'` and `[DONE]`
 
-  → no text events; the done content parts are
-  `[{functionCall:{id:'c1',name:'search',args:{query:'x'}}},{functionCall:{id:'c2',name:'saved_homes',args:{}}}]`
-  and `finishReason 'tool_calls'`.
-- `unparseable tool arguments become the raw string` · one tool call with arguments `'{"query":'` → done part
-  `functionCall.args === '{"query":'`, and iteration does not throw.
-- `missing tool call id gets call_<index>` · tool call delta without `id` at index 0 → `functionCall.id ===
+  → no text events; the done message is `{role:'assistant',content:null,tool_calls:[{id:'c1',type:'function',
+  function:{name:'search',arguments:'{"query":"x"}'}},{id:'c2',type:'function',function:{name:'saved_homes',
+  arguments:'{}'}}]}` and `finishReason 'tool_calls'`.
+- `tool arguments stay the raw string, even invalid JSON` · one tool call with arguments `'{"query":'` →
+  `message.tool_calls[0].function.arguments === '{"query":'`, and iteration does not throw.
+- `missing tool call id gets call_<index>` · tool call delta without `id` at index 0 → `tool_calls[0].id ===
   'call_0'`.
+- `text and tool calls in one turn give content and tool_calls` · content 'Let me check.' plus tool call c1 →
+  `message.content === 'Let me check.'`, `tool_calls` has length 1.
 - `tolerates blank lines, comments, unknown fields and a usage-only chunk` · lines `''`, `': ping'`,
   `chunk({content:'a'})` with an extra top-level `foo:1`, `'data: {"choices":[],"usage":{"total_tokens":5}}'`,
-  `'data: [DONE]'` → events `text 'a'` and done with parts `[{text:'a'}]`.
+  `'data: [DONE]'` → events `text 'a'` and done with message `{role:'assistant',content:'a'}`.
 - `handles a JSON line split across reads` · `chunk({content:'hello'})` with `splitAt` in the middle of the JSON →
   one `text 'hello'`.
 - `ends cleanly without [DONE] or finish_reason` · lines `chunk({content:'x'})` only → events `text 'x'`, then done
@@ -247,7 +248,7 @@ Tests use `vi.stubGlobal('fetch', vi.fn(...))` and `vi.unstubAllGlobals()` in `a
 - `non-2xx throws with status and a credits hint` · `sseResponse(['{"error":{"message":"insufficient"}}'],
   {status:402})` → iteration rejects with an error where `.status === 402` and the message contains `HTTP 402`,
   `insufficient` and `check AI Router credits`. The message does not contain the API key.
-- `503 and 429 keep their status for the service retry` · status 503 → `.status === 503`; status 429 →
+- `%i keeps its status for the service retry` (503, 429) · status 503 → `.status === 503`; status 429 →
   `.status === 429`.
 - `stream error chunk throws without status` · line `'data: {"error":{"message":"boom"}}'` → rejects, the message
   contains `boom`, and `.status` is undefined.
@@ -256,40 +257,43 @@ Tests use `vi.stubGlobal('fetch', vi.fn(...))` and `vi.unstubAllGlobals()` in `a
 - `no request is made until iteration` · create and call `streamChat` without iterating → `fetch` not called.
   Optional: drop it if the generator form makes it trivial.
 
-### 2 · backend · `createAssistantModel` (wiring, unit-testable)
-Files: `backend/src/modules/assistant/index.ts`, one new export only. `createAssistant` and the other exports are
-unchanged.
+### 2 · backend · `createAssistantModels` (wiring, unit-testable)
+Files: `backend/src/modules/assistant/index.ts`. (changed in 07: 06 built `createAssistantModel`, returning one merged
+client or `null`; 07 renamed it and split the result.)
 ```ts
-export function createAssistantModel(cfg: {
+export function createAssistantModels(cfg: {
   geminiApiKey?: string; geminiEmbedModel?: string; embedBatchSize: number;
   hostingerApiKey?: string; hostingerChatModel?: string; chatReasoningEffort: string;
-}): GeminiClient | null
+}): { embedder: Embedder | null; chat: ChatModel | null }
 ```
-- Returns `null` unless all four of `geminiApiKey`, `geminiEmbedModel`, `hostingerApiKey` and `hostingerChatModel`
-  are set.
-- If the four keys are set but `chatReasoningEffort` is invalid, log `console.error` (message names `CHAT_REASONING_EFFORT`)
-  and return `null`. Never throw from here, so a typo cannot stop the app from booting.
-- Otherwise returns
-  `{ ...createGoogleGemini({ apiKey, embedModel, batchSize }), streamChat: createHostingerChat({ apiKey:
-  hostingerApiKey, model: hostingerChatModel, reasoningEffort: chatReasoningEffort }).streamChat }`.
+- `embedder` = `createGoogleGemini({ apiKey, embedModel, batchSize })` when `geminiApiKey` and `geminiEmbedModel` are
+  set, else `null`.
+- `chat` is `null` unless the embedder exists and `hostingerApiKey` and `hostingerChatModel` are set.
+- If those keys are set but `chatReasoningEffort` is invalid, log `console.error` (message names
+  `CHAT_REASONING_EFFORT`) and return `chat: null`. Never throw from here, so a typo cannot stop the app from booting.
+- Otherwise `chat` = `createHostingerChat({ apiKey: hostingerApiKey, model: hostingerChatModel, reasoningEffort:
+  chatReasoningEffort })`.
 - The `config` object fits this parameter type as is.
 
 Tests (`backend/tests/unit/assistant/assistant-model.test.ts`):
 - Mock `@google/genai` as `gemini.google.test.ts` does (`embedContent` returns 1536-length vectors); stub global
   `fetch` with `sseResponse`.
-- `returns null when any of the four keys is missing` · a full cfg with each of the 4 keys blanked in turn
-  (`undefined`) → `null` each time.
-- `embeds with Gemini` · full cfg (`geminiEmbedModel 'ge'`) → `embedModel === 'ge'`;
-  `embed(['a'],'RETRIEVAL_QUERY')` calls `embedContent` with `model 'ge'`, and `fetch` is not called.
+- `returns no embedder and no chat when %s is missing` · `geminiApiKey` or `geminiEmbedModel` blanked → both `null`.
+- `returns no chat but a working embedder when %s is missing` · `hostingerApiKey` or `hostingerChatModel` blanked →
+  `chat` `null`, `embedder.embedModel === 'ge'`.
+- `embeds with Gemini` · full cfg (`geminiEmbedModel 'ge'`) → `embedder.embed(['a'],'RETRIEVAL_QUERY')` calls
+  `embedContent` with `model 'ge'`, and `fetch` is not called.
 - `chats through the Hostinger router` · full cfg (`hostingerChatModel 'gpt-6-luna'`, `chatReasoningEffort
-  'none'`); iterate `streamChat({system:'s',contents:[],tools:[]})` → `fetch` URL ends with `/chat/completions`, the
-  body has `model 'gpt-6-luna'`, and `generateContentStream` is not called.
+  'none'`); drain `chat.streamChat({ messages:[{ role:'user', content:'hi' }], tools:[] })` → `fetch` URL ends with
+  `/chat/completions`, the body has `model 'gpt-6-luna'` and those messages, and `embedContent` is not called.
 - `invalid reasoning effort disables chat without throwing` · `chatReasoningEffort 'extreme'` with the other 4 keys set
-  → returns `null` (does not throw) and `console.error` is called once with a message containing `CHAT_REASONING_EFFORT`.
+  → does not throw, `chat` is `null`, `embedder` is not null, and `console.error` is called once with a message
+  containing `CHAT_REASONING_EFFORT`.
 
 ### 3 · backend · config + `app.ts` wiring (**NEEDS HUMAN APPROVAL**, exact lines above)
 Files: `backend/src/config.ts` (3 lines after line 33), `backend/src/app.ts` (line 21 import, lines 100–103), and
-`backend/.env.example`. In the latter, after `# GEMINI_CHAT_MODEL=` (line 14), add:
+`backend/.env.example`. In the latter, after the Gemini embed lines, add (changed in 07: the old Gemini chat
+placeholder above it was removed):
 ```
 # Chat runs on the Hostinger AI Router (slice 06). Key only in backend/.env.
 # Find model ids: GET https://router.hostinger.com/v1/models or hPanel > AI Router > Models.
@@ -297,7 +301,8 @@ Files: `backend/src/config.ts` (3 lines after line 33), `backend/src/app.ts` (li
 # HOSTINGER_CHAT_MODEL=
 CHAT_REASONING_EFFORT=none
 ```
-Nothing else in `app.ts` or `config.ts` moves; `GEMINI_CHAT_*` lines stay.
+Nothing else in `app.ts` or `config.ts` moved at the time. (changed in 07: the Gemini chat config lines were then
+deleted.)
 Tests: none new. All existing tests, including `assistant.routes.test.ts`, `chat.controller.test.ts` and
 `chat.service.test.ts`, pass unchanged. `npm run build` passes.
 
@@ -319,7 +324,7 @@ Tests: none new. All existing tests, including `assistant.routes.test.ts`, `chat
   - (h) A wrong key (temporarily, in your shell env) → the user gets "The assistant could not answer.", and the
     server log shows `HTTP 401 … check AI Router credits / key limits` without the key.
   - (i) Look at hPanel credit usage after the run.
-- If (a), (c), (d), (e) or (f) fails, the builder changes only `hostinger.chat.ts` (and its tests, as named in the
+- If (a), (c), (d), (e) or (f) fails, the builder changes only `llm/hostinger.chat.ts` (and its tests, as named in the
   review notes) and reports it.
 - Clean up: `DELETE /api/assistant/conversations/:id` for the smoke conversations. The DB schema is never touched.
 

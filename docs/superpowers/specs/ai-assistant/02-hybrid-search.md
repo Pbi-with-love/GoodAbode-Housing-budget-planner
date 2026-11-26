@@ -1,7 +1,9 @@
 # AI assistant, slice 02: hybrid retrieval (backend)
 
 Date: 2026-11-24 · Side: backend only · Source of truth: `docs/ideas/ai-assistant.md`,
-shared names: `00-backend-inventory.md`. Depends on slice 01 (tables + `GeminiClient.embed`).
+shared names: `00-backend-inventory.md`. Depends on slice 01 (tables + `Embedder.embed`).
+> Updated 2026-11-26 to match spec 07: the query is embedded through the `Embedder` interface (Gemini, embed only).
+> Paths are the current ones (`assistant/retrieval/`, `assistant/llm/`).
 
 ## Why
 The chat (slice 03) must answer from our own data: listings and the hand-written FAQ. Keyword search alone misses
@@ -19,7 +21,7 @@ are enforced in SQL so the model can never see a hidden listing, and numbers nev
 - `mapListingFilters`: strict mapper from LLM tool args to validated listing filters (slice 03's tools call it).
 
 ## Out of scope
-- Embedding job, tables, migration, `GeminiClient` (slice 01). Chat, tools, SSE (03). Quick match AI (04). Eval (05).
+- Embedding job, tables, migration, `Embedder` (slice 01). Chat, tools, SSE (03). Quick match AI (04). Eval (05).
 - LLM rerank (v2, human decision). HNSW / `hnsw.iterative_scan` (v1 is exact search, see decisions).
 - Proximity (`near`), commute (`destination`, `max_commute_min`), `within_budget`, `bbox`, sort, paging as retrieval
   filters: those are computed in JS / need the user, and stay with `HousingService.search` (a chat tool in 03).
@@ -30,8 +32,8 @@ are enforced in SQL so the model can never see a hidden listing, and numbers nev
   (generated `to_tsvector('english', content)`, GIN index), `embedding extensions.vector(1536) NOT NULL`, `model text`.
 - `assistant_knowledge_chunks`: `id uuid` PK, `title text`, `heading text NULL`, `url text NULL`, `chunk_index int`,
   `content text`, `tsv tsvector` (same generated column + GIN), `embedding extensions.vector(1536)`, `model text`.
-- `GeminiClient.embed` with task type `RETRIEVAL_QUERY` returns one normalized 1536-number vector per input text.
-  Signature (01): `embed(texts: string[], task: EmbedTask): Promise<number[][]>`; model name from
+- `Embedder.embed` (`llm/embedder.ts`) with task type `RETRIEVAL_QUERY` returns one normalized 1536-number vector per
+  input text. Signature (01): `embed(texts: string[], task: EmbedTask): Promise<number[][]>`; model name from
   `config.geminiEmbedModel`. This slice calls it once per question.
 - Config exposes the embedding model name (01 adds it). `RetrievalService` takes it as a constructor argument.
 
@@ -62,7 +64,7 @@ are enforced in SQL so the model can never see a hidden listing, and numbers nev
     the join (always current). My call.
 13. No HTTP endpoint; slice 03 constructs `RetrievalService` and wires it into its tool. My call.
 
-## Shapes (`backend/src/modules/assistant/retrieval.model.ts`)
+## Shapes (`backend/src/modules/assistant/retrieval/retrieval.model.ts`)
 ```ts
 export type ListingHit = { source: 'listing'; listing_id: string; title: string; content: string; score: number };
 export type KnowledgeHit = {
@@ -109,7 +111,7 @@ Tests:
   `'Tampere'` and `700`, and the text contains `lower(l.city)` and `h.rent <=`.
 
 ### T2 · backend · RRF fusion
-Files: `backend/src/modules/assistant/retrieval.model.ts`.
+Files: `backend/src/modules/assistant/retrieval/retrieval.model.ts`.
 Tests (`backend/tests/unit/assistant/retrieval.model.test.ts`):
 - `fuseRrf scores 1/(k+rank) summed over legs` · legs `[[a,b],[b,c]]`, k 60 → b = 1/62+1/61, a = 1/61, c = 1/62;
   order b, a, c.
@@ -119,7 +121,7 @@ Tests (`backend/tests/unit/assistant/retrieval.model.test.ts`):
 - `fuseRrf breaks ties by key asc` · `[[x],[y]]` with keys `'b'`,`'a'` → order a, b.
 
 ### T3 · backend · retrieval repository (SQL)
-Files: `backend/src/modules/assistant/retrieval.repository.ts` (`RetrievalRepository(sql)`), methods
+Files: `backend/src/modules/assistant/retrieval/retrieval.repository.ts` (`RetrievalRepository(sql)`), methods
 `listingText(q, filters, n)`, `listingVector(vec, model, filters, n)`, `knowledgeText(q, n)`,
 `knowledgeVector(vec, model, n)`. Vector bound as `${JSON.stringify(vec)}::extensions.vector`.
 Tests (`backend/tests/unit/assistant/retrieval.repository.test.ts`, fake tagged-template `sql` like
@@ -139,30 +141,31 @@ Tests (`backend/tests/unit/assistant/retrieval.repository.test.ts`, fake tagged-
   `{ listing_id: 'h1', title: 'Studio', content }`.
 
 ### T4 · backend · retrieval service (embedding cache, fusion, fallback)
-Files: `backend/src/modules/assistant/retrieval.service.ts`; export `RetrievalService`, `fuseRrf`,
+Files: `backend/src/modules/assistant/retrieval/retrieval.service.ts`; export `RetrievalService`, `fuseRrf`,
 `mapListingFilters` and types from `backend/src/modules/assistant/index.ts` (create it if 01 has not).
-Constructor `(repo: RetrievalRepository, gemini: GeminiClient, embeddingModel: string)`; Redis via the
+Constructor `(repo: RetrievalRepository, embedder: Embedder, embeddingModel: string)` (changed in 07: the field was
+`gemini`); Redis via the
 `redisClient` import, mocked with `vi.mock('../../../src/infrastructure/redis.js')` as in `housing.service.test.ts`.
-Tests (`backend/tests/unit/assistant/retrieval.service.test.ts`, fake repo + fake GeminiClient):
+Tests (`backend/tests/unit/assistant/retrieval.service.test.ts`, fake repo + `fakeEmbedder`):
 - `searchListings fuses text and vector legs` · text leg [h1,h2], vector leg [h2,h3] → order h2, h1, h3 with RRF scores.
 - `searchListings passes filters to both legs` · filters `{ city: 'Tampere' }` → both repo listing calls got them.
 - `searchKnowledge ignores filters` · filters given → knowledge repo calls receive none.
 - `search merges sources by score` · listing legs [h1], knowledge legs [k1,k1] → k1 first (2 legs), then h1.
-- `search embeds the question once for both sources` · → `gemini.embed` called once.
+- `search embeds the question once for both sources` · → `embedder.embed` called once.
 - `search respects sources` · `sources: ['knowledge']` → no listing repo call, only knowledge hits.
 - `limit defaults to 8 and caps at 20` · 30 fused candidates → 8 hits; `limit: 50` → `AppError` 400.
-- `rejects blank or too long questions` · `'   '` → 400; 501 chars → 400; no repo or gemini call.
+- `rejects blank or too long questions` · `'   '` → 400; 501 chars → 400; no repo or embedder call.
 - `uses cached query embedding` · Redis `get` returns a valid 1536 array under key
-  `assistant:qemb:<sha256('m1\nquiet studio')>` for question `'  Quiet   STUDIO '` → `gemini.embed` not called.
+  `assistant:qemb:<sha256('m1\nquiet studio')>` for question `'  Quiet   STUDIO '` → `embedder.embed` not called.
 - `caches a new embedding for 7 days` · cache miss → `redisClient.set(key, JSON array, { EX: 604800 })`.
-- `ignores a malformed cache value` · cached `'[1,2]'` → `gemini.embed` called.
+- `ignores a malformed cache value` · cached `'[1,2]'` → `embedder.embed` called.
 - `works without Redis` · Redis `get` and `set` throw → hits still returned, embed called.
-- `falls back to full-text when embedding fails` · `gemini.embed` rejects → vector legs not called, text-leg hits
+- `falls back to full-text when embedding fails` · `embedder.embed` rejects → vector legs not called, text-leg hits
   returned in text rank order, no throw.
 - `hits carry no numbers from retrieval` · listing hit keys are exactly `source, listing_id, title, content, score`.
 
 ### T5 · backend · strict filter mapper
-Files: `backend/src/modules/assistant/listing-filters.ts`.
+Files: `backend/src/modules/assistant/retrieval/listing-filters.ts`.
 Tests (`backend/tests/unit/assistant/listing-filters.test.ts`, `amenityKeys = ['sauna','balcony']`):
 - `coerces numeric strings` · `{ max_rent: "700" }` → `filters.max_rent === 700`, `dropped` empty.
 - `accepts numbers` · `{ bedrooms_min: 2 }` → `2`.
