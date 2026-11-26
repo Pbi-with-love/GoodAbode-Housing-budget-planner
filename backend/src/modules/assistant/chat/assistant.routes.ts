@@ -8,6 +8,7 @@ export function createAssistantRouter(
 ): Router {
   const router = Router();
 
+  router.get('/api/assistant/status', controller.status);
   router.post('/api/assistant/chat', authenticate, controller.chat);
   router.get('/api/assistant/conversations', authenticate, controller.list);
   router.get('/api/assistant/conversations/:id', authenticate, controller.get);
