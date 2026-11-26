@@ -11,7 +11,8 @@
     "media:demo": "tsx scripts/make-demo-images.ts",
     "seed:demo-images": "tsx scripts/seed-demo-images.ts",
     "embed:run": "tsx scripts/embed.ts",
-    "embed:rebuild": "tsx scripts/embed.ts --rebuild"
+    "embed:rebuild": "tsx scripts/embed.ts --rebuild",
+    "eval:retrieval": "tsx scripts/eval-retrieval.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.3.0",
