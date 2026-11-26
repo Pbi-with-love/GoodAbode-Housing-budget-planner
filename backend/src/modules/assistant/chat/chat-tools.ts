@@ -1,4 +1,3 @@
-import type { FunctionDeclaration } from '@google/genai';
 import { AppError } from '../../../shared/errors.js';
 import type { BudgetService } from '../../budget/budget.service.js';
 import { DestinationService } from '../../destination/destination.service.js';
@@ -12,6 +11,7 @@ import type { Role } from '../../user/user.model.js';
 import { ASSISTANT_PLACE_CATEGORIES, type AssistantNearby, type AssistantPlace, type AssistantPlaces } from '../places/assistant-places.js';
 import type { SourceTable } from './grounding.js';
 import type { ToolCallLog } from './chat.model.js';
+import type { ToolSpec } from '../llm/chat-model.js';
 import { mapListingFilters, type DroppedFilter } from '../retrieval/listing-filters.js';
 import { mapFilterListingsArgs } from './listing-search-args.js';
 import type { RetrievalService } from '../retrieval/retrieval.service.js';
@@ -30,54 +30,69 @@ const filterProps = {
 const DESTINATION_IDS = new DestinationService().list().map((d) => d.id);
 const ids = { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 5 };
 
-export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
+export const TOOL_DECLARATIONS: ToolSpec[] = [
   {
-    name: 'search',
-    description: 'Search listings and app/FAQ documents by meaning and keywords. Use for open questions.',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', minLength: 1, maxLength: 500 },
-        sources: { type: 'array', items: { type: 'string', enum: ['listing', 'knowledge'] } },
-        filters: { type: 'object', properties: filterProps },
-      },
-      required: ['query'],
-    },
-  },
-  {
-    name: 'filter_listings',
-    description: 'List published listings that match exact filters, optionally by commute to a campus or nearby places.',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: {
-        ...filterProps,
-        destination: { type: 'string', enum: DESTINATION_IDS },
-        max_commute_min: { type: 'integer', minimum: 1, maximum: 300 },
-        near: { type: 'array', items: { type: 'string', enum: [...PLACE_CATEGORIES] } },
-        max_nearby_m: { type: 'integer', minimum: 50, maximum: 5000 },
-        within_budget: { type: 'boolean' },
-        sort: { type: 'string', enum: ['newest', 'price_asc', 'price_desc', 'size_desc', 'commute'] },
+    type: 'function',
+    function: {
+      name: 'search',
+      description: 'Search listings and app/FAQ documents by meaning and keywords. Use for open questions.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', minLength: 1, maxLength: 500 },
+          sources: { type: 'array', items: { type: 'string', enum: ['listing', 'knowledge'] } },
+          filters: { type: 'object', properties: filterProps },
+        },
+        required: ['query'],
       },
     },
   },
   {
-    name: 'get_listings',
-    description: 'Get full details, campus commutes and nearby places for up to 5 listings by id.',
-    parametersJsonSchema: { type: 'object', properties: { listing_ids: ids }, required: ['listing_ids'] },
-  },
-  {
-    name: 'place_distance',
-    description: 'Distance from up to 5 listings to a named place (sight, cafe, shop, stop).',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: { place: { type: 'string', minLength: 1, maxLength: 100 }, listing_ids: ids },
-      required: ['place', 'listing_ids'],
+    type: 'function',
+    function: {
+      name: 'filter_listings',
+      description: 'List published listings that match exact filters, optionally by commute to a campus or nearby places.',
+      parameters: {
+        type: 'object',
+        properties: {
+          ...filterProps,
+          destination: { type: 'string', enum: DESTINATION_IDS },
+          max_commute_min: { type: 'integer', minimum: 1, maximum: 300 },
+          near: { type: 'array', items: { type: 'string', enum: [...PLACE_CATEGORIES] } },
+          max_nearby_m: { type: 'integer', minimum: 50, maximum: 5000 },
+          within_budget: { type: 'boolean' },
+          sort: { type: 'string', enum: ['newest', 'price_asc', 'price_desc', 'size_desc', 'commute'] },
+        },
+      },
     },
   },
   {
-    name: 'saved_homes',
-    description: "The user's saved listings with budget status.",
-    parametersJsonSchema: { type: 'object', properties: {} },
+    type: 'function',
+    function: {
+      name: 'get_listings',
+      description: 'Get full details, campus commutes and nearby places for up to 5 listings by id.',
+      parameters: { type: 'object', properties: { listing_ids: ids }, required: ['listing_ids'] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'place_distance',
+      description: 'Distance from up to 5 listings to a named place (sight, cafe, shop, stop).',
+      parameters: {
+        type: 'object',
+        properties: { place: { type: 'string', minLength: 1, maxLength: 100 }, listing_ids: ids },
+        required: ['place', 'listing_ids'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'saved_homes',
+      description: "The user's saved listings with budget status.",
+      parameters: { type: 'object', properties: {} },
+    },
   },
 ];
 

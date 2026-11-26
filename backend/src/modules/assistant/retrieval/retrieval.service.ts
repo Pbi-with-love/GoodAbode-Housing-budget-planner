@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { redisClient } from '../../../infrastructure/redis.js';
 import { AppError } from '../../../shared/errors.js';
-import { EMBEDDING_DIM, type GeminiClient } from '../llm/gemini.client.js';
+import { EMBEDDING_DIM, type Embedder } from '../llm/embedder.js';
 import { fuseRrf, type KnowledgeHit, type ListingHit, type RetrievalHit, type RetrievalInput } from './retrieval.model.js';
 import type { RetrievalRepository } from './retrieval.repository.js';
 
@@ -15,7 +15,7 @@ type Query = { q: string; limit: number; vec: number[] | null };
 export class RetrievalService {
   constructor(
     private readonly repo: RetrievalRepository,
-    private readonly gemini: GeminiClient,
+    private readonly embedder: Embedder,
     private readonly embeddingModel: string,
   ) {}
 
@@ -85,7 +85,7 @@ export class RetrievalService {
     }
     let vec: number[];
     try {
-      vec = (await this.gemini.embed([norm], 'RETRIEVAL_QUERY'))[0]!;
+      vec = (await this.embedder.embed([norm], 'RETRIEVAL_QUERY'))[0]!;
     } catch (err) {
       console.error('Query embedding failed, using full-text only:', err);
       return null;

@@ -10,7 +10,8 @@ import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/chat.service.js';
 import { createToolRunner } from './chat/chat-tools.js';
 import { ConversationRepository } from './chat/conversation.repository.js';
-import type { GeminiClient } from './llm/gemini.client.js';
+import type { ChatModel } from './llm/chat-model.js';
+import type { Embedder } from './llm/embedder.js';
 import { RetrievalRepository } from './retrieval/retrieval.repository.js';
 import { RetrievalService } from './retrieval/retrieval.service.js';
 import { AmenitiesRepository, AmenitiesService } from '../amenities/index.js';
@@ -47,12 +48,14 @@ export { fuseRrf } from './retrieval/retrieval.model.js';
 export type { RetrievalHit, ListingHit, KnowledgeHit, RetrievalInput, RetrievalFilters } from './retrieval/retrieval.model.js';
 export { mapListingFilters, type DroppedFilter } from './retrieval/listing-filters.js';
 
+export type { Embedder, ChatModel };
 export { createAssistantRouter, ChatService, ConversationRepository, createGoogleGemini };
 
-/** Wires chat for app.ts. `gemini` is null when the Gemini env keys are missing: chat then answers 503. */
+/** Wires chat for app.ts. Chat answers 503 unless both `embedder` and `chat` are set. */
 export function createAssistant(deps: {
   sql: postgres.Sql;
-  gemini: GeminiClient | null;
+  embedder: Embedder | null;
+  chat: ChatModel | null;
   authenticate: ReturnType<typeof createAuthMiddleware>;
   housingService: HousingService;
   destinationService: DestinationService;
@@ -60,10 +63,10 @@ export function createAssistant(deps: {
   budgetService: BudgetService;
   amenitiesService: AmenitiesService;
 }): Router {
-  const { gemini } = deps;
+  const { embedder, chat } = deps;
   const places = new AssistantPlaces(new PlacesService());
-  const retrieval = gemini && new RetrievalService(new RetrievalRepository(deps.sql), gemini, gemini.embedModel);
-  const service = new ChatService(new ConversationRepository(deps.sql), gemini, (user, sources) =>
+  const retrieval = embedder && new RetrievalService(new RetrievalRepository(deps.sql), embedder, embedder.embedModel);
+  const service = new ChatService(new ConversationRepository(deps.sql), embedder && chat, (user, sources) =>
     createToolRunner(
       {
         retrieval: retrieval!,
@@ -81,20 +84,19 @@ export function createAssistant(deps: {
   return createAssistantRouter(new ChatController(service), deps.authenticate);
 }
 
-/** Embeddings on Gemini, chat on the Hostinger AI Router. Null (chat answers 503) when a key is missing or the effort is invalid. */
-export function createAssistantModel(cfg: {
+/** Embeddings on Gemini, chat on the Hostinger AI Router. Each is null when its key is missing; chat is also null when the effort is invalid. */
+export function createAssistantModels(cfg: {
   geminiApiKey?: string; geminiEmbedModel?: string; embedBatchSize: number;
   hostingerApiKey?: string; hostingerChatModel?: string; chatReasoningEffort: string;
-}): GeminiClient | null {
-  if (!cfg.geminiApiKey || !cfg.geminiEmbedModel || !cfg.hostingerApiKey || !cfg.hostingerChatModel) return null;
+}): { embedder: Embedder | null; chat: ChatModel | null } {
+  const embedder = cfg.geminiApiKey && cfg.geminiEmbedModel
+    ? createGoogleGemini({ apiKey: cfg.geminiApiKey, embedModel: cfg.geminiEmbedModel, batchSize: cfg.embedBatchSize })
+    : null;
+  if (!embedder || !cfg.hostingerApiKey || !cfg.hostingerChatModel) return { embedder, chat: null };
   try {
-    const chat = createHostingerChat({ apiKey: cfg.hostingerApiKey, model: cfg.hostingerChatModel, reasoningEffort: cfg.chatReasoningEffort });
-    return {
-      ...createGoogleGemini({ apiKey: cfg.geminiApiKey, embedModel: cfg.geminiEmbedModel, batchSize: cfg.embedBatchSize }),
-      streamChat: chat.streamChat,
-    };
+    return { embedder, chat: createHostingerChat({ apiKey: cfg.hostingerApiKey, model: cfg.hostingerChatModel, reasoningEffort: cfg.chatReasoningEffort }) };
   } catch (e) {
     console.error(`Assistant chat disabled, invalid CHAT_REASONING_EFFORT: ${(e as Error).message}`);
-    return null;
+    return { embedder, chat: null };
   }
 }

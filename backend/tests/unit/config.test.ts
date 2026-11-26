@@ -29,12 +29,11 @@ describe('config', () => {
 
   it('leaves Gemini settings undefined when unset', async () => {
     vi.stubEnv('DATABASE_URL', 'postgres://x');
-    for (const n of ['GEMINI_API_KEY', 'GEMINI_EMBED_MODEL', 'GEMINI_CHAT_MODEL', 'EMBED_BATCH_SIZE']) vi.stubEnv(n, undefined);
+    for (const n of ['GEMINI_API_KEY', 'GEMINI_EMBED_MODEL', 'EMBED_BATCH_SIZE']) vi.stubEnv(n, undefined);
     const { config } = await import('../../src/config.js');
 
     expect(config.geminiApiKey).toBeUndefined();
     expect(config.geminiEmbedModel).toBeUndefined();
-    expect(config.geminiChatModel).toBeUndefined();
     expect(config.embedBatchSize).toBe(20);
   });
 
@@ -50,13 +49,13 @@ describe('config', () => {
     vi.stubEnv('DATABASE_URL', 'postgres://x');
     vi.stubEnv('GEMINI_API_KEY', 'k');
     vi.stubEnv('GEMINI_EMBED_MODEL', 'm-embed');
-    vi.stubEnv('GEMINI_CHAT_MODEL', 'm-chat');
     vi.stubEnv('EMBED_BATCH_SIZE', '7');
     const { config } = await import('../../src/config.js');
 
     expect(config.geminiApiKey).toBe('k');
     expect(config.geminiEmbedModel).toBe('m-embed');
-    expect(config.geminiChatModel).toBe('m-chat');
+    expect(config).not.toHaveProperty('geminiChatModel');
+    expect(config).not.toHaveProperty('geminiChatThinking');
     expect(config.embedBatchSize).toBe(7);
   });
 

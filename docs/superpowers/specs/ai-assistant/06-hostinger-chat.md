@@ -1,4 +1,5 @@
 # AI assistant, slice 06: chat model on the Hostinger AI Router — backend
+> Superseded in part by spec 07 (chat model and message format).
 
 Date: 2026-11-26 · Side: backend only · Depends on 03 (chat, merged and built). Source of truth:
 `docs/ideas/ai-assistant.md`; shared names: `00-backend-inventory.md`. Spec 03 is not edited; this file overrides it

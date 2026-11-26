@@ -52,9 +52,12 @@ const call = async (r: ReturnType<typeof setup>['runner'], name: string, args: u
 
 describe('TOOL_DECLARATIONS', () => {
   it('declares five tools', () => {
-    expect(TOOL_DECLARATIONS.map((t) => t.name)).toEqual(['search', 'filter_listings', 'get_listings', 'place_distance', 'saved_homes']);
-    for (const t of TOOL_DECLARATIONS) expect((t.parametersJsonSchema as any).type).toBe('object');
-    const f = TOOL_DECLARATIONS.find((t) => t.name === 'filter_listings')!.parametersJsonSchema as any;
+    expect(TOOL_DECLARATIONS.map((t) => t.function.name)).toEqual(['search', 'filter_listings', 'get_listings', 'place_distance', 'saved_homes']);
+    for (const t of TOOL_DECLARATIONS) {
+      expect(t.type).toBe('function');
+      expect((t.function.parameters as any).type).toBe('object');
+    }
+    const f = TOOL_DECLARATIONS.find((t) => t.function.name === 'filter_listings')!.function.parameters as any;
     expect(f.properties.destination.enum).toEqual(CAMPUS_IDS);
     expect(f.properties.near.items.enum).toEqual([...PLACE_CATEGORIES]);
   });

@@ -1,6 +1,5 @@
-import type { Content, FunctionDeclaration } from '@google/genai';
 import { createHostingerChat } from '../../../src/modules/assistant/llm/hostinger.chat.js';
-import type { ChatEvent, ChatRequest } from '../../../src/modules/assistant/llm/gemini.client.js';
+import type { ChatEvent, ChatMessage, ChatRequest, ToolSpec } from '../../../src/modules/assistant/llm/chat-model.js';
 import { chunk, sseResponse } from './fake-sse.js';
 
 const URL_ = 'https://router.hostinger.com/v1/chat/completions';
@@ -13,15 +12,14 @@ const stubFetch = (lines: string[] = okLines, opts?: { status?: number; splitAt?
   vi.stubGlobal('fetch', fetchMock);
 };
 const make = (reasoningEffort = 'none') => createHostingerChat({ apiKey: 'k', model: 'm1', reasoningEffort });
-const req = (o: Partial<ChatRequest> = {}): ChatRequest => ({ system: 'SYS', contents: [], tools: [], ...o });
+const req = (o: Partial<ChatRequest> = {}): ChatRequest => ({ messages: [{ role: 'system', content: 'SYS' }], tools: [], ...o });
 const collect = async (r: ChatRequest = req(), m = make()) => {
   const out: ChatEvent[] = [];
   for await (const e of m.streamChat(r)) out.push(e);
   return out;
 };
 const body = () => JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-const user = (text: string): Content => ({ role: 'user', parts: [{ text }] });
-const tool = (name = 'search'): FunctionDeclaration => ({ name, description: 'd', parametersJsonSchema: { type: 'object', properties: {} } });
+const tool = (name = 'search'): ToolSpec => ({ type: 'function', function: { name, description: 'd', parameters: { type: 'object', properties: {} } } });
 const tc = (o: object) => chunk({ tool_calls: [o] });
 
 beforeEach(() => stubFetch());
@@ -47,48 +45,36 @@ describe('createHostingerChat request', () => {
     expect(fetchMock.mock.calls[0]![1].signal).toBe(ac.signal);
   });
 
-  it('sends system first, then history as OpenAI messages', async () => {
-    await collect(req({ contents: [user('hi'), { role: 'model', parts: [{ text: 'yo' }] }, user('q')] }));
-    expect(body().messages).toEqual([
+  it('sends messages exactly as given', async () => {
+    const messages: ChatMessage[] = [
       { role: 'system', content: 'SYS' },
       { role: 'user', content: 'hi' },
       { role: 'assistant', content: 'yo' },
       { role: 'user', content: 'q' },
-    ]);
+    ];
+    await collect(req({ messages }));
+    expect(body().messages).toEqual(messages);
   });
 
-  it('maps a model tool call turn and its responses', async () => {
-    await collect(req({
-      contents: [
-        user('q'),
-        { role: 'model', parts: [{ text: 'Let me check.' }, { functionCall: { id: 'c1', name: 'search', args: { query: 'x' } } }] },
-        { role: 'user', parts: [{ functionResponse: { id: 'c1', name: 'search', response: { results: [1] } } }] },
-      ],
-    }));
-    const m = body().messages;
-    expect(m[2]).toEqual({
-      role: 'assistant',
-      content: 'Let me check.',
-      tool_calls: [{ id: 'c1', type: 'function', function: { name: 'search', arguments: '{"query":"x"}' } }],
-    });
-    expect(m[3]).toEqual({ role: 'tool', tool_call_id: 'c1', content: '{"results":[1]}' });
+  it('sends assistant tool_calls and tool messages unchanged', async () => {
+    const messages: ChatMessage[] = [
+      { role: 'user', content: 'q' },
+      {
+        role: 'assistant',
+        content: 'Let me check.',
+        tool_calls: [{ id: 'c1', type: 'function', function: { name: 'search', arguments: '{"query":"x"}' } }],
+      },
+      { role: 'tool', tool_call_id: 'c1', content: '{"results":[1]}' },
+    ];
+    await collect(req({ messages }));
+    expect(body().messages).toEqual(messages);
   });
 
-  it('model turn with only tool calls has null content', async () => {
-    await collect(req({ contents: [user('q'), { role: 'model', parts: [{ functionCall: { id: 'c1', name: 'search', args: {} } }] }] }));
-    expect(body().messages[2].content).toBeNull();
-  });
-
-  it('raw-string args are sent back unchanged', async () => {
-    await collect(req({ contents: [user('q'), { role: 'model', parts: [{ functionCall: { id: 'c1', name: 'search', args: '{bad' as never } }] }] }));
-    expect(body().messages[2].tool_calls[0].function.arguments).toBe('{bad');
-  });
-
-  it('maps tool declarations to OpenAI tools', async () => {
-    await collect(req({ tools: [tool()] }));
-    const b = body();
-    expect(b.tools).toEqual([{ type: 'function', function: { name: 'search', description: 'd', parameters: { type: 'object', properties: {} } } }]);
-    expect(b).not.toHaveProperty('tool_choice');
+  it('sends tools as given with no tool_choice by default', async () => {
+    const tools = [tool()];
+    await collect(req({ tools }));
+    expect(body().tools).toEqual(tools);
+    expect(body()).not.toHaveProperty('tool_choice');
   });
 
   it('omits tools when none are given', async () => {
@@ -96,8 +82,8 @@ describe('createHostingerChat request', () => {
     expect(body()).not.toHaveProperty('tools');
   });
 
-  it('forceText sends tool_choice none and keeps tools', async () => {
-    await collect(req({ tools: [tool()], forceText: true }));
+  it('toolChoice none sends tool_choice none and keeps tools', async () => {
+    await collect(req({ tools: [tool()], toolChoice: 'none' }));
     expect(body().tool_choice).toBe('none');
     expect(body().tools).toHaveLength(1);
   });
@@ -114,7 +100,7 @@ describe('createHostingerChat stream', () => {
     expect(await collect()).toEqual([
       { type: 'text', text: 'Hi ' },
       { type: 'text', text: 'there' },
-      { type: 'done', content: { role: 'model', parts: [{ text: 'Hi there' }] }, finishReason: 'stop' },
+      { type: 'done', message: { role: 'assistant', content: 'Hi there' }, finishReason: 'stop' },
     ]);
   });
 
@@ -130,11 +116,12 @@ describe('createHostingerChat stream', () => {
     expect(await collect()).toEqual([
       {
         type: 'done',
-        content: {
-          role: 'model',
-          parts: [
-            { functionCall: { id: 'c1', name: 'search', args: { query: 'x' } } },
-            { functionCall: { id: 'c2', name: 'saved_homes', args: {} } },
+        message: {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            { id: 'c1', type: 'function', function: { name: 'search', arguments: '{"query":"x"}' } },
+            { id: 'c2', type: 'function', function: { name: 'saved_homes', arguments: '{}' } },
           ],
         },
         finishReason: 'tool_calls',
@@ -142,16 +129,23 @@ describe('createHostingerChat stream', () => {
     ]);
   });
 
-  it('unparseable tool arguments become the raw string', async () => {
+  it('tool arguments stay the raw string, even invalid JSON', async () => {
     stubFetch([tc({ index: 0, id: 'c1', function: { name: 'search', arguments: '{"query":' } }), DONE]);
     const done = (await collect()).at(-1) as Extract<ChatEvent, { type: 'done' }>;
-    expect(done.content.parts![0]!.functionCall!.args).toBe('{"query":');
+    expect(done.message.tool_calls![0]!.function.arguments).toBe('{"query":');
   });
 
   it('missing tool call id gets call_<index>', async () => {
     stubFetch([tc({ index: 0, function: { name: 'search', arguments: '{}' } }), DONE]);
     const done = (await collect()).at(-1) as Extract<ChatEvent, { type: 'done' }>;
-    expect(done.content.parts![0]!.functionCall!.id).toBe('call_0');
+    expect(done.message.tool_calls![0]!.id).toBe('call_0');
+  });
+
+  it('text and tool calls in one turn give content and tool_calls', async () => {
+    stubFetch([chunk({ content: 'Let me check.' }), tc({ index: 0, id: 'c1', function: { name: 'search', arguments: '{}' } }), DONE]);
+    const done = (await collect()).at(-1) as Extract<ChatEvent, { type: 'done' }>;
+    expect(done.message.content).toBe('Let me check.');
+    expect(done.message.tool_calls).toHaveLength(1);
   });
 
   it('tolerates blank lines, comments, unknown fields and a usage-only chunk', async () => {
@@ -159,7 +153,7 @@ describe('createHostingerChat stream', () => {
     stubFetch(['', ': ping', withFoo, 'data: {"choices":[],"usage":{"total_tokens":5}}', DONE]);
     expect(await collect()).toEqual([
       { type: 'text', text: 'a' },
-      { type: 'done', content: { role: 'model', parts: [{ text: 'a' }] } },
+      { type: 'done', message: { role: 'assistant', content: 'a' } },
     ]);
   });
 
@@ -175,7 +169,7 @@ describe('createHostingerChat stream', () => {
     const ev = await collect();
     expect(ev).toEqual([
       { type: 'text', text: 'x' },
-      { type: 'done', content: { role: 'model', parts: [{ text: 'x' }] } },
+      { type: 'done', message: { role: 'assistant', content: 'x' } },
     ]);
     expect(ev[1]).not.toHaveProperty('finishReason');
   });

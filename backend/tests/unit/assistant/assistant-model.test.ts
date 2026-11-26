@@ -1,15 +1,14 @@
 const embedContent = vi.fn();
-const generateContentStream = vi.fn();
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
-    models = { embedContent, generateContentStream };
+    models = { embedContent };
   },
 }));
 
 vi.mock('../../../src/infrastructure/redis.js', () => ({ redisClient: { get: vi.fn(), set: vi.fn() } }));
 vi.mock('../../../src/config.js', () => ({ config: { embedBatchSize: 20 } }));
 
-import { createAssistantModel } from '../../../src/modules/assistant/index.js';
+import { createAssistantModels } from '../../../src/modules/assistant/index.js';
 import { chunk, sseResponse } from './fake-sse.js';
 
 const full = {
@@ -24,7 +23,6 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   embedContent.mockReset();
-  generateContentStream.mockReset();
   embedContent.mockImplementation(async ({ contents }: { contents: string[] }) => ({
     embeddings: contents.map(() => ({ values: Array<number>(1536).fill(1) })),
   }));
@@ -36,36 +34,41 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('createAssistantModel', () => {
-  it.each(['geminiApiKey', 'geminiEmbedModel', 'hostingerApiKey', 'hostingerChatModel'] as const)(
-    'returns null when %s is missing',
-    (key) => {
-      expect(createAssistantModel({ ...full, [key]: undefined })).toBeNull();
-    },
-  );
+describe('createAssistantModels', () => {
+  it.each(['geminiApiKey', 'geminiEmbedModel'] as const)('returns no embedder and no chat when %s is missing', (key) => {
+    expect(createAssistantModels({ ...full, [key]: undefined })).toEqual({ embedder: null, chat: null });
+  });
+
+  it.each(['hostingerApiKey', 'hostingerChatModel'] as const)('returns no chat but a working embedder when %s is missing', (key) => {
+    const m = createAssistantModels({ ...full, [key]: undefined });
+    expect(m.chat).toBeNull();
+    expect(m.embedder!.embedModel).toBe('ge');
+  });
 
   it('embeds with Gemini', async () => {
-    const m = createAssistantModel(full)!;
-    expect(m.embedModel).toBe('ge');
-    await m.embed(['a'], 'RETRIEVAL_QUERY');
+    const { embedder } = createAssistantModels(full);
+    await embedder!.embed(['a'], 'RETRIEVAL_QUERY');
     expect(embedContent).toHaveBeenCalledWith(expect.objectContaining({ model: 'ge' }));
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('chats through the Hostinger router', async () => {
-    const m = createAssistantModel(full)!;
-    for await (const _ of m.streamChat({ system: 's', contents: [], tools: [] })) void _;
+    const { chat } = createAssistantModels(full);
+    for await (const _ of chat!.streamChat({ messages: [{ role: 'user', content: 'hi' }], tools: [] })) void _;
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(String(url)).toMatch(/\/chat\/completions$/);
-    expect(JSON.parse(init.body as string).model).toBe('gpt-6-luna');
-    expect(generateContentStream).not.toHaveBeenCalled();
+    const b = JSON.parse(init.body as string);
+    expect(b.model).toBe('gpt-6-luna');
+    expect(b.messages).toEqual([{ role: 'user', content: 'hi' }]);
+    expect(embedContent).not.toHaveBeenCalled();
   });
 
   it('invalid reasoning effort disables chat without throwing', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    let m: unknown;
-    expect(() => (m = createAssistantModel({ ...full, chatReasoningEffort: 'extreme' }))).not.toThrow();
-    expect(m).toBeNull();
+    let m: ReturnType<typeof createAssistantModels> | undefined;
+    expect(() => (m = createAssistantModels({ ...full, chatReasoningEffort: 'extreme' }))).not.toThrow();
+    expect(m!.chat).toBeNull();
+    expect(m!.embedder).not.toBeNull();
     expect(err).toHaveBeenCalledTimes(1);
     expect(String(err.mock.calls[0]![0])).toContain('CHAT_REASONING_EFFORT');
   });

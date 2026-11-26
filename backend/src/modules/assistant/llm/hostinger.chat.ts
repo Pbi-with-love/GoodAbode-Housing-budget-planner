@@ -1,30 +1,6 @@
-import type { Content } from '@google/genai';
-import type { ChatEvent, ChatRequest, GeminiClient } from './gemini.client.js';
-
-export type ChatModel = Pick<GeminiClient, 'streamChat'>;
+import type { ChatEvent, ChatModel, ChatRequest, ToolCall } from './chat-model.js';
 
 const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-
-function toMessages(system: string, contents: Content[]): object[] {
-  const out: object[] = [{ role: 'system', content: system }];
-  for (const c of contents) {
-    const parts = c.parts ?? [];
-    const text = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('');
-    if (c.role === 'model') {
-      const calls = parts.filter((p) => p.functionCall).map((p) => {
-        const { id, name, args } = p.functionCall!;
-        return { id, type: 'function', function: { name, arguments: typeof args === 'string' ? args : JSON.stringify(args ?? {}) } };
-      });
-      out.push({ role: 'assistant', content: text || null, ...(calls.length ? { tool_calls: calls } : {}) });
-    } else {
-      for (const p of parts) {
-        if (p.functionResponse) out.push({ role: 'tool', tool_call_id: p.functionResponse.id, content: JSON.stringify(p.functionResponse.response) });
-      }
-      if (text) out.push({ role: 'user', content: text });
-    }
-  }
-  return out;
-}
 
 export function createHostingerChat(opts: { apiKey: string; model: string; reasoningEffort: string; baseUrl?: string }): ChatModel {
   if (!EFFORTS.includes(opts.reasoningEffort)) throw new Error(`Unknown CHAT_REASONING_EFFORT: ${opts.reasoningEffort}`);
@@ -35,11 +11,9 @@ export function createHostingerChat(opts: { apiKey: string; model: string; reaso
       model: opts.model,
       stream: true,
       reasoning_effort: opts.reasoningEffort,
-      messages: toMessages(req.system, req.contents),
-      ...(req.tools.length
-        ? { tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parametersJsonSchema } })) }
-        : {}),
-      ...(req.forceText ? { tool_choice: 'none' } : {}),
+      messages: req.messages,
+      ...(req.tools.length ? { tools: req.tools } : {}),
+      ...(req.toolChoice ? { tool_choice: req.toolChoice } : {}),
     };
     const res = await fetch(`${base}/chat/completions`, {
       method: 'POST',
@@ -97,15 +71,16 @@ export function createHostingerChat(opts: { apiKey: string; model: string; reaso
       if (ended) break;
     }
 
-    const parts: NonNullable<Content['parts']> = [];
-    if (text) parts.push({ text });
+    const tool_calls: ToolCall[] = [];
     calls.forEach((c, i) => {
       if (!c) return;
-      let args: unknown = {};
-      if (c.args) { try { args = JSON.parse(c.args); } catch { args = c.args; } }
-      parts.push({ functionCall: { id: c.id ?? `call_${i}`, name: c.name, args: args as Record<string, unknown> } });
+      tool_calls.push({ id: c.id ?? `call_${i}`, type: 'function', function: { name: c.name ?? '', arguments: c.args || '{}' } });
     });
-    yield { type: 'done', content: { role: 'model', parts }, ...(finish ? { finishReason: finish } : {}) };
+    yield {
+      type: 'done',
+      message: { role: 'assistant', content: text || null, ...(tool_calls.length ? { tool_calls } : {}) },
+      ...(finish ? { finishReason: finish } : {}),
+    };
   }
 
   return { streamChat };
