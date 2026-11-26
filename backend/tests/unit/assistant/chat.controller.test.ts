@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { ChatController } from '../../../src/modules/assistant/chat.controller.js';
+import { ChatController } from '../../../src/modules/assistant/chat/chat.controller.js';
 
 function setup(writableEnded: boolean) {
   let signal!: AbortSignal;

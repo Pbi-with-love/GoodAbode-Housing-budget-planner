@@ -1,5 +1,5 @@
-import { ASSISTANT_PLACE_CATEGORIES } from '../../../src/modules/assistant/assistant-places.js';
-import { buildListingText } from '../../../src/modules/assistant/listing-chunks.js';
+import { ASSISTANT_PLACE_CATEGORIES } from '../../../src/modules/assistant/places/assistant-places.js';
+import { buildListingText } from '../../../src/modules/assistant/embedding/listing-chunks.js';
 import { fakeGemini } from './fake-gemini.js';
 
 const base = {
@@ -35,7 +35,7 @@ describe('EmbeddingService with assistant places', () => {
   it('embedding asks for every assistant category within range', async () => {
     vi.stubEnv('DATABASE_URL', 'postgres://x');
     vi.resetModules();
-    const { EmbeddingService } = await import('../../../src/modules/assistant/embedding.service.js');
+    const { EmbeddingService } = await import('../../../src/modules/assistant/embedding/embedding.service.js');
     const repo = {
       listListingSources: async () => [{ ...base, id: 'l1', description: 'd', latitude: 61.5, longitude: 23.7 }],
       listingState: async () => new Map(),

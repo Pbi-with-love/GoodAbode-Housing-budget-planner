@@ -1,6 +1,6 @@
 import { PlacesService } from '../../../src/modules/places/places.service.js';
 import { PLACE_CATEGORIES, distanceMetres, walkingMinutes } from '../../../src/modules/places/places.model.js';
-import { AssistantPlaces, parseOsmCatalogue } from '../../../src/modules/assistant/assistant-places.js';
+import { AssistantPlaces, parseOsmCatalogue } from '../../../src/modules/assistant/places/assistant-places.js';
 
 const cafe = { id: 'osm-node-1', name: 'Cafe One', category: 'cafe', address: 'Hämeenkatu 1, Tampere', latitude: 61.4978, longitude: 23.761 };
 const raw = (...places: object[]) => ({ source: 's', fetched_at: '2026-11-24', places });

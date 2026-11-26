@@ -1,6 +1,6 @@
 import type postgres from 'postgres';
-import type { PageParams } from '../../shared/pagination.js';
-import { offsetOf } from '../../shared/pagination.js';
+import type { PageParams } from '../../../shared/pagination.js';
+import { offsetOf } from '../../../shared/pagination.js';
 import type { ChatMessage, Conversation, ToolCallLog } from './chat.model.js';
 
 type ConvRow = Omit<Conversation, 'created_at' | 'updated_at'> & { created_at: Date; updated_at: Date };

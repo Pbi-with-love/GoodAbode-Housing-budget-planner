@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { EmbeddingService as Svc } from '../../../src/modules/assistant/embedding.service.js';
-import type { KnowledgeChunk } from '../../../src/modules/assistant/knowledge.js';
+import type { EmbeddingService as Svc } from '../../../src/modules/assistant/embedding/embedding.service.js';
+import type { KnowledgeChunk } from '../../../src/modules/assistant/embedding/knowledge.js';
 import { fakeGemini } from './fake-gemini.js';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -36,7 +36,7 @@ async function setup(opts: { listings?: number; knowledge?: KnowledgeChunk[]; mo
   vi.stubEnv('DATABASE_URL', 'postgres://x');
   vi.stubEnv('EMBED_BATCH_SIZE', '2');
   vi.resetModules();
-  const { EmbeddingService } = await import('../../../src/modules/assistant/embedding.service.js');
+  const { EmbeddingService } = await import('../../../src/modules/assistant/embedding/embedding.service.js');
   const { repo, lstate } = fakeRepo(
     Array.from({ length: opts.listings ?? 3 }, (_, i) => listing(i + 1)),
     opts.kstate,

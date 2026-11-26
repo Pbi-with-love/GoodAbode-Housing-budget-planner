@@ -1,6 +1,6 @@
 import type { Content, FunctionDeclaration } from '@google/genai';
-import { createHostingerChat } from '../../../src/modules/assistant/hostinger.chat.js';
-import type { ChatEvent, ChatRequest } from '../../../src/modules/assistant/gemini.client.js';
+import { createHostingerChat } from '../../../src/modules/assistant/llm/hostinger.chat.js';
+import type { ChatEvent, ChatRequest } from '../../../src/modules/assistant/llm/gemini.client.js';
 import { chunk, sseResponse } from './fake-sse.js';
 
 const URL_ = 'https://router.hostinger.com/v1/chat/completions';

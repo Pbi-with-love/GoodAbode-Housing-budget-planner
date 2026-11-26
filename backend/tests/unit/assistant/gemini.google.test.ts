@@ -6,7 +6,7 @@ vi.mock('@google/genai', () => ({
   },
 }));
 
-import { createGoogleGemini } from '../../../src/modules/assistant/gemini.google.js';
+import { createGoogleGemini } from '../../../src/modules/assistant/llm/gemini.google.js';
 
 const vec = (n: number, v = 1) => ({ values: Array<number>(n).fill(v) });
 const make = (batchSize = 20) => createGoogleGemini({ apiKey: 'k', embedModel: 'm', batchSize });

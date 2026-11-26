@@ -1,7 +1,7 @@
-import type { Amenity } from '../amenities/amenities.model.js';
-import { DestinationService } from '../destination/destination.service.js';
-import { BUDGET_WEIGHT, PLACE_CATEGORY_LABELS, PROXIMITY_WEIGHT } from '../housing/housing.recommendation.js';
-import { DEFAULT_NEARBY_M } from '../places/places.model.js';
+import type { Amenity } from '../../amenities/amenities.model.js';
+import { DestinationService } from '../../destination/destination.service.js';
+import { BUDGET_WEIGHT, PLACE_CATEGORY_LABELS, PROXIMITY_WEIGHT } from '../../housing/housing.recommendation.js';
+import { DEFAULT_NEARBY_M } from '../../places/places.model.js';
 import type { KnowledgeChunk } from './knowledge.js';
 
 /** Knowledge the app itself defines (campuses, amenities, scoring), generated from the in-repo catalogues. */

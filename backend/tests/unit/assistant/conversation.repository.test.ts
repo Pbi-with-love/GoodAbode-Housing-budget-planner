@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { ConversationRepository } from '../../../src/modules/assistant/conversation.repository.js';
+import { ConversationRepository } from '../../../src/modules/assistant/chat/conversation.repository.js';
 
 function makeRepo(rows: object[] = []) {
   const calls: { text: string; values: unknown[] }[] = [];

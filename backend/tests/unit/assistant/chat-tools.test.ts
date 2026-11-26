@@ -1,6 +1,6 @@
-import { createToolRunner, TOOL_DECLARATIONS, type ToolDeps } from '../../../src/modules/assistant/chat-tools.js';
-import { SourceTable } from '../../../src/modules/assistant/grounding.js';
-import { ASSISTANT_PLACE_CATEGORIES } from '../../../src/modules/assistant/assistant-places.js';
+import { createToolRunner, TOOL_DECLARATIONS, type ToolDeps } from '../../../src/modules/assistant/chat/chat-tools.js';
+import { SourceTable } from '../../../src/modules/assistant/chat/grounding.js';
+import { ASSISTANT_PLACE_CATEGORIES } from '../../../src/modules/assistant/places/assistant-places.js';
 import { total } from '../../../src/modules/housing/housing.model.js';
 import { PLACE_CATEGORIES, distanceMetres, walkingMinutes } from '../../../src/modules/places/places.model.js';
 import { AppError } from '../../../src/shared/errors.js';

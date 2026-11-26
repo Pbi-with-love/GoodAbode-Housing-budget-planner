@@ -1,12 +1,12 @@
 import type { Content, Part } from '@google/genai';
-import { AppError } from '../../shared/errors.js';
-import { PageQuery, type Page } from '../../shared/pagination.js';
-import type { Role } from '../user/user.model.js';
+import { AppError } from '../../../shared/errors.js';
+import { PageQuery, type Page } from '../../../shared/pagination.js';
+import type { Role } from '../../user/user.model.js';
 import { TOOL_DECLARATIONS, type ToolRunner } from './chat-tools.js';
 import { ChatBody, RenameBody, type ChatMessage, type Conversation, type ToolCallLog } from './chat.model.js';
 import { SYSTEM_PROMPT } from './chat.prompt.js';
 import type { ConversationRepository } from './conversation.repository.js';
-import type { GeminiClient } from './gemini.client.js';
+import type { GeminiClient } from '../llm/gemini.client.js';
 import { GroundedText, SourceTable, numbersIn, textNumbers } from './grounding.js';
 
 const HISTORY = 10;

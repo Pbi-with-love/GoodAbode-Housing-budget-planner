@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { listingFilterSql, type ListingFilters } from '../housing/housing.repository.js';
+import { listingFilterSql, type ListingFilters } from '../../housing/housing.repository.js';
 import type { KnowledgeHit, ListingHit, RetrievalFilters } from './retrieval.model.js';
 
 type Row<T> = Omit<T, 'source' | 'score'>;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { DroppedFilter } from './listing-filters.js';
+import type { DroppedFilter } from '../retrieval/listing-filters.js';
 
 export type SourceKind = 'listing' | 'knowledge' | 'place';
 export type CitedSource = { n: number; kind: SourceKind; id: string; title: string; url: string | null };

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { redisClient } from '../../infrastructure/redis.js';
-import { AppError } from '../../shared/errors.js';
-import { EMBEDDING_DIM, type GeminiClient } from './gemini.client.js';
+import { redisClient } from '../../../infrastructure/redis.js';
+import { AppError } from '../../../shared/errors.js';
+import { EMBEDDING_DIM, type GeminiClient } from '../llm/gemini.client.js';
 import { fuseRrf, type KnowledgeHit, type ListingHit, type RetrievalHit, type RetrievalInput } from './retrieval.model.js';
 import type { RetrievalRepository } from './retrieval.repository.js';
 

@@ -1,4 +1,4 @@
-import { buildListingText } from '../../../src/modules/assistant/listing-chunks.js';
+import { buildListingText } from '../../../src/modules/assistant/embedding/listing-chunks.js';
 import type { NearbyPlace } from '../../../src/modules/places/places.model.js';
 
 const base = {

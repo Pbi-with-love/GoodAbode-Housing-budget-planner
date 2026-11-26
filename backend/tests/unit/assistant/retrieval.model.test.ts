@@ -1,4 +1,4 @@
-import { fuseRrf } from '../../../src/modules/assistant/retrieval.model.js';
+import { fuseRrf } from '../../../src/modules/assistant/retrieval/retrieval.model.js';
 
 const id = (x: { id: string }) => x.id;
 

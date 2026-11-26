@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { nearestPlaces, type NearbyPlace, type Place, PLACE_CATEGORIES } from '../places/places.model.js';
-import type { GeoPoint } from '../destination/destination.model.js';
+import { nearestPlaces, type NearbyPlace, type Place, PLACE_CATEGORIES } from '../../places/places.model.js';
+import type { GeoPoint } from '../../destination/destination.model.js';
 import osmFile from './osm-pois.json' with { type: 'json' };
 
 /** Public place categories plus the assistant-only ones from OpenStreetMap. The public catalogue is untouched. */

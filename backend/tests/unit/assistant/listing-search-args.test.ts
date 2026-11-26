@@ -1,4 +1,4 @@
-import { mapFilterListingsArgs } from '../../../src/modules/assistant/listing-search-args.js';
+import { mapFilterListingsArgs } from '../../../src/modules/assistant/chat/listing-search-args.js';
 import { ListingSearchQuery } from '../../../src/modules/housing/housing.schema.js';
 
 const ctx = {

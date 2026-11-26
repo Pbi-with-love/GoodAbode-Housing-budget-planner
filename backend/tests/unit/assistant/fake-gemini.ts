@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { EMBEDDING_DIM, normalize } from '../../../src/modules/assistant/gemini.client.js';
-import type { ChatEvent, ChatRequest, EmbedTask, GeminiClient } from '../../../src/modules/assistant/gemini.client.js';
+import { EMBEDDING_DIM, normalize } from '../../../src/modules/assistant/llm/gemini.client.js';
+import type { ChatEvent, ChatRequest, EmbedTask, GeminiClient } from '../../../src/modules/assistant/llm/gemini.client.js';
 
 export interface FakeGemini extends GeminiClient {
   calls: { texts: string[]; task: EmbedTask }[];

@@ -1,4 +1,4 @@
-import { buildAppDocs } from '../../../src/modules/assistant/app-docs.js';
+import { buildAppDocs } from '../../../src/modules/assistant/embedding/app-docs.js';
 import { DestinationService } from '../../../src/modules/destination/destination.service.js';
 import { BUDGET_WEIGHT, PROXIMITY_WEIGHT } from '../../../src/modules/housing/housing.recommendation.js';
 

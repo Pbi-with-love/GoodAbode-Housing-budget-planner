@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { createAuthMiddleware } from '../../middleware/authenticate.js';
+import type { createAuthMiddleware } from '../../../middleware/authenticate.js';
 import type { ChatController } from './chat.controller.js';
 
 export function createAssistantRouter(

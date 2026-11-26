@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { RetrievalRepository } from '../../../src/modules/assistant/retrieval.repository.js';
+import { RetrievalRepository } from '../../../src/modules/assistant/retrieval/retrieval.repository.js';
 
 function makeRepo(rows: object[] = []) {
   const calls: { text: string; values: unknown[] }[] = [];

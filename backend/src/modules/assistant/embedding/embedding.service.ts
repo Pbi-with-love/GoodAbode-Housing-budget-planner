@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { config } from '../../config.js';
-import { DEFAULT_NEARBY_M } from '../places/places.model.js';
-import { ASSISTANT_PLACE_CATEGORIES, type AssistantPlaces } from './assistant-places.js';
+import { config } from '../../../config.js';
+import { DEFAULT_NEARBY_M } from '../../places/places.model.js';
+import { ASSISTANT_PLACE_CATEGORIES, type AssistantPlaces } from '../places/assistant-places.js';
 import { buildListingText } from './listing-chunks.js';
-import type { GeminiClient } from './gemini.client.js';
+import type { GeminiClient } from '../llm/gemini.client.js';
 import type { KnowledgeChunk } from './knowledge.js';
 import type { EmbeddingRepository } from './embedding.repository.js';
-import type { DestinationService } from '../destination/destination.service.js';
+import type { DestinationService } from '../../destination/destination.service.js';
 export class EmbeddingService {
   constructor(
     private readonly repo: EmbeddingRepository,

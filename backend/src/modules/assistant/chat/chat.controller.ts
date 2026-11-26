@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
-import type { AuthenticatedRequest } from '../../middleware/authenticate.js';
-import { requiredUuid } from '../../shared/query.js';
+import type { AuthenticatedRequest } from '../../../middleware/authenticate.js';
+import { requiredUuid } from '../../../shared/query.js';
 import type { ChatService } from './chat.service.js';
 import { openSse } from './sse.js';
 
