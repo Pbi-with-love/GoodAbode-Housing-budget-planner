@@ -123,7 +123,7 @@ My calls:
   credit price.
 - The human ran this live on 2026-11-26. `GET /v1/models` works on the router, although the researcher found it
   undocumented. Among many ids it returned `gpt-6-luna`, `gpt-5.6-luna` (plus `-eu`/`-us` variants),
-  `claude-haiku-5.5`, `gemini-3.5-flash-lite`, `text-embedding-3-small` and `text-embedding-3-large`. So
+  `claude-haiku-5.5`, `text-embedding-3-small` and `text-embedding-3-large`. So
   `gpt-6-luna` is a valid id there.
 - The meaning of the `-eu`/`-us` suffixes (data region?) and their price are **unknown**. Do not assume them. If EU
   data residency matters, ask Hostinger, then set `HOSTINGER_CHAT_MODEL` to that id; no code change is needed.
