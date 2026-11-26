@@ -21,6 +21,7 @@ import { buildAppDocs } from './app-docs.js';
 import { EmbeddingRepository } from './embedding.repository.js';
 import { EmbeddingService } from './embedding.service.js';
 import { createGoogleGemini } from './gemini.google.js';
+import { createHostingerChat } from './hostinger.chat.js';
 import { loadFaqDir } from './knowledge.js';
 
 export { startEmbeddingJob } from './embed-job.js';
@@ -78,4 +79,22 @@ export function createAssistant(deps: {
     ),
   );
   return createAssistantRouter(new ChatController(service), deps.authenticate);
+}
+
+/** Embeddings on Gemini, chat on the Hostinger AI Router. Null (chat answers 503) when a key is missing or the effort is invalid. */
+export function createAssistantModel(cfg: {
+  geminiApiKey?: string; geminiEmbedModel?: string; embedBatchSize: number;
+  hostingerApiKey?: string; hostingerChatModel?: string; chatReasoningEffort: string;
+}): GeminiClient | null {
+  if (!cfg.geminiApiKey || !cfg.geminiEmbedModel || !cfg.hostingerApiKey || !cfg.hostingerChatModel) return null;
+  try {
+    const chat = createHostingerChat({ apiKey: cfg.hostingerApiKey, model: cfg.hostingerChatModel, reasoningEffort: cfg.chatReasoningEffort });
+    return {
+      ...createGoogleGemini({ apiKey: cfg.geminiApiKey, embedModel: cfg.geminiEmbedModel, batchSize: cfg.embedBatchSize }),
+      streamChat: chat.streamChat,
+    };
+  } catch (e) {
+    console.error(`Assistant chat disabled, invalid CHAT_REASONING_EFFORT: ${(e as Error).message}`);
+    return null;
+  }
 }
