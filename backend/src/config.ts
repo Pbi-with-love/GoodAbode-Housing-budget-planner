@@ -31,4 +31,7 @@ export const config = {
   geminiChatModel: optionalValue('GEMINI_CHAT_MODEL'),
   geminiChatThinking: optionalEnv('GEMINI_CHAT_THINKING', 'medium'),
   embedBatchSize: parseInt(optionalEnv('EMBED_BATCH_SIZE', '20'), 10),
+  hostingerApiKey: optionalValue('HOSTINGER_API_KEY'),
+  hostingerChatModel: optionalValue('HOSTINGER_CHAT_MODEL'),
+  chatReasoningEffort: optionalEnv('CHAT_REASONING_EFFORT', 'none'),
 } as const;
