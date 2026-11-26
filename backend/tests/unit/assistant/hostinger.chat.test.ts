@@ -88,6 +88,12 @@ describe('createHostingerChat request', () => {
     expect(body().tools).toHaveLength(1);
   });
 
+  it('named tool choice is sent as given', async () => {
+    const toolChoice = { type: 'function', function: { name: 'pick' } } as const;
+    await collect(req({ tools: [tool('pick')], toolChoice }));
+    expect(body().tool_choice).toEqual({ type: 'function', function: { name: 'pick' } });
+  });
+
   it('no request is made until iteration', () => {
     make().streamChat(req());
     expect(fetchMock).not.toHaveBeenCalled();

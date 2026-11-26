@@ -6,6 +6,9 @@ export type ChatMessage =
   | AssistantMessage
   | { role: 'tool'; tool_call_id: string; content: string };
 export type ToolSpec = { type: 'function'; function: { name: string; description: string; parameters: object } };
-export interface ChatRequest { messages: ChatMessage[]; tools: ToolSpec[]; toolChoice?: 'auto' | 'none'; signal?: AbortSignal }
+export type ToolChoice = 'auto' | 'none' | { type: 'function'; function: { name: string } };
+export interface ChatRequest { messages: ChatMessage[]; tools: ToolSpec[]; toolChoice?: ToolChoice; signal?: AbortSignal }
+export interface JsonRequest { name: string; system: string; user: string; schema: object; signal?: AbortSignal }
+export type JsonCall = (req: JsonRequest) => Promise<unknown>;
 export type ChatEvent = { type: 'text'; text: string } | { type: 'done'; message: AssistantMessage; finishReason?: string };
 export interface ChatModel { streamChat(req: ChatRequest): AsyncIterable<ChatEvent> }

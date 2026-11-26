@@ -24,9 +24,14 @@ import { EmbeddingService } from './embedding/embedding.service.js';
 import { createGoogleGemini } from './llm/gemini.google.js';
 import { createHostingerChat } from './llm/hostinger.chat.js';
 import { loadFaqDir } from './embedding/knowledge.js';
+import { jsonCallFrom } from './llm/json-call.js';
+import { QuickMatchService } from './quick-match/quick-match.service.js';
+import { QuickMatchController } from './quick-match/quick-match.controller.js';
+import { createQuickMatchRouter } from './quick-match/quick-match.routes.js';
 
 export { startEmbeddingJob } from './embedding/embed-job.js';
 export { EmbeddingService };
+export { QuickMatchService };
 
 /** Wires the embedding run for the server and `scripts/embed.ts`. FAQ files live in backend/knowledge/. */
 export function createEmbeddingService(
@@ -81,7 +86,10 @@ export function createAssistant(deps: {
       sources,
     ),
   );
-  return createAssistantRouter(new ChatController(service), deps.authenticate);
+  const router = createAssistantRouter(new ChatController(service), deps.authenticate);
+  const quickMatch = new QuickMatchService({ json: chat && jsonCallFrom(chat), housing: deps.housingService, destinations: deps.destinationService, budget: deps.budgetService, amenityKeys: async () => (await deps.amenitiesService.list()).map((a) => a.key) });
+  router.use(createQuickMatchRouter(new QuickMatchController(quickMatch), deps.authenticate));
+  return router;
 }
 
 /** Embeddings on Gemini, chat on the Hostinger AI Router. Each is null when its key is missing; chat is also null when the effort is invalid. */
