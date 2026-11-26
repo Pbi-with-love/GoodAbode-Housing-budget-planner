@@ -1,4 +1,3 @@
-import type { Content, Part } from '@google/genai';
 import { AppError } from '../../../shared/errors.js';
 import { PageQuery, type Page } from '../../../shared/pagination.js';
 import type { Role } from '../../user/user.model.js';
@@ -6,7 +5,7 @@ import { TOOL_DECLARATIONS, type ToolRunner } from './chat-tools.js';
 import { ChatBody, RenameBody, type ChatMessage, type Conversation, type ToolCallLog } from './chat.model.js';
 import { SYSTEM_PROMPT } from './chat.prompt.js';
 import type { ConversationRepository } from './conversation.repository.js';
-import type { GeminiClient } from '../llm/gemini.client.js';
+import type { AssistantMessage, ChatMessage as LlmMessage, ChatModel } from '../llm/chat-model.js';
 import { GroundedText, SourceTable, numbersIn, textNumbers } from './grounding.js';
 
 const HISTORY = 10;
@@ -45,23 +44,23 @@ export type Turn = {
   user: ChatUser; conversation: Conversation; text: string; user_message_id: string | null; history: ChatMessage[];
 };
 
-/** Stored message as Gemini text; earlier answers carry their source list so "those two" can be looked up. */
-function toContent(m: ChatMessage): Content {
+/** Stored message as an OpenAI chat message; earlier answers carry their source list so "those two" can be looked up. */
+function toMessage(m: ChatMessage): LlmMessage {
   const sources = m.cited_sources.map((s) => `[${s.n}] ${s.kind} ${s.id} "${s.title}"`).join('; ');
   const text = m.role === 'assistant' && sources ? `${m.content}\n\nSources: ${sources}` : m.content;
-  return { role: m.role === 'user' ? 'user' : 'model', parts: [{ text }] };
+  return m.role === 'user' ? { role: 'user', content: text } : { role: 'assistant', content: text };
 }
 
 export class ChatService {
   constructor(
     private readonly repo: ConversationRepository,
-    private readonly gemini: GeminiClient | null,
+    private readonly chat: ChatModel | null,
     private readonly tools: (user: ChatUser, sources: SourceTable) => ToolRunner,
     private readonly opts: { sleep?: (ms: number, signal?: AbortSignal) => Promise<void>; deadlineMs?: number } = {},
   ) {}
 
   get enabled(): boolean {
-    return this.gemini !== null;
+    return this.chat !== null;
   }
 
   async list(userId: string, query: unknown): Promise<Page<Conversation>> {
@@ -140,7 +139,11 @@ export class ChatService {
     const grounded = new GroundedText(verified, sources);
     const runner = this.tools(turn.user, sources);
     const toolCalls: ToolCallLog[] = [];
-    const contents: Content[] = [...turn.history.filter((m) => m.content).map(toContent), { role: 'user', parts: [{ text: turn.text }] }];
+    const messages: LlmMessage[] = [
+      { role: 'system', content: SYSTEM_PROMPT },
+      ...turn.history.filter((m) => m.content).map(toMessage),
+      { role: 'user', content: turn.text },
+    ];
     let emitted = '';
     let rounds = 0;
     let finishReason: string | undefined;
@@ -155,13 +158,13 @@ export class ChatService {
     send('conversation', { conversation_id: turn.conversation.id, title: turn.conversation.title, user_message_id: turn.user_message_id });
     const work = async () => {
       for (let round = 1; round <= MAX_ROUNDS; round++) {
-        let model: Content | undefined;
+        let model: AssistantMessage | undefined;
         rounds = round;
         for (let attempt = 0; ; attempt++) {
           let gotText = false;
           try {
-            const stream = this.gemini!.streamChat({
-              system: SYSTEM_PROMPT, contents: [...contents], tools: TOOL_DECLARATIONS, signal, forceText: round === MAX_ROUNDS,
+            const stream = this.chat!.streamChat({
+              messages: [...messages], tools: TOOL_DECLARATIONS, signal, ...(round === MAX_ROUNDS && { toolChoice: 'none' as const }),
             });
             for await (const ev of stream) {
               if (signal.aborted) break;
@@ -169,7 +172,7 @@ export class ChatService {
                 gotText = true;
                 emit(grounded.push(ev.text));
               } else {
-                model = ev.content;
+                model = ev.message;
                 finishReason = ev.finishReason;
               }
             }
@@ -186,22 +189,25 @@ export class ChatService {
           }
         }
         if (signal.aborted) return 'stopped' as const;
-        const calls = (model?.parts ?? []).flatMap((p: Part) => (p.functionCall ? [p.functionCall] : []));
+        const calls = model?.tool_calls ?? [];
         if (calls.length === 0 || round === MAX_ROUNDS) break;
-        const parts: Part[] = [];
+        const replies: LlmMessage[] = [];
         for (const [i, c] of calls.entries()) {
-          let response: Record<string, unknown> = { error: 'too many tool calls' };
+          let content = JSON.stringify({ error: 'too many tool calls' });
           if (i < MAX_TOOL_CALLS) {
-            send('status', { tool: c.name, text: STATUS[c.name ?? ''] ?? 'Working…' });
-            const out = await runner.run(c.name ?? '', c.args);
+            const name = c.function.name;
+            send('status', { tool: name, text: STATUS[name] ?? 'Working…' });
+            let args: unknown = {};
+            try { args = JSON.parse(c.function.arguments || '{}'); } catch { args = c.function.arguments; }
+            const out = await runner.run(name, args);
             toolCalls.push(out.log);
             numbersIn(out.result).forEach((n) => verified.numbers.add(n));
-            for (const m of JSON.stringify(out.result).matchAll(UUID)) verified.ids.add(m[0]);
-            response = out.result as Record<string, unknown>;
+            content = JSON.stringify(out.result);
+            for (const m of content.matchAll(UUID)) verified.ids.add(m[0]);
           }
-          parts.push({ functionResponse: { ...(c.id && { id: c.id }), name: c.name, response } });
+          replies.push({ role: 'tool', tool_call_id: c.id, content });
         }
-        contents.push(model!, { role: 'user', parts });
+        messages.push(model!, ...replies);
       }
       emit(grounded.end());
       return 'ok' as const;

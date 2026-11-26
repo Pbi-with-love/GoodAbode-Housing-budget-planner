@@ -3,19 +3,19 @@ import { config } from '../../../config.js';
 import { DEFAULT_NEARBY_M } from '../../places/places.model.js';
 import { ASSISTANT_PLACE_CATEGORIES, type AssistantPlaces } from '../places/assistant-places.js';
 import { buildListingText } from './listing-chunks.js';
-import type { GeminiClient } from '../llm/gemini.client.js';
+import type { Embedder } from '../llm/embedder.js';
 import type { KnowledgeChunk } from './knowledge.js';
 import type { EmbeddingRepository } from './embedding.repository.js';
 import type { DestinationService } from '../../destination/destination.service.js';
 export class EmbeddingService {
   constructor(
     private readonly repo: EmbeddingRepository,
-    private readonly gemini: GeminiClient,
+    private readonly embedder: Embedder,
     private readonly loadKnowledge: () => Promise<KnowledgeChunk[]>,
     private readonly geo: { places: Pick<AssistantPlaces, 'nearest'>; destinations: Pick<DestinationService, 'estimates'> },
   ) {}
   async run({ force = false }: { force?: boolean } = {}): Promise<{ embedded: number; unchanged: number; deleted: number }> {
-    const model = this.gemini.embedModel;
+    const model = this.embedder.embedModel;
     const sha = (t: string) => createHash('sha256').update(t).digest('hex');
     const stale = (state: Map<string, { content_hash: string; model: string }>, key: string, hash: string) => {
       const s = state.get(key);
@@ -25,7 +25,7 @@ export class EmbeddingService {
     const embedAll = async <T extends { text: string }>(items: T[], save: (batch: (T & { embedding: number[] })[]) => Promise<void>) => {
       for (let i = 0; i < items.length; i += config.embedBatchSize) {
         const batch = items.slice(i, i + config.embedBatchSize);
-        const vectors = await this.gemini.embed(batch.map((b) => b.text), 'RETRIEVAL_DOCUMENT');
+        const vectors = await this.embedder.embed(batch.map((b) => b.text), 'RETRIEVAL_DOCUMENT');
         await save(batch.map((b, j) => ({ ...b, embedding: vectors[j]! })));
       }
     };
