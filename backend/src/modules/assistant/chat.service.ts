@@ -20,6 +20,24 @@ const STATUS: Record<string, string> = {
   saved_homes: 'Reading your saved homes…',
 };
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const RETRY_WAITS = [1000, 3000];
+const FAILED = 'The assistant could not answer. Try again.';
+const BUSY = 'The assistant is busy right now. Try again in a moment.';
+const TOO_LONG = 'The assistant took too long. Try again.';
+const isTransient = (e: unknown) => {
+  const { status, message } = e as { status?: number; message?: string };
+  return status === 503 || status === 429 || /UNAVAILABLE|RESOURCE_EXHAUSTED/.test(String(message));
+};
+const realSleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done);
+  });
 const notFound = () => AppError.notFound('Conversation was not found.', 'conversation_not_found');
 
 type ChatUser = { id: string; role: Role };
@@ -39,6 +57,7 @@ export class ChatService {
     private readonly repo: ConversationRepository,
     private readonly gemini: GeminiClient | null,
     private readonly tools: (user: ChatUser, sources: SourceTable) => ToolRunner,
+    private readonly opts: { sleep?: (ms: number, signal?: AbortSignal) => Promise<void>; deadlineMs?: number } = {},
   ) {}
 
   get enabled(): boolean {
@@ -98,7 +117,24 @@ export class ChatService {
   }
 
   /** Streams one answer through `send` and stores it. Never throws. */
-  async run(turn: Turn, send: (event: string, data: object) => void, signal: AbortSignal): Promise<void> {
+  async run(turn: Turn, send: (event: string, data: object) => void, clientSignal: AbortSignal): Promise<void> {
+    // `signal` aborts on client disconnect or when the turn deadline passes; `timedOut` tells them apart.
+    const turnCtl = new AbortController();
+    const signal = turnCtl.signal;
+    const stop = () => turnCtl.abort();
+    if (clientSignal.aborted) stop();
+    clientSignal.addEventListener('abort', stop);
+    let timedOut = false;
+    let busy = false;
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        stop();
+        reject(new Error('turn deadline'));
+      }, this.opts.deadlineMs ?? 90_000);
+    });
+    const sleep = this.opts.sleep ?? realSleep;
     const sources = new SourceTable();
     const verified = { numbers: new Set(textNumbers(turn.text)), ids: new Set<string>() };
     const grounded = new GroundedText(verified, sources);
@@ -117,25 +153,39 @@ export class ChatService {
       this.repo.addMessage(turn.conversation.id, { role: 'assistant', content: emitted, tool_calls: toolCalls, cited_sources: sources.cited(emitted), status });
 
     send('conversation', { conversation_id: turn.conversation.id, title: turn.conversation.title, user_message_id: turn.user_message_id });
-    try {
+    const work = async () => {
       for (let round = 1; round <= MAX_ROUNDS; round++) {
         let model: Content | undefined;
         rounds = round;
-        const stream = this.gemini!.streamChat({
-          system: SYSTEM_PROMPT, contents: [...contents], tools: TOOL_DECLARATIONS, signal, forceText: round === MAX_ROUNDS,
-        });
-        for await (const ev of stream) {
-          if (signal.aborted) break;
-          if (ev.type === 'text') emit(grounded.push(ev.text));
-          else {
-            model = ev.content;
-            finishReason = ev.finishReason;
+        for (let attempt = 0; ; attempt++) {
+          let gotText = false;
+          try {
+            const stream = this.gemini!.streamChat({
+              system: SYSTEM_PROMPT, contents: [...contents], tools: TOOL_DECLARATIONS, signal, forceText: round === MAX_ROUNDS,
+            });
+            for await (const ev of stream) {
+              if (signal.aborted) break;
+              if (ev.type === 'text') {
+                gotText = true;
+                emit(grounded.push(ev.text));
+              } else {
+                model = ev.content;
+                finishReason = ev.finishReason;
+              }
+            }
+            break;
+          } catch (err) {
+            if (signal.aborted || gotText || !isTransient(err)) throw err;
+            if (attempt >= RETRY_WAITS.length) {
+              busy = true;
+              throw err;
+            }
+            console.warn(`Assistant retry ${attempt + 1} after status ${(err as { status?: number }).status ?? 'unknown'}`);
+            await sleep(RETRY_WAITS[attempt]!, signal);
+            if (signal.aborted) break;
           }
         }
-        if (signal.aborted) {
-          await save('stopped');
-          return;
-        }
+        if (signal.aborted) return 'stopped' as const;
         const calls = (model?.parts ?? []).flatMap((p: Part) => (p.functionCall ? [p.functionCall] : []));
         if (calls.length === 0 || round === MAX_ROUNDS) break;
         const parts: Part[] = [];
@@ -154,27 +204,44 @@ export class ChatService {
         contents.push(model!, { role: 'user', parts });
       }
       emit(grounded.end());
+      return 'ok' as const;
+    };
+    const fail = async (message: string) => {
+      const saved = await save('failed');
+      send('error', { code: 'assistant_failed', message, message_id: saved.id });
+    };
+
+    try {
+      const pending = work();
+      pending.catch(() => {}); // after the deadline wins the race, a late rejection must not go unhandled
+      const outcome = await Promise.race([pending, deadline]);
+      if (outcome === 'stopped') {
+        if (timedOut) return await fail(TOO_LONG);
+        await save('stopped');
+        return;
+      }
       if (emitted === '') {
         console.warn(`Assistant gave an empty answer: rounds=${rounds} tools=[${toolCalls.map((t) => t.name)}] finishReason=${finishReason}`);
-        const saved = await save('failed');
-        send('error', { code: 'assistant_failed', message: 'The assistant could not answer. Try again.', message_id: saved.id });
-        return;
+        return await fail(FAILED);
       }
       send('sources', { sources: sources.cited(emitted) });
       const saved = await save('complete');
       send('done', { message_id: saved.id });
     } catch (err) {
       try {
+        if (timedOut) return await fail(TOO_LONG);
         if (signal.aborted) {
           await save('stopped');
           return;
         }
         console.error('Assistant chat failed:', err);
-        const saved = await save('failed');
-        send('error', { code: 'assistant_failed', message: 'The assistant could not answer. Try again.', message_id: saved.id });
+        await fail(busy ? BUSY : FAILED);
       } catch (e) {
         console.error('Assistant could not store the failed message:', e);
       }
+    } finally {
+      clearTimeout(timer);
+      clientSignal.removeEventListener('abort', stop);
     }
   }
 }

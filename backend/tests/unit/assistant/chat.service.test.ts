@@ -47,7 +47,7 @@ function fakeRepo(seed: { conversations?: any[]; messages?: Partial<Msg>[] } = {
   };
 }
 
-function setup(opts: { repo?: ReturnType<typeof fakeRepo>; results?: Record<string, object>; refs?: [string, string, string][] } = {}) {
+function setup(opts: { repo?: ReturnType<typeof fakeRepo>; results?: Record<string, object>; refs?: [string, string, string][]; service?: Record<string, unknown> } = {}) {
   const repo = opts.repo ?? fakeRepo();
   const gemini = fakeGemini();
   const order: string[] = [];
@@ -61,7 +61,7 @@ function setup(opts: { repo?: ReturnType<typeof fakeRepo>; results?: Record<stri
     for (const [kind, id, title] of opts.refs ?? []) sources.ref(kind, id, title);
     return runner;
   });
-  const service = new ChatService(repo as never, gemini, toolFactory as never);
+  const service = new ChatService(repo as never, gemini, toolFactory as never, opts.service as never);
   const events: [string, any][] = [];
   const send = (e: string, d: object) => {
     order.push(e);
@@ -261,7 +261,7 @@ describe('ChatService.run', () => {
     expect(t.names()).not.toContain('done');
     expect(t.names()).not.toContain('error');
     expect(t.stored()[0]).toMatchObject({ status: 'stopped', content: 'One. ' });
-    expect(t.gemini.chatRequests[0]!.signal).toBe(ctl.signal);
+    expect(t.gemini.chatRequests[0]!.signal!.aborted).toBe(true);
   });
 
   it('sends recent history with sources', async () => {
@@ -351,6 +351,120 @@ describe('ChatService empty answers', () => {
     expect(t.stored()).toHaveLength(1);
     expect(t.stored()[0]).toMatchObject({ status: 'complete', content: 'Now. ' });
     expect(t.gemini.chatRequests[1]!.contents).toEqual([{ role: 'user', parts: [{ text: 'Q' }] }]);
+  });
+});
+
+describe('ChatService resilience', () => {
+  // The 4th constructor argument { sleep?(ms, signal), deadlineMs? } is my reading of the brief; the spec does not name it.
+  const BUSY = 'The assistant is busy right now. Try again in a moment.';
+  const FAILED = 'The assistant could not answer. Try again.';
+  const apiError = (status: number, message = 'UNAVAILABLE high demand') => Object.assign(new Error(message), { status });
+  type Step = { throws?: Error; text?: string[]; hang?: boolean };
+  /** Replace streamChat: the n-th call follows steps[n - 1]. */
+  const script = (t: ReturnType<typeof setup>, steps: Step[]) => {
+    t.gemini.streamChat = async function* (req) {
+      t.gemini.chatRequests.push(req);
+      const step = steps[t.gemini.chatRequests.length - 1]!;
+      if (step.hang) await new Promise<never>(() => {});
+      for (const x of step.text ?? []) yield text(x);
+      if (step.throws) throw step.throws;
+      yield done({ text: (step.text ?? []).join('') });
+    };
+  };
+  const ok: Step = { text: ['Fine. '] };
+  const sleepNow = () => vi.fn(async (_ms: number, _signal?: AbortSignal) => {});
+  const errorOf = (t: ReturnType<typeof setup>) => t.events.find(([e]) => e === 'error')![1];
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('retries a transient 503 and then answers', async () => {
+    const sleep = sleepNow();
+    const t = setup({ service: { sleep } });
+    script(t, [{ throws: apiError(503) }, ok]);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await t.answer({ message: 'hi' });
+    expect(t.gemini.chatRequests).toHaveLength(2);
+    expect(sleep.mock.calls[0]![0]).toBe(1000);
+    expect(t.stored()[0]).toMatchObject({ status: 'complete', content: 'Fine. ' });
+    expect(t.names()).toContain('done');
+    expect(t.names()).not.toContain('error');
+  });
+
+  it('gives up after three 503s with the busy message', async () => {
+    const sleep = sleepNow();
+    const t = setup({ service: { sleep } });
+    script(t, [{ throws: apiError(503) }, { throws: apiError(503) }, { throws: apiError(503) }, ok]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await t.answer({ message: 'hi' });
+    expect(t.gemini.chatRequests).toHaveLength(3);
+    expect(sleep.mock.calls.map((c) => c[0])).toEqual([1000, 3000]);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(errorOf(t)).toEqual({ code: 'assistant_failed', message: BUSY, message_id: t.stored()[0]!.id });
+    expect(t.stored()[0]).toMatchObject({ status: 'failed' });
+    expect(t.names()).not.toContain('done');
+  });
+
+  it('also retries 429 and RESOURCE_EXHAUSTED', async () => {
+    const sleep = sleepNow();
+    const t = setup({ service: { sleep } });
+    script(t, [{ throws: apiError(429, 'quota') }, { throws: new Error('RESOURCE_EXHAUSTED') }, ok]);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await t.answer({ message: 'hi' });
+    expect(t.gemini.chatRequests).toHaveLength(3);
+    expect(t.stored()[0]).toMatchObject({ status: 'complete' });
+  });
+
+  it('does not retry a 400', async () => {
+    const sleep = sleepNow();
+    const t = setup({ service: { sleep } });
+    script(t, [{ throws: apiError(400, 'bad request') }, ok]);
+    await t.answer({ message: 'hi' });
+    expect(t.gemini.chatRequests).toHaveLength(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(errorOf(t)).toEqual({ code: 'assistant_failed', message: FAILED, message_id: t.stored()[0]!.id });
+    expect(t.stored()[0]).toMatchObject({ status: 'failed' });
+  });
+
+  it('does not retry a round that already emitted text', async () => {
+    const sleep = sleepNow();
+    const t = setup({ service: { sleep } });
+    script(t, [{ text: ['Hello. '], throws: apiError(503) }, ok]);
+    await t.answer({ message: 'hi' });
+    expect(t.gemini.chatRequests).toHaveLength(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(t.stored()[0]).toMatchObject({ status: 'failed', content: 'Hello. ' });
+    expect(errorOf(t).code).toBe('assistant_failed');
+    expect(t.names()).not.toContain('done');
+  });
+
+  it('fails a turn that passes the 90 s deadline', async () => {
+    vi.useFakeTimers();
+    const t = setup();
+    script(t, [{ hang: true }]);
+    const turn = await t.turnFor({ message: 'hi' });
+    const run = t.service.run(turn, (e, d) => t.events.push([e, d]), new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(90_000);
+    await run;
+    expect(t.gemini.chatRequests[0]!.signal!.aborted).toBe(true);
+    expect(errorOf(t)).toEqual({ code: 'assistant_failed', message: 'The assistant took too long. Try again.', message_id: t.stored()[0]!.id });
+    expect(t.stored()[0]).toMatchObject({ status: 'failed' });
+    expect(t.names()).not.toContain('done');
+  });
+
+  it('a client abort during a retry wait saves stopped and stops retrying', async () => {
+    const ctl = new AbortController();
+    const sleep = vi.fn(async () => ctl.abort());
+    const t = setup({ service: { sleep } });
+    script(t, [{ throws: apiError(503) }, ok]);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await t.answer({ message: 'hi' }, ctl);
+    expect(t.gemini.chatRequests).toHaveLength(1);
+    expect(t.stored()[0]).toMatchObject({ status: 'stopped' });
+    expect(t.names()).not.toContain('done');
+    expect(t.names()).not.toContain('error');
   });
 });
 
