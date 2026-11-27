@@ -50,11 +50,29 @@ describe('RERANK_PROMPT', () => {
   it('tells the model not to mention prices', () => {
     expect(RERANK_PROMPT).toMatch(/Never mention prices/);
   });
+
+  it('explains the price rank', () => {
+    expect(RERANK_PROMPT).toMatch(/price_rank 1 is the cheapest/);
+  });
 });
 
 describe('cleanWhy', () => {
   it('drops sentences with digits', () => {
     expect(cleanWhy('Quiet street. Only 5 min to the bus! Has a balcony.')).toBe('Quiet street. Has a balcony.');
+  });
+
+  it('returns null when the only sentence mentions missing data', () => {
+    expect(cleanWhy('Shared apartment fits a room search, and no price is supplied to compare affordability.'))
+      .toBeNull();
+  });
+
+  it('drops the sentence about missing data and keeps the other sentence', () => {
+    expect(cleanWhy('Cheapest of these rooms. Size is not provided.')).toBe('Cheapest of these rooms.');
+  });
+
+  it('keeps a number-free explanation based on price rank', () => {
+    const why = 'Cheapest shared room, right by the campus.';
+    expect(cleanWhy(why)).toBe(why);
   });
 
   it('caps length and handles junk', () => {

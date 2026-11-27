@@ -39,7 +39,11 @@ export function buildParseSchema(ctx: { amenityKeys: readonly string[]; destinat
 export const RERANK_SCHEMA = { type: 'object', properties: { order: { type: 'array', maxItems: QUICK_LIMIT, items: { type: 'object', properties: { id: { type: 'string' }, why: { type: 'string' } }, required: ['id', 'why'] } } }, required: ['order'] };
 export function cleanWhy(text: unknown): string | null {
   if (typeof text !== 'string') return null;
-  const sentences = text.slice(0, 200).split(/(?<=[.!?])\s+/).filter(s => !/[0-9]/.test(s)).map(s => s.trim()).filter(Boolean);
+  const missingData = /\b(no|not|without)\b[^.!?]*\b(supplied|provided|given|available|listed|mentioned)\b/i;
+  const sentences = text.slice(0, 200).split(/(?<=[.!?])\s+/)
+    .filter(s => !/[0-9]/.test(s) && !missingData.test(s))
+    .map(s => s.trim())
+    .filter(Boolean);
   return sentences.join(' ') || null;
 }
 export function isPermutation(ids: readonly string[], of: readonly string[]): boolean {

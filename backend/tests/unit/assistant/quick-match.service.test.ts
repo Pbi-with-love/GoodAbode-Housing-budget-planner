@@ -253,6 +253,27 @@ describe('QuickMatchService', () => {
       expect(arg(1).schema).toEqual(RERANK_SCHEMA);
     });
 
+    it('sends price ranks by total cost only in the rerank input', async () => {
+      const { service, arg } = setup({
+        items: [
+          listing('h1', 500, { utilities: 180, nearby: [stop(100)] }),
+          listing('h2', 505),
+          listing('h3', 590),
+        ],
+        script: [
+          { near: ['transport'], wishes: ['cheap'] },
+          order(['h2', 'Cheapest.'], ['h3', 'Cheaper.'], ['h1', 'Near transport.']),
+        ],
+      });
+
+      const r = await service.match({ text: 'cheap room near transport' });
+      const { listings } = JSON.parse(arg(1).user) as { listings: { id: string; price_rank: number }[] };
+      const ranks = Object.fromEntries(listings.map(({ id, price_rank }) => [id, price_rank]));
+
+      expect(ranks).toEqual({ h1: 3, h2: 1, h3: 2 });
+      for (const item of r.items) expect(item).not.toHaveProperty('price_rank');
+    });
+
     it.each([
       ['drops an id', order(['h3', 'x.'], ['h1', 'y.'])],
       ['adds an id', order(['h3', 'x.'], ['h1', 'y.'], ['h2', 'z.'], ['h9', 'w.'])],
