@@ -23,9 +23,9 @@ A prompt rule (spec 11) did not stop it. Give it a number-free price signal, and
   - `cleanWhy('Cheapest of these rooms. Size is not provided.')` → `'Cheapest of these rooms.'`.
   - `cleanWhy('Cheapest shared room, right by the campus.')` unchanged; existing digit rule still works.
   - `RERANK_PROMPT` matches `/price_rank 1 is the cheapest/`.
-- `quick-match.service.test.ts`: with wishes and items whose totals are 700, 585, 670 (in `items` order after the
-  existing sort), the rerank call's `user` JSON has listings with `price_rank` 3, 1, 2 matching their ids; the response
-  items have no `price_rank` key.
+- `quick-match.service.test.ts`: with wishes and three items whose totals are 700, 585 and 670, the rerank call's
+  `user` JSON gives the 585 listing `price_rank` 1, the 670 listing 2 and the 700 listing 3 (match by id, not by
+  position); the response items have no `price_rank` key.
 
 ## Out of scope
 Parse prompt; scoring; closest; chat.
