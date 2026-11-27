@@ -79,7 +79,17 @@ export class QuickMatchService {
     let ai = false;
     if (this.deps.json && wishes.length && items.length >= 2) {
       try {
-        const listings = items.map(i => ({ id: i.id, title: i.name, housing_type: i.housing_type, city: i.location.city, amenities: i.amenities.map(a => a.name), untrusted_text: i.description ?? '' }));
+        const byPrice = [...items].sort((a, b) => total(a) - total(b));
+        const priceRanks = new Map(byPrice.map((item, index) => [item.id, index + 1]));
+        const listings = items.map(i => ({
+          id: i.id,
+          title: i.name,
+          housing_type: i.housing_type,
+          city: i.location.city,
+          amenities: i.amenities.map(a => a.name),
+          untrusted_text: i.description ?? '',
+          price_rank: priceRanks.get(i.id)!,
+        }));
         const result = await this.deps.json({ name: RERANK_NAME, system: RERANK_PROMPT, user: JSON.stringify({ wishes, listings }), schema: RERANK_SCHEMA, signal: AbortSignal.timeout(QUICK_TIMEOUT_MS) }) as any;
         if (!result || !Array.isArray(result.order) || result.order.some((x: any) => !x || typeof x.id !== 'string') || !isPermutation(result.order.map((x: any) => x.id), items.map(i => i.id))) throw new Error('invalid rerank');
         const byId = new Map(items.map(i => [i.id, i]));
