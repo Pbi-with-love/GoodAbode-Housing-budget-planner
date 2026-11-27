@@ -13,6 +13,7 @@ import type { SourceTable } from './grounding.js';
 import type { ToolCallLog } from './chat.model.js';
 import type { ToolSpec } from '../llm/chat-model.js';
 import { mapListingFilters, type DroppedFilter } from '../retrieval/listing-filters.js';
+import type { RetrievalHit } from '../retrieval/retrieval.model.js';
 import { mapFilterListingsArgs } from './listing-search-args.js';
 import type { RetrievalService } from '../retrieval/retrieval.service.js';
 
@@ -171,8 +172,10 @@ export function createToolRunner(deps: ToolDeps, user: { id: string; role: Role 
 
     async filter_listings(a) {
       const budget = await deps.budget.amountFor(user.id);
+      const amenityKeys = await deps.amenityKeys();
+      const destinations = deps.destinations.list();
       const { query, dropped } = mapFilterListingsArgs(a, {
-        amenityKeys: await deps.amenityKeys(), destinationIds: deps.destinations.list().map((d) => d.id), hasBudget: budget !== undefined,
+        amenityKeys, destinationIds: destinations.map((d) => d.id), hasBudget: budget !== undefined,
       });
       const page = await deps.housing.search(query, { budget });
       const results = page.items.map((o) => ({
@@ -180,7 +183,42 @@ export function createToolRunner(deps: ToolDeps, user: { id: string; role: Role 
         ...(o.commute && { commute: commuteFacts(o.commute) }),
         ...(o.nearby && { nearby: o.nearby.map((n) => nearbyFacts(n as AssistantNearby)) }),
       }));
-      return { result: { total: page.total, results, dropped_filters: dropped }, dropped };
+      const result = { total: page.total, results, dropped_filters: dropped };
+      if (page.total !== 0) return { result, dropped };
+
+      const destination = destinations.find((d) => d.id === query.destination);
+      const question = [
+        query.housing_type?.replaceAll('_', ' ').replaceAll(',', ' '),
+        query.amenities?.replaceAll(',', ' '),
+        query.near?.replaceAll(',', ' '),
+        destination?.display_name,
+        query.city,
+      ].filter(Boolean).join(' ') || 'student housing';
+      const { max_rent, max_total } = query;
+      const filters = {
+        ...(max_rent !== undefined && { max_rent: Math.round(Number(max_rent) * 1.1) }),
+        ...(max_total !== undefined && { max_total: Math.round(Number(max_total) * 1.1) }),
+      };
+
+      let hits: RetrievalHit[];
+      try {
+        hits = await deps.retrieval.search({ question, filters, limit: 3, sources: ['listing'] });
+      } catch {
+        return { result, dropped };
+      }
+      const ids = hits.flatMap((hit) => hit.source === 'listing' ? [hit.listing_id] : []);
+      const options = ids.length ? await deps.housing.getMany(ids) : [];
+      const closest = {
+        relaxed: Object.keys(query)
+          .filter((key) => !['max_rent', 'max_total', 'sort', 'page', 'page_size'].includes(key))
+          .sort(),
+        price_cap_raised_pct: Object.keys(filters).length ? 10 : null,
+        results: options.map((o) => {
+          const commute = destination && deps.destinations.estimates(o.location, destination)[0];
+          return { ...facts(o), ...(commute && { commute: commuteFacts(commute) }) };
+        }),
+      };
+      return { result: { ...result, closest }, dropped };
     },
 
     async get_listings(a) {
