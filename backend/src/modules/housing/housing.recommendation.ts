@@ -8,8 +8,8 @@ import { roundToCents } from '../../shared/utils.js';
  * "close to public transport, a hospital or a kindergarten" is what the user
  * asked for; the budget only separates homes that are otherwise similar.
  */
-const PROXIMITY_WEIGHT = 70;
-const BUDGET_WEIGHT = 30;
+export const PROXIMITY_WEIGHT = 70;
+export const BUDGET_WEIGHT = 30;
 
 /** Wording shared by the reasons so the UI never invents its own labels. */
 export const PLACE_CATEGORY_LABELS: Record<PlaceCategory, string> = {

@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import { HousingRepository } from '../../../src/modules/housing/housing.repository.js';
+import { HousingRepository, listingFilterSql } from '../../../src/modules/housing/housing.repository.js';
 
 const baseRow = {
   id: 'h1',
@@ -437,5 +437,25 @@ describe('HousingRepository create writes no images', () => {
     const { repo, calls } = makeRepo([{ ...baseRow, id: 'h1' }]);
     await repo.create(draft as never, 'o1');
     expect(calls.some((c) => /INSERT INTO housing_images|DELETE FROM housing_images/.test(c.text))).toBe(false);
+  });
+});
+
+describe('listingFilterSql', () => {
+  it('listingFilterSql binds filters as parameters', async () => {
+    const { calls, repo: _r } = makeRepo([]);
+    const sql: any = Object.assign(
+      (strings: TemplateStringsArray | object, ...values: unknown[]) => {
+        if (Array.isArray(strings) && 'raw' in strings) calls.push({ text: (strings as TemplateStringsArray).join('?'), values });
+        return Promise.resolve([]);
+      },
+      { array: (v: unknown[]) => v },
+    );
+    listingFilterSql(sql as unknown as postgres.Sql, { city: 'Tampere', max_rent: 700 } as any);
+    const values = calls.flatMap((c) => c.values);
+    const text = calls.map((c) => c.text).join(' ');
+    expect(values).toContain('Tampere');
+    expect(values).toContain(700);
+    expect(text).toContain('lower(l.city)');
+    expect(text).toContain('h.rent <=');
   });
 });
