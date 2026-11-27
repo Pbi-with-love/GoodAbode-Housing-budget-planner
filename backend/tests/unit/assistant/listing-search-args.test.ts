@@ -1,4 +1,7 @@
-import { dropPlaceholders, mapFilterListingsArgs } from '../../../src/modules/assistant/chat/listing-search-args.js';
+import {
+  closestQuery, dropPlaceholders, mapFilterListingsArgs,
+} from '../../../src/modules/assistant/chat/listing-search-args.js';
+import { DestinationService } from '../../../src/modules/destination/destination.service.js';
 import { ListingSearchQuery } from '../../../src/modules/housing/housing.schema.js';
 
 const ctx = {
@@ -124,5 +127,29 @@ describe('mapFilterListingsArgs placeholders', () => {
       sort: 'price_asc', page: '1', page_size: '10',
     });
     expect(r.dropped).toEqual([]);
+  });
+});
+
+describe('closestQuery', () => {
+  const destinations = new DestinationService().list();
+
+  it('relaxes the search and raises the price cap', () => {
+    expect(closestQuery({
+      housing_type: 'studio', max_rent: '700', destination: 'tuni-hervanta',
+      max_commute_min: '30', page: '1', page_size: '10',
+    }, destinations)).toEqual({
+      question: 'studio Tampere University — Hervanta Campus',
+      filters: { max_rent: 770 },
+      relaxed: ['destination', 'housing_type', 'max_commute_min'],
+      price_cap_raised_pct: 10,
+      destination: destinations.find((d) => d.id === 'tuni-hervanta'),
+    });
+  });
+
+  it('uses a generic question for an empty query', () => {
+    expect(closestQuery({}, destinations)).toEqual({
+      question: 'student housing', filters: {}, relaxed: [],
+      price_cap_raised_pct: null, destination: undefined,
+    });
   });
 });

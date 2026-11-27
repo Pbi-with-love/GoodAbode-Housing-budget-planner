@@ -3,6 +3,7 @@ import { PLACE_CATEGORIES } from '../../../src/modules/places/places.model.js';
 import {
   QuickMatchBody, RERANK_SCHEMA, buildParseSchema, cleanWhy, isPermutation,
 } from '../../../src/modules/assistant/quick-match/quick-match.model.js';
+import { RERANK_PROMPT } from '../../../src/modules/assistant/quick-match/quick-match.prompt.js';
 
 const ids = ['tuni-city-centre', 'tuni-hervanta', 'tamk-main', 'tamk-mediapolis'];
 const props = (s: any) => s.properties;
@@ -42,6 +43,12 @@ describe('RERANK_SCHEMA', () => {
     expect(s.type).toBe('object');
     expect(props(s).order.maxItems).toBe(10);
     expect(props(s).order.items.required).toEqual(expect.arrayContaining(['id', 'why']));
+  });
+});
+
+describe('RERANK_PROMPT', () => {
+  it('tells the model not to mention prices', () => {
+    expect(RERANK_PROMPT).toMatch(/Never mention prices/);
   });
 });
 

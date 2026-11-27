@@ -15,7 +15,15 @@ export const QUICK_FIELDS = ['city','housing_type','amenities','min_rent','max_r
 export const QuickMatchBody = z.object({ text: z.string().trim().min(1).max(500).optional(), filters: z.record(z.unknown()).optional() }).strict().refine(v => (v.text !== undefined) !== (v.filters !== undefined));
 export type QuickMatchFilters = Partial<Record<(typeof QUICK_FIELDS)[number], string>> & { wishes: string[] };
 export type QuickMatchItem = HousingOption & { nearby?: NearbyPlace[]; commute?: Commute; recommendation: Recommendation; why: string | null };
-export type QuickMatchResult = { filters: QuickMatchFilters; dropped: DroppedFilter[]; preferences: RecommendationPreferences; items: QuickMatchItem[]; total: number; ai: boolean };
+export type QuickMatchResult = {
+  filters: QuickMatchFilters;
+  dropped: DroppedFilter[];
+  preferences: RecommendationPreferences;
+  items: QuickMatchItem[];
+  total: number;
+  ai: boolean;
+  closest?: { relaxed: string[]; price_cap_raised_pct: number | null; items: QuickMatchItem[] };
+};
 const prop = (type: string, extra: object = {}) => ({ type, ...extra });
 export function buildParseSchema(ctx: { amenityKeys: readonly string[]; destinationIds: readonly string[] }): object {
   return { type: 'object', properties: {

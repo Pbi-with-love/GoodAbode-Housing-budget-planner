@@ -6,6 +6,7 @@ import {
   QuickMatchService, QuickMatchUnavailable,
 } from '../../../src/modules/assistant/quick-match/quick-match.service.js';
 import { RERANK_SCHEMA, buildParseSchema } from '../../../src/modules/assistant/quick-match/quick-match.model.js';
+import type { RetrievalHit } from '../../../src/modules/assistant/retrieval/retrieval.model.js';
 
 vi.mock('../../../src/infrastructure/redis.js', () => ({
   redisClient: {
@@ -37,7 +38,10 @@ function listing(id: string, rent: number, o: Partial<Item> = {}): Item {
 }
 const three = () => [listing('h1', 600), listing('h2', 700), listing('h3', 800)];
 
-function setup(opts: { items?: Item[]; script?: unknown[]; json?: 'none'; amount?: number } = {}) {
+function setup(opts: {
+  items?: Item[]; script?: unknown[]; json?: 'none'; amount?: number;
+  closest?: Item[]; retrieval?: { search: (input: unknown) => Promise<RetrievalHit[]> };
+} = {}) {
   const script = opts.script ?? [];
   const json = vi.fn(async () => {
     const v = script[json.mock.calls.length - 1];
@@ -45,14 +49,18 @@ function setup(opts: { items?: Item[]; script?: unknown[]; json?: 'none'; amount
     return v;
   });
   const items = opts.items ?? three();
-  const housing = { search: vi.fn(async () => ({ items, total: items.length, page: 1, page_size: 100 })) };
+  const housing = {
+    search: vi.fn(async () => ({ items, total: items.length, page: 1, page_size: 100 })),
+    getMany: vi.fn(async () => opts.closest ?? []),
+  };
   const budget = { amountFor: vi.fn(async () => opts.amount) };
   const service = new QuickMatchService({
     json: opts.json === 'none' ? null : json,
     housing: housing as never,
-    destinations: { list: () => new DestinationService().list() },
+    destinations: new DestinationService(),
     budget,
     amenityKeys: async () => ['sauna', 'balcony'],
+    retrieval: opts.retrieval,
   });
   const arg = (k: number) => (json.mock.calls[k] as unknown as [any])[0];
   return { service, json, housing, budget, arg };
@@ -65,6 +73,26 @@ beforeEach(() => {
 });
 
 describe('QuickMatchService', () => {
+  describe('city and availability filters', () => {
+    const filters = { available_by: '2026-03-07', city: 'Tampere' };
+
+    it('keeps explicit filters and silently ignores invented ones', async () => {
+      const explicitText = setup({ script: [filters] });
+      await explicitText.service.match({ text: 'room in Tampere from March' });
+      expect(query(explicitText.housing)).toMatchObject(filters);
+
+      const explicitFilters = setup({ json: 'none' });
+      await explicitFilters.service.match({ filters });
+      expect(query(explicitFilters.housing)).toMatchObject(filters);
+
+      const invented = setup({ script: [filters] });
+      const r = await invented.service.match({ text: 'cheap room under 700' });
+      expect(query(invented.housing)).not.toHaveProperty('available_by');
+      expect(query(invented.housing)).not.toHaveProperty('city');
+      expect(r.dropped).toEqual([]);
+    });
+  });
+
   it('parses text and maps strictly', async () => {
     const { service, housing } = setup({
       script: [{ max_total: 700, near: ['transport', 'cafe'], amenities: ['balcony', 'pool'], sort: 'price_asc', wishes: ['quiet'] }, undefined],
@@ -166,6 +194,46 @@ describe('QuickMatchService', () => {
     const r = await service.match(text);
     expect(r.items).toHaveLength(10);
     expect(r.total).toBe(14);
+  });
+
+  describe('closest matches', () => {
+    it('returns a scored closest match with commute and skips reranking', async () => {
+      const hit: RetrievalHit = { source: 'listing', listing_id: 'h1', title: 'Listing h1', content: '', score: 1 };
+      const search = vi.fn().mockResolvedValue([hit]);
+      const option = listing('h1', 520);
+      const { service, housing, json } = setup({
+        items: [], closest: [option], retrieval: { search },
+        script: [{ housing_type: ['studio'], max_rent: 500, destination: 'tuni-hervanta', wishes: ['quiet'] }],
+      });
+      const r = await service.match({ text: 'quiet studio under 500 near Hervanta' });
+
+      const destinations = new DestinationService();
+      const commute = destinations.estimates(option.location, destinations.get('tuni-hervanta'))[0];
+      expect(r.items).toEqual([]);
+      expect(r.total).toBe(0);
+      expect(r.closest).toEqual({
+        relaxed: ['destination', 'housing_type'],
+        price_cap_raised_pct: 10,
+        items: [expect.objectContaining({ id: 'h1', recommendation: expect.any(Object), why: null, commute })],
+      });
+      expect(search).toHaveBeenCalledWith({
+        question: 'studio Tampere University — Hervanta Campus',
+        filters: { max_rent: 550 }, limit: 3, sources: ['listing'],
+      });
+      expect(housing.getMany).toHaveBeenCalledWith(['h1']);
+      expect(json).toHaveBeenCalledTimes(1);
+    });
+
+    it('omits closest matches when retrieval is absent or fails', async () => {
+      const absent = setup({ items: [] });
+      expect(await absent.service.match({ filters: {} })).not.toHaveProperty('closest');
+
+      const search = vi.fn().mockRejectedValue(new Error('down'));
+      const { service } = setup({ items: [], retrieval: { search } });
+      const r = await service.match({ filters: {} });
+      expect(r).not.toHaveProperty('closest');
+      expect(search).toHaveBeenCalledOnce();
+    });
   });
 
   describe('rerank', () => {
