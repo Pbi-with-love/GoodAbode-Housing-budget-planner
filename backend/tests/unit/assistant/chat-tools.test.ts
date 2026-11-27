@@ -205,3 +205,11 @@ describe('createToolRunner', () => {
     expect(log.dropped_filters).toContainEqual(expect.objectContaining({ value: 'pool' }));
   });
 });
+
+describe('filter_listings placeholder rule', () => {
+  it('tells the model to omit unused fields', () => {
+    const d = TOOL_DECLARATIONS.find((t) => t.function.name === 'filter_listings')!.function.description;
+    expect(d).toMatch(/omit/i);
+    expect(d).toMatch(/placeholder/i);
+  });
+});

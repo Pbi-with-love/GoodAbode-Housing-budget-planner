@@ -1,4 +1,4 @@
-import { mapFilterListingsArgs } from '../../../src/modules/assistant/chat/listing-search-args.js';
+import { dropPlaceholders, mapFilterListingsArgs } from '../../../src/modules/assistant/chat/listing-search-args.js';
 import { ListingSearchQuery } from '../../../src/modules/housing/housing.schema.js';
 
 const ctx = {
@@ -82,5 +82,47 @@ describe('mapFilterListingsArgs', () => {
 
   it('non-object input', () => {
     expect(map(null)).toEqual({ query: { page: '1', page_size: '10' }, dropped: [] });
+  });
+});
+
+describe('dropPlaceholders', () => {
+  it.each([
+    ['null', { city: null }, 'city'],
+    ['blank string', { available_by: '  ' }, 'available_by'],
+    ['empty array', { near: [] }, 'near'],
+    ['min_rent 0', { min_rent: 0 }, 'min_rent'],
+    ['max_rent "0"', { max_rent: '0' }, 'max_rent'],
+    ['max_total 0', { max_total: 0 }, 'max_total'],
+    ['bedrooms_min 0', { bedrooms_min: 0 }, 'bedrooms_min'],
+    ['min_size_m2 0', { min_size_m2: 0 }, 'min_size_m2'],
+    ['max_commute_min 300', { max_commute_min: 300 }, 'max_commute_min'],
+    ['max_nearby_m 5000', { max_nearby_m: 5000 }, 'max_nearby_m'],
+    ['within_budget false', { within_budget: false }, 'within_budget'],
+    ['within_budget "false"', { within_budget: 'false' }, 'within_budget'],
+  ])('removes %s', (_n, input, key) => {
+    expect(dropPlaceholders(input)).not.toHaveProperty(key);
+  });
+
+  it('keeps real values', () => {
+    const real = {
+      max_rent: 699.99, bedrooms_min: 1, max_commute_min: 30, max_nearby_m: 800,
+      within_budget: true, near: ['grocery'], city: 'Tampere',
+    };
+    expect(dropPlaceholders(real)).toEqual(real);
+  });
+});
+
+describe('mapFilterListingsArgs placeholders', () => {
+  it('ignores the logged placeholder args silently', () => {
+    const r = map({
+      city: 'Tampere', near: [], sort: 'price_asc', max_rent: 699.99, min_rent: 0, amenities: [], max_total: 0,
+      destination: 'tuni-hervanta', min_size_m2: 0, available_by: '', bedrooms_min: 0, housing_type: ['studio'],
+      max_nearby_m: 5000, within_budget: false, max_commute_min: 300,
+    }, { hasBudget: false });
+    expect(r.query).toEqual({
+      city: 'Tampere', housing_type: 'studio', max_rent: '699.99', destination: 'tuni-hervanta',
+      sort: 'price_asc', page: '1', page_size: '10',
+    });
+    expect(r.dropped).toEqual([]);
   });
 });

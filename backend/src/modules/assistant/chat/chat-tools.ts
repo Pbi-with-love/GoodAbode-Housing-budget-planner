@@ -51,7 +51,10 @@ export const TOOL_DECLARATIONS: ToolSpec[] = [
     type: 'function',
     function: {
       name: 'filter_listings',
-      description: 'List published listings that match exact filters, optionally by commute to a campus or nearby places.',
+      description:
+        'List published listings that match exact filters, optionally by commute to a campus or nearby places. ' +
+        'Only include filters the user asked for; omit every other field. ' +
+        'Never send 0, empty strings or empty lists as placeholders.',
       parameters: {
         type: 'object',
         properties: {

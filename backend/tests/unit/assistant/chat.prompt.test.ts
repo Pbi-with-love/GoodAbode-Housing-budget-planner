@@ -28,3 +28,10 @@ describe('SYSTEM_PROMPT', () => {
     expect(lines[0]).toMatch(/relax/i);
   });
 });
+
+describe('SYSTEM_PROMPT placeholders', () => {
+  it('tells the model to omit placeholder tool arguments', () => {
+    expect(SYSTEM_PROMPT).toMatch(/omit/i);
+    expect(SYSTEM_PROMPT).toMatch(/placeholder/i);
+  });
+});

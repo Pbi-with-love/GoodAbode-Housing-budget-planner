@@ -4,7 +4,19 @@ import { mapListingFilters, type DroppedFilter } from '../retrieval/listing-filt
 
 const BASE = ['city', 'housing_type', 'amenities', 'min_rent', 'max_rent', 'max_total', 'bedrooms_min', 'min_size_m2', 'available_by'];
 const EXTRAS = ['destination', 'max_commute_min', 'near', 'max_nearby_m', 'within_budget', 'sort'];
+const ZERO_PLACEHOLDER_FIELDS = ['min_rent', 'max_rent', 'max_total', 'bedrooms_min', 'min_size_m2'];
 const text = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
+
+export function dropPlaceholders(obj: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(obj).filter(([field, value]) => {
+    if (value === null || (typeof value === 'string' && value.trim() === '')) return false;
+    if (Array.isArray(value) && value.length === 0) return false;
+    if (ZERO_PLACEHOLDER_FIELDS.includes(field) && (value === 0 || value === '0')) return false;
+    if (field === 'max_commute_min' && value === 300) return false;
+    if (field === 'max_nearby_m' && value === 5000) return false;
+    return field !== 'within_budget' || (value !== false && value !== 'false');
+  }));
+}
 
 /** Strict mapper from LLM filter_listings args to a query HousingService.search accepts; bad fields are dropped. */
 export function mapFilterListingsArgs(
@@ -13,8 +25,9 @@ export function mapFilterListingsArgs(
 ): { query: Record<string, string>; dropped: DroppedFilter[] } {
   const query: Record<string, string> = {};
   const dropped: DroppedFilter[] = [];
-  const obj: Record<string, unknown> =
-    typeof args === 'object' && args !== null && !Array.isArray(args) ? (args as Record<string, unknown>) : {};
+  const obj = typeof args === 'object' && args !== null && !Array.isArray(args)
+    ? dropPlaceholders(args as Record<string, unknown>)
+    : {};
   const drop = (field: string, value: unknown, reason: string) => dropped.push({ field, value, reason });
 
   const base = mapListingFilters(Object.fromEntries(Object.entries(obj).filter(([k]) => BASE.includes(k))), ctx.amenityKeys);
