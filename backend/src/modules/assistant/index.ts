@@ -87,7 +87,14 @@ export function createAssistant(deps: {
     ),
   );
   const router = createAssistantRouter(new ChatController(service), deps.authenticate);
-  const quickMatch = new QuickMatchService({ json: chat && jsonCallFrom(chat), housing: deps.housingService, destinations: deps.destinationService, budget: deps.budgetService, amenityKeys: async () => (await deps.amenitiesService.list()).map((a) => a.key) });
+  const quickMatch = new QuickMatchService({
+    json: chat && jsonCallFrom(chat),
+    housing: deps.housingService,
+    destinations: deps.destinationService,
+    budget: deps.budgetService,
+    amenityKeys: async () => (await deps.amenitiesService.list()).map((a) => a.key),
+    retrieval,
+  });
   router.use(createQuickMatchRouter(new QuickMatchController(quickMatch), deps.authenticate));
   return router;
 }

@@ -1,6 +1,8 @@
 import { AppError } from '../../../shared/errors.js';
-import { mapFilterListingsArgs } from '../chat/listing-search-args.js';
+import { closestQuery, mapFilterListingsArgs } from '../chat/listing-search-args.js';
 import type { JsonCall } from '../llm/chat-model.js';
+import type { RetrievalHit } from '../retrieval/retrieval.model.js';
+import type { RetrievalService } from '../retrieval/retrieval.service.js';
 import type { HousingService } from '../../housing/housing.service.js';
 import { recommend } from '../../housing/housing.recommendation.js';
 import { total } from '../../housing/housing.model.js';
@@ -10,23 +12,37 @@ import type { BudgetService } from '../../budget/budget.service.js';
 import { QUICK_FIELDS, QUICK_LIMIT, QUICK_TIMEOUT_MS, PARSE_NAME, RERANK_NAME, QuickMatchBody, buildParseSchema, RERANK_SCHEMA, cleanWhy, isPermutation, type QuickMatchResult, type QuickMatchItem } from './quick-match.model.js';
 import { PARSE_PROMPT, RERANK_PROMPT } from './quick-match.prompt.js';
 
+const NUMERIC_DATE = /\b\d{4}-\d{2}(-\d{2})?\b|\b\d{1,2}[./]\d{1,2}\b/;
+const DATE_WORDS = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b(asap|now|today|tomorrow|next (week|month))\b/i;
+
 export class QuickMatchUnavailable extends Error {}
-export type QuickMatchDeps = { json: JsonCall | null; housing: Pick<HousingService, 'search'>; destinations: Pick<DestinationService, 'list'>; budget: Pick<BudgetService, 'amountFor'>; amenityKeys: () => Promise<string[]> };
+export type QuickMatchDeps = {
+  json: JsonCall | null;
+  housing: Pick<HousingService, 'search' | 'getMany'>;
+  destinations: Pick<DestinationService, 'list' | 'estimates'>;
+  budget: Pick<BudgetService, 'amountFor'>;
+  amenityKeys: () => Promise<string[]>;
+  retrieval?: Pick<RetrievalService, 'search'> | null;
+};
 export class QuickMatchService {
   constructor(private readonly deps: QuickMatchDeps) {}
   async match(body: unknown, user?: { id: string }): Promise<QuickMatchResult> {
     const parsed = QuickMatchBody.safeParse(body);
     if (!parsed.success) throw AppError.badRequest(parsed.error.issues[0]?.message ?? 'Invalid request.');
     const amenityKeys = await this.deps.amenityKeys();
-    const destinationIds = this.deps.destinations.list().map(d => d.id);
+    const destinations = this.deps.destinations.list();
+    const destinationIds = destinations.map(d => d.id);
     let raw: Record<string, unknown>;
     if (parsed.data.text !== undefined) {
       if (!this.deps.json) throw new QuickMatchUnavailable();
       try {
         const value = await this.deps.json({ name: PARSE_NAME, system: PARSE_PROMPT, user: parsed.data.text, schema: buildParseSchema({ amenityKeys, destinationIds }), signal: AbortSignal.timeout(QUICK_TIMEOUT_MS) });
         if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid parse result');
-        raw = value as Record<string, unknown>;
+        raw = { ...value };
       } catch { throw new QuickMatchUnavailable(); }
+      const text = parsed.data.text.toLowerCase();
+      if (!NUMERIC_DATE.test(text) && !DATE_WORDS.test(text)) delete raw.available_by;
+      if (typeof raw.city !== 'string' || !text.includes(raw.city.trim().toLowerCase())) delete raw.city;
     } else raw = parsed.data.filters!;
     const dropped: QuickMatchResult['dropped'] = [];
     const wishes: string[] = [];
@@ -51,10 +67,14 @@ export class QuickMatchService {
     const scoringBudget = query.max_total !== undefined ? Number(query.max_total) : user ? await this.deps.budget.amountFor(user.id) : undefined;
     const prefs = { near: query.near ? query.near.split(',') as ('transport'|'grocery'|'hospital'|'kindergarten')[] : [], max_nearby_m: Number(query.max_nearby_m ?? DEFAULT_NEARBY_M), ...(scoringBudget === undefined ? {} : { budget: scoringBudget }) };
     const page = await this.deps.housing.search(query);
-    let items: QuickMatchItem[] = page.items.map(option => ({ ...option, recommendation: recommend(option, option.nearby ?? [], prefs), why: null }));
+    const score = (option: (typeof page.items)[number]): QuickMatchItem => ({
+      ...option,
+      recommendation: recommend(option, option.nearby ?? [], prefs),
+      why: null,
+    });
+    let items = page.total === 0 ? [] : page.items.map(score);
     // shortcut: copy of HousingService.recommend's sort; keep in sync (test "same order as recommend" guards it).
     items.sort((a,b) => b.recommendation.score - a.recommendation.score || total(a) - total(b) || a.id.localeCompare(b.id));
-    const totalMatches = page.total;
     items = items.slice(0, QUICK_LIMIT);
     let ai = false;
     if (this.deps.json && wishes.length && items.length >= 2) {
@@ -68,6 +88,30 @@ export class QuickMatchService {
     }
     const filters: Record<string, string | string[]> = {};
     for (const [k,v] of Object.entries(query)) if (k !== 'page' && k !== 'page_size') filters[k] = v;
-    return { filters: { ...filters, wishes }, dropped, preferences: prefs, items, total: totalMatches, ai };
+    const result = { filters: { ...filters, wishes }, dropped, preferences: prefs, items, total: page.total, ai };
+    const { retrieval } = this.deps;
+    if (page.total !== 0 || !retrieval) return result;
+
+    const { question, filters: closestFilters, relaxed, price_cap_raised_pct, destination } =
+      closestQuery(query, destinations);
+    let hits: RetrievalHit[];
+    try {
+      hits = await retrieval.search({ question, filters: closestFilters, limit: 3, sources: ['listing'] });
+    } catch {
+      return result;
+    }
+    const ids = hits.flatMap(hit => hit.source === 'listing' ? [hit.listing_id] : []);
+    const options = ids.length ? await this.deps.housing.getMany(ids) : [];
+    return {
+      ...result,
+      closest: {
+        relaxed,
+        price_cap_raised_pct,
+        items: options.map(option => {
+          const commute = destination && this.deps.destinations.estimates(option.location, destination)[0];
+          return { ...score(option), ...(commute && { commute }) };
+        }),
+      },
+    };
   }
 }

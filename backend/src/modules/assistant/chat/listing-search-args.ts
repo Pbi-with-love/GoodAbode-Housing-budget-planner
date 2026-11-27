@@ -1,3 +1,4 @@
+import type { Destination } from '../../destination/destination.model.js';
 import { ListingSearchQuery } from '../../housing/housing.schema.js';
 import { PLACE_CATEGORIES } from '../../places/places.model.js';
 import { mapListingFilters, type DroppedFilter } from '../retrieval/listing-filters.js';
@@ -74,4 +75,25 @@ export function mapFilterListingsArgs(
     delete query.max_nearby_m;
   }
   return { query: { ...query, page: '1', page_size: '10' }, dropped };
+}
+
+export function closestQuery(query: Record<string, string>, destinations: readonly Destination[]) {
+  const destination = destinations.find((d) => d.id === query.destination);
+  const question = [
+    query.housing_type?.replaceAll('_', ' ').replaceAll(',', ' '),
+    query.amenities?.replaceAll(',', ' '),
+    query.near?.replaceAll(',', ' '),
+    destination?.display_name,
+    query.city,
+  ].filter(Boolean).join(' ') || 'student housing';
+  const { max_rent, max_total } = query;
+  const filters = {
+    ...(max_rent !== undefined && { max_rent: Math.round(Number(max_rent) * 1.1) }),
+    ...(max_total !== undefined && { max_total: Math.round(Number(max_total) * 1.1) }),
+  };
+  const relaxed = Object.keys(query)
+    .filter((key) => !['max_rent', 'max_total', 'sort', 'page', 'page_size'].includes(key))
+    .sort();
+
+  return { question, filters, relaxed, price_cap_raised_pct: Object.keys(filters).length ? 10 : null, destination };
 }
