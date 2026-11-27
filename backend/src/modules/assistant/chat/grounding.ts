@@ -80,6 +80,7 @@ export class GroundedText {
 
   private check(s: string): string {
     if (s === '') return '';
+    if (/^\s*(?:\*\*)?sources?\s*:/i.test(s)) return '';
     if (this.ok(s)) return s;
     this.dropped++;
     return '';

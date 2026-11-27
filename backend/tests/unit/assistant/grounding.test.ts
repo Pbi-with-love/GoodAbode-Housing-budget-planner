@@ -92,6 +92,32 @@ describe('GroundedText', () => {
     expect(g.end()).toBe('- Flat');
   });
 
+  it('silently drops a model-written sources line after the answer', () => {
+    const sources = new SourceTable();
+    sources.ref('listing', 'h1', 'Hervanta Demo Shared Home');
+    sources.ref('place', 'p1', 'K-Citymarket Hervanta');
+    const g = grounded([], [], sources);
+    const out = g.push('Cheapest is Hervanta. [1]\n\n')
+      + g.push('Sources: [1] Hervanta Demo Shared Home; [2] K-Citymarket Hervanta.')
+      + g.end();
+    expect(out).toBe('Cheapest is Hervanta. [1]\n\n');
+    expect(g.dropped).toBe(0);
+  });
+
+  it.each(['**Sources:** [1] A.', 'sources: [1] A.'])('silently drops %s', (text) => {
+    const sources = new SourceTable();
+    sources.ref('listing', 'h1', 'A');
+    const g = grounded([], [], sources);
+    expect(run(g, text)).toBe('');
+    expect(g.dropped).toBe(0);
+  });
+
+  it.each(['These sources: are estimates.', 'Open sources say rent is fair.'])('keeps %s', (text) => {
+    const g = grounded();
+    expect(run(g, text)).toBe(text);
+    expect(g.dropped).toBe(0);
+  });
+
   it('end without drops adds no note', () => {
     const g = grounded([650]);
     expect(run(g, 'Rent is €650.')).not.toContain('Some details were removed');
