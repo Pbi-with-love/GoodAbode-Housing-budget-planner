@@ -65,3 +65,4 @@ factory/jobs/026-listing-amenities/
 
 # Local UI screenshots (Playwright checks)
 docs/screenshots/
+.archify/
