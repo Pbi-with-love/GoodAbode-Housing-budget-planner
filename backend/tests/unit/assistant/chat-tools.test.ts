@@ -122,6 +122,69 @@ describe('createToolRunner', () => {
     expect(result.total).toBe(1);
   });
 
+  it('filter_listings returns closest listings with relaxed filters and commute facts', async () => {
+    const { runner, deps, h1 } = setup();
+    const destination = { ...commutes[1]!.destination, display_name: 'Tampere University — Hervanta Campus' };
+    deps.destinations.list.mockReturnValue([destination]);
+    deps.destinations.estimates.mockReturnValue([{ ...commutes[1], destination }]);
+    deps.housing.search.mockResolvedValue({ items: [], page: 1, page_size: 10, total: 0 });
+    deps.retrieval.search.mockResolvedValue([
+      { source: 'listing', listing_id: 'h1', title: 'Studio h1', content: 'chunk text', score: 1 },
+    ]);
+
+    const { result } = await call(runner, 'filter_listings', {
+      housing_type: ['studio'], max_rent: 700, destination: 'tuni-hervanta', max_commute_min: 30,
+    });
+
+    expect(deps.retrieval.search).toHaveBeenCalledTimes(1);
+    expect(deps.retrieval.search).toHaveBeenCalledWith({
+      question: 'studio Tampere University — Hervanta Campus',
+      filters: { max_rent: 770 }, limit: 3, sources: ['listing'],
+    });
+    expect(deps.housing.getMany).toHaveBeenCalledWith(['h1']);
+    expect(deps.destinations.estimates).toHaveBeenCalledWith(h1.location, destination);
+    expect(result.total).toBe(0);
+    expect(result.closest).toMatchObject({
+      relaxed: ['destination', 'housing_type', 'max_commute_min'],
+      price_cap_raised_pct: 10,
+      results: [{ listing_id: 'h1', rent_eur: 650, ref: 1, commute: { destination_id: 'tuni-hervanta' } }],
+    });
+  });
+
+  it('filter_listings uses student housing when no filters were given', async () => {
+    const { runner, deps } = setup();
+    deps.housing.search.mockResolvedValue({ items: [], page: 1, page_size: 10, total: 0 });
+
+    const { result } = await call(runner, 'filter_listings', {});
+
+    expect(deps.retrieval.search).toHaveBeenCalledWith({
+      question: 'student housing', filters: {}, limit: 3, sources: ['listing'],
+    });
+    expect(result.closest).toEqual({ relaxed: [], price_cap_raised_pct: null, results: [] });
+  });
+
+  it('filter_listings skips closest matches when exact matches exist', async () => {
+    const { runner, deps } = setup();
+
+    const { result } = await call(runner, 'filter_listings', {});
+
+    expect(result.total).toBe(1);
+    expect(result).not.toHaveProperty('closest');
+    expect(deps.retrieval.search).not.toHaveBeenCalled();
+  });
+
+  it('filter_listings keeps the empty exact result when retrieval fails', async () => {
+    const { runner, deps } = setup();
+    deps.housing.search.mockResolvedValue({ items: [], page: 1, page_size: 10, total: 0 });
+    deps.retrieval.search.mockRejectedValue(new Error('retrieval unavailable'));
+
+    const { result, log } = await call(runner, 'filter_listings', {});
+
+    expect(deps.retrieval.search).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ total: 0, results: [], dropped_filters: [] });
+    expect(log).not.toHaveProperty('error');
+  });
+
   it('get_listings caps at five', async () => {
     const { runner, deps } = setup();
     const { result } = await call(runner, 'get_listings', { listing_ids: ['1', '2', '3', '4', '5', '6'] });

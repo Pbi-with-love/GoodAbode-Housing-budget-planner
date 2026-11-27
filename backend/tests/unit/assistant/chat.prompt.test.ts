@@ -20,6 +20,14 @@ describe('SYSTEM_PROMPT', () => {
     expect(SYSTEM_PROMPT).toMatch(/refuse/i);
   });
 
+  it('tells the model to use closest listings and name the relaxed filters', () => {
+    expect(SYSTEM_PROMPT).toMatch(/closest/);
+    expect(SYSTEM_PROMPT).toMatch(/relaxed/);
+    const line = SYSTEM_PROMPT.split('\n').find((l) => l.includes('"closest"'));
+    expect(line).toMatch(/filter_listings.*"relaxed"/);
+    expect(line).toMatch(/Do not repeat the same filter_listings call/);
+  });
+
   it("uses \"I don't have data on this\" only when nothing relevant exists after relaxing", () => {
     expect(SYSTEM_PROMPT).not.toContain('the tools return no data, say "I don\'t have data on this"');
     const lines = SYSTEM_PROMPT.split('\n').filter((l) => l.includes("I don't have data on this"));
