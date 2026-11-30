@@ -214,9 +214,7 @@
     gap: 10px;
   }
 
-  .site-header__user {
-    display: none;
-  }
+  .site-header__user { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .group-name {
     font-size: 18px;
@@ -250,3 +248,8 @@
   .site-header nav a { flex-shrink: 0; }
   .site-header__auth { margin-left: auto; }
 }
+
+.nav-message-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; line-height: 1; vertical-align: middle; font-variant-numeric: tabular-nums; }
+
+.site-header nav .nav-messages-link { display: inline-flex; align-items: center; gap: 6px; }
+.nav-messages-link .nav-message-badge { margin-left: 0; }

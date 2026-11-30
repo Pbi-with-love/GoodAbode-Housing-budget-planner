@@ -11,12 +11,16 @@
 .explore-map-details__nearby ul { margin: 0; padding: 0; list-style: none; }
 .explore-map-details__nearby li { display: flex; align-items: start; gap: 8px; margin: 4px 0; }
 .explore-map-details__dot { flex: 0 0 auto; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; box-shadow: 0 0 0 2px #ffffff; }
-@media (max-width: 700px) { .explore-map-details { padding: 10px; font-size: 12px; max-height: 45%; } }
-@media (max-width: 800px) {
-  .explore-map:has(> .tampere-map) { height: auto; min-height: 0; overflow: visible; }
-  .tampere-map { height: auto; }
-  .tampere-map .map-container, .tampere-map .map-fallback { height: 340px; min-height: 340px; }
-  .explore-map-details { position: static; max-height: none; margin: 12px; padding: 14px; font-size: 14px; }
-}
 
 .explore-map-details button { border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text-h); }
+
+/* Reserve space for details below the map, so they never cover the markers. */
+.explore-map:has(> .tampere-map) { height: auto; min-height: 0; }
+.tampere-map { height: auto; }
+.tampere-map .map-container, .tampere-map .map-fallback { height: clamp(340px, 52svh, 520px); min-height: 340px; }
+.explore-map-details { position: static; max-height: none; overflow: visible; margin: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 18px; line-height: 1.6; color: var(--text); }
+.explore-map-details__note { font-size: 14px; }
+@media (max-width: 800px) {
+  .tampere-map .map-container, .tampere-map .map-fallback { height: 340px; }
+  .explore-map-details { padding: 16px; }
+}

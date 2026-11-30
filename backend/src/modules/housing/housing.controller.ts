@@ -40,7 +40,8 @@ export class HousingController {
   recommendListings = async (req: Request, res: Response): Promise<void> => {
     const userId = (req as Partial<AuthenticatedRequest>).user?.id;
     const budget = userId ? await this.budgetService.amountFor(userId) : undefined;
-    res.status(200).json(await this.service.recommend(req.query, { budget }));
+    const page = await this.service.recommend(req.query, { budget });
+    res.status(200).json({ ...page, items: page.items.map((option) => summarize(option, budget)) });
   };
 
   getListing = async (req: Request, res: Response): Promise<void> => {

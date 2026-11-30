@@ -781,3 +781,11 @@ button.secondary:focus-visible {
   .explore-toolbar__heading { gap: 20px; }
   .explore-workspace .housing-list { grid-template-columns: 1fr; }
 }
+
+.housing-card__address,
+.housing-card__facts dt,
+.housing-card__costs dt,
+.housing-card__costs dd,
+.housing-card__total > span,
+.housing-card__pending-cost,
+.housing-card__pending-cost strong { font-size: 14px; line-height: 1.6; }

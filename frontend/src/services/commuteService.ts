@@ -1,3 +1,4 @@
+import { resolveDestination } from "../data/destinations";
 import type { AuthSession } from "../lib/auth";
 import {
   readCommutes,
@@ -26,13 +27,22 @@ async function requireSuccess(response: Response): Promise<unknown> {
 export async function fetchCommutes(
   housingId: string,
   session?: AuthSession | null,
+  destinationId?: string,
 ): Promise<Commute[]> {
-  const url = `${DISTANCE_API}?housing_id=${encodeURIComponent(housingId)}`;
+  const params = new URLSearchParams({ housing_id: housingId });
+  const destination = destinationId ? resolveDestination(destinationId) : undefined;
+  if (destination?.id.startsWith("custom:")) {
+    params.set("destination_latitude", String(destination.coordinates.lat));
+    params.set("destination_longitude", String(destination.coordinates.lng));
+    params.set("destination_name", destination.displayName);
+  }
+  const url = `${DISTANCE_API}?${params}`;
   const response = session
     ? await authenticatedFetch(session, url)
     : await fetch(url);
 
-  return readCommutes(await requireSuccess(response));
+  const result = readCommutes(await requireSuccess(response));
+  return destination?.id.startsWith("custom:") ? [...result, ...await fetchCommutes(housingId, session)] : result;
 }
 
 export function commuteToDestination(commute: Commute): Destination {

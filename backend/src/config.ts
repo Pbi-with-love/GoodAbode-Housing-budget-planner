@@ -26,6 +26,7 @@ export const config = {
   // Resolved from this file so it works from src (tsx) and dist alike.
   mediaRoot: optionalEnv('MEDIA_ROOT', join(import.meta.dirname, '..', 'media')),
   mediaBaseUrl: optionalEnv('MEDIA_BASE_URL', '/media'),
+  geocodingUrl: optionalEnv('GEOCODING_URL', 'https://photon.komoot.io/api/'),
   geminiApiKey: optionalValue('GEMINI_API_KEY'),
   geminiEmbedModel: optionalValue('GEMINI_EMBED_MODEL'),
   embedBatchSize: parseInt(optionalEnv('EMBED_BATCH_SIZE', '20'), 10),

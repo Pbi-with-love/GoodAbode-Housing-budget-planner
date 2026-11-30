@@ -639,3 +639,5 @@
     max-width: calc(100% - 76px);
   }
 }
+
+.listing-message-link { display: block; margin-top: 18px; padding: 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: var(--on-accent); text-align: center; font-weight: 600; text-decoration: none; }

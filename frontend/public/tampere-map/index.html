@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GoodCode – Tampere map (zoomable)</title>
+<title>GoodAbode – Tampere map (zoomable)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="gfonts" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -215,7 +215,7 @@
    ===================================================================== */
 const MAP_DATA = {
   project: {
-    name: "GoodCode",
+    name: "GoodAbode",
     tagline: "Workspaces by the Tammerkoski",
     lat: 61.4940, lon: 23.7700,              // check this point on the map
     addressLines: ["Ratinan rantatie, Ratina, Tampere", "Pirkanmaa, Finland"],
@@ -894,7 +894,7 @@ function drawPins(dist) {
         class: "b", text: icon }, g);
     }
   }
-  // Project pin removed — no GOODCODE marker
+  // Project pin removed — no GOODABODE marker
 
   // POI labels: try positions around each pin, then further out with a leader line
   for (const { p, xy: [x, y] } of pos) {

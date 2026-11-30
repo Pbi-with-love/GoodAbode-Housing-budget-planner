@@ -221,7 +221,7 @@ function HomePage() {
           aria-labelledby="how-it-works-title"
         >
           <h2 className="how-it-works__title" id="how-it-works-title">
-            How GoodCode works
+            How GoodAbode works
           </h2>
           <ol className="steps">
             <li className="step">

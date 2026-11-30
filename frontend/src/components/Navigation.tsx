@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { userRole } from "../lib/auth";
 import { useAuth } from "../auth/AuthContext";
 import "./Navigation.css";
+import MessageUnreadBadge from "./MessageUnreadBadge";
 
 type NavigationProps = {
   transparent?: boolean;
@@ -11,7 +12,7 @@ type NavigationProps = {
 
 function Navigation({ transparent = false, scrolled = false }: NavigationProps = {}) {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, session, logout } = useAuth();
   const [hidden, setHidden] = useState(false);
   const lastScrollY = useRef(0);
 
@@ -46,7 +47,7 @@ function Navigation({ transparent = false, scrolled = false }: NavigationProps =
   return (
     <header className={classes}>
       <Link className="group-name" to="/">
-        GoodCode
+        GoodAbode
       </Link>
 
       <nav aria-label="Main navigation">
@@ -55,6 +56,8 @@ function Navigation({ transparent = false, scrolled = false }: NavigationProps =
         </NavLink>
         <NavLink to="/explore">Explore</NavLink>
         <NavLink to="/housing">Housing</NavLink>
+        {user && <NavLink to="/messages" className="nav-messages-link"><span>Messages</span>{session && <MessageUnreadBadge key={session.access_token} session={session} />}</NavLink>}
+        <NavLink to="/assistant">AI assistant</NavLink>
         {userRole(user) === "admin" && <NavLink to="/admin">Admin</NavLink>}
       </nav>
 

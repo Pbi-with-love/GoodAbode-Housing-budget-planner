@@ -9,6 +9,7 @@ export function createDestinationRouter(
   const router = Router();
 
   router.get('/api/destinations', controller.listDestinations);
+  router.get('/api/destinations/search', controller.searchDestinations);
   router.get('/api/distance', optionalAuth, controller.getDistance);
 
   return router;

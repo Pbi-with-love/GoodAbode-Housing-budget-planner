@@ -37,6 +37,10 @@ export class AppError extends Error {
     return new AppError(message, 415, code);
   }
 
+  static unavailable(message: string, code = 'service_unavailable'): AppError {
+    return new AppError(message, 503, code);
+  }
+
   static internal(message: string, code = 'internal_error'): AppError {
     return new AppError(message, 500, code);
   }

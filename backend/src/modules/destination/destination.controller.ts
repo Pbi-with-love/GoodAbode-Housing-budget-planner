@@ -1,3 +1,4 @@
+import { customDestination, DestinationSearch } from './destination-search.js';
 import type { Request, Response } from 'express';
 import { AppError } from '../../shared/errors.js';
 import type { GeoPoint } from './destination.model.js';
@@ -10,16 +11,24 @@ export class DestinationController {
   constructor(
     private readonly destinations: DestinationService,
     private readonly housingService: Pick<HousingService, 'getVisible'>,
+    private readonly search?: DestinationSearch,
   ) {}
 
   listDestinations = (_req: Request, res: Response): void => {
     res.status(200).json({ destinations: this.destinations.list() });
   };
 
+  searchDestinations = async (req: Request, res: Response): Promise<void> => {
+    if (!this.search) throw AppError.internal('Destination search is unavailable.', 'destination_search_unavailable');
+    res.json({ destinations: await this.search.search(req.query.q) });
+  };
+
   getDistance = async (req: Request, res: Response): Promise<void> => {
     const query = parseDistanceQuery(req.query);
 
-    const destination = query.destination
+    const destination = query.destination_latitude !== undefined && query.destination_longitude !== undefined
+      ? customDestination(query.destination_latitude, query.destination_longitude, query.destination_name ?? 'Selected destination')
+      : query.destination
       ? this.destinations.get(query.destination)
       : undefined;
     if (query.destination !== undefined && destination === undefined) {

@@ -235,7 +235,7 @@ describe("HousingPage", () => {
   });
 
   it("edits an existing housing option", async () => {
-    vi.mocked(fetchMyListings).mockResolvedValue([hervanta]);
+    vi.mocked(fetchMyListings).mockResolvedValue([{ ...hervanta, owner }]);
     vi.mocked(updateHousingOption).mockResolvedValue({
       ...hervanta,
       name: "Hervanta penthouse",
@@ -274,7 +274,7 @@ describe("HousingPage", () => {
   });
 
   it("deletes a housing option", async () => {
-    vi.mocked(fetchMyListings).mockResolvedValue([hervanta]);
+    vi.mocked(fetchMyListings).mockResolvedValue([{ ...hervanta, owner }]);
     vi.mocked(deleteHousingOption).mockResolvedValue();
     const user = userEvent.setup();
 
@@ -569,4 +569,18 @@ describe("Admin dashboard", () => {
     expect(screen.getByRole("heading", { name: "Admin access required" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add housing option" })).not.toBeInTheDocument();
   });
+});
+
+
+it("hides every management action and add form from tenants on demo homes", async () => {
+  vi.mocked(listHousingOptions).mockResolvedValue([{ ...publishedListing, owner: null }]);
+  renderHousingPage(authValue("tenant")); await screen.findByText("Published flat");
+  for (const name of ["Mark rented", "Archive", "Edit", "Delete", "Add housing option"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+});
+it("does not treat an unassigned sample as a landlord's own listing", async () => {
+  vi.mocked(fetchMyListings).mockRejectedValue(Object.assign(new Error("Forbidden"), { status: 403 }));
+  vi.mocked(listHousingOptions).mockResolvedValue([{ ...publishedListing, owner: null }]);
+  renderHousingPage(authValue("landlord")); await screen.findByText("Published flat");
+  const row = rowFor("Published flat");
+  for (const name of ["Mark rented", "Archive", "Edit", "Delete"]) expect(within(row).queryByRole("button", { name })).not.toBeInTheDocument();
 });

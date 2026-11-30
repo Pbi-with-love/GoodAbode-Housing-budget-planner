@@ -45,7 +45,7 @@ function LoginPage() {
           <p className="eyebrow">Welcome back</p>
           <h1>Log in</h1>
           <p className="auth-card__description">
-            Sign in to your GoodCode account.
+            Sign in to your GoodAbode account.
           </p>
 
           <form className="auth-form" aria-label="Log in" onSubmit={handleSubmit}>

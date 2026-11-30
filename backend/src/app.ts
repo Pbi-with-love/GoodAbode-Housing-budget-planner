@@ -1,3 +1,7 @@
+import { DestinationSearch } from './modules/destination/destination-search.js';
+import { MessagingRepository } from './modules/messaging/messaging.repository.js';
+import { MessagingService } from './modules/messaging/messaging.service.js';
+import { createMessagingRouter } from './modules/messaging/messaging.routes.js';
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { errorHandler } from './middleware/error-handler.js';
@@ -62,7 +66,7 @@ const placesService = new PlacesService();
 const housingRepo = new HousingRepository(sql, storage);
 const housingService = new HousingService(housingRepo, destinationService, storage, placesService);
 const housingController = new HousingController(housingService, budgetService);
-const destinationController = new DestinationController(destinationService, housingService);
+const destinationController = new DestinationController(destinationService, housingService, new DestinationSearch(config.geocodingUrl));
 
 // --- Amenities wiring ---
 const amenitiesRepo = new AmenitiesRepository(sql);
@@ -95,6 +99,8 @@ app.use(createFavoritesRouter(favoritesController, authenticate));
 app.use(createCollectionsRouter(collectionsController, authenticate));
 app.use(createAmenitiesRouter(amenitiesController, authenticate));
 app.use(createUserRouter(userController, authenticate, optionalAuth));
+
+app.use(createMessagingRouter(new MessagingService(new MessagingRepository(sql), housingService), authenticate));
 
 // --- Assistant (additive: owns /api/assistant/* only) ---
 const assistantModels = createAssistantModels(config);
