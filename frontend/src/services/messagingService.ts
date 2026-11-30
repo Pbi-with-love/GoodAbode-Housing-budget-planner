@@ -58,9 +58,22 @@ export async function sendMessage(session: AuthSession, id: string, content: str
 }
 export async function markConversationRead(session: AuthSession, id: string, messageId: string): Promise<void> {
   await request(session, `${API}/${encodeURIComponent(id)}/read`, json({ message_id: messageId }));
+  window.dispatchEvent(new Event(MESSAGE_READ_EVENT));
 }
 export async function recipientName(session: AuthSession, id: string, signal?: AbortSignal): Promise<string> {
   const body = await request(session, `/api/users/${encodeURIComponent(id)}`, { signal });
   if (!record(body) || typeof body.name !== "string") return invalid();
   return body.name;
+}
+
+export const MESSAGE_READ_EVENT = "messages-read";
+export async function unreadMessageCount(session: AuthSession, signal?: AbortSignal): Promise<number> {
+  const body = await request(session, "/api/messages/unread-count", { signal });
+  if (!record(body) || typeof body.count !== "number" || !Number.isSafeInteger(body.count) || body.count < 0) return invalid();
+  return body.count;
+}
+
+export async function deletePrivateConversation(session: AuthSession, id: string): Promise<void> {
+  await request(session, `${API}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  window.dispatchEvent(new Event(MESSAGE_READ_EVENT));
 }

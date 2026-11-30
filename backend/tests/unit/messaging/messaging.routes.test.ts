@@ -14,6 +14,8 @@ const actor = { id: A, name: 'Tenant', email: 'tenant@example.com', role: 'tenan
 function setup() {
   const conversation = { id: ID, recipient: { id: B, name: 'Landlord' }, listing_id: null, listing_name: null, last_message: null, updated_at: '', unread_count: 0 };
   const repository = {
+    hide: vi.fn().mockResolvedValue(true),
+    unreadCount: vi.fn().mockResolvedValue(3),
     recipient: vi.fn().mockResolvedValue({ id: B, name: 'Landlord' }),
     start: vi.fn().mockResolvedValue(ID), get: vi.fn().mockResolvedValue(conversation),
     list: vi.fn().mockResolvedValue({ items: [conversation], total: 1 }),
@@ -87,4 +89,24 @@ describe('Private messaging API', () => {
     const res = await withToken(request(t.app).get('/api/messages/conversations')).expect(503);
     expect(res.body).toEqual({ error: 'Messaging is temporarily unavailable.', code: 'messaging_unavailable' });
   });
+});
+
+
+it('returns unread count for the signed-in actor only', async () => {
+  const t = setup();
+  await request(t.app).get('/api/messages/unread-count').expect(401);
+  const res = await withToken(request(t.app).get('/api/messages/unread-count?user_id=other')).expect(200);
+  expect(res.body).toEqual({ count: 3 });
+  expect(t.repository.unreadCount).toHaveBeenCalledWith(A);
+});
+
+
+it('hides a conversation for the authenticated participant only', async () => {
+  const t = setup();
+  await request(t.app).delete(`/api/messages/conversations/${ID}`).expect(401);
+  await withToken(request(t.app).delete(`/api/messages/conversations/${ID}?user_id=other`)).expect(204);
+  expect(t.repository.hide).toHaveBeenCalledWith(A, ID);
+  t.repository.hide.mockResolvedValueOnce(false);
+  await withToken(request(t.app).delete(`/api/messages/conversations/${ID}`)).expect(404);
+  await withToken(request(t.app).delete('/api/messages/conversations/invalid')).expect(400);
 });

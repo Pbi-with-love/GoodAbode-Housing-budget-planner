@@ -1,3 +1,5 @@
+import ConversationDeleteDialog from "../components/ConversationDeleteDialog";
+import { chatInputKeyDown } from "../lib/chatInput";
 import { messageClientId } from "../lib/messageClientId";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -5,7 +7,7 @@ import { useAuth } from "../auth/AuthContext";
 import Navigation from "../components/Navigation";
 import type { AuthSession } from "../lib/auth";
 import {
-  getConversation, listConversations, listMessages, markConversationRead,
+  deletePrivateConversation, getConversation, listConversations, listMessages, markConversationRead,
   recipientName, sendMessage, startConversation,
   type Conversation, type ConversationPage, type PrivateMessage,
 } from "../services/messagingService";
@@ -39,6 +41,7 @@ function MessagesWorkspace({ session }: { session: AuthSession }) {
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const refresh = useCallback(() => setReload(value => value + 1), []);
+  const deleted = () => { setPage(1); refresh(); };
   useEffect(() => {
     const controller = new AbortController();
     let running = false;
@@ -72,16 +75,19 @@ function MessagesWorkspace({ session }: { session: AuthSession }) {
         </Link></li>)}</ul>
         {inbox && inbox.total > 30 && <div className="messages-pagination"><button type="button" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Previous</button><span>Page {page}</span><button type="button" disabled={page * 30 >= inbox.total} onClick={() => setPage(value => value + 1)}>Next</button></div>}
       </aside>
-      {conversationId ? <ConversationView key={`${conversationId}:${recipient}:${listing}`} session={session} id={conversationId} recipient={recipient} listing={listing} onRead={refresh} />
-        : <section className="messages-thread messages-empty"><h2>Your conversations</h2><p>Choose a conversation, or contact a landlord from a listing.</p><Link to="/explore">Browse homes</Link></section>}
+      {conversationId ? <ConversationView key={`${conversationId}:${recipient}:${listing}`} session={session} id={conversationId} recipient={recipient} listing={listing} onRead={refresh} onDeleted={deleted} />
+        : <section className="messages-thread messages-empty"><h2>Your conversations</h2><p>Choose a conversation or start one using another user’s registered email.</p><Link to="/messages/new">Send a message by email</Link></section>}
     </div>
   </main>;
 }
 
-function ConversationView({ session, id, recipient, listing, onRead }: {
-  session: AuthSession; id: string; recipient: string; listing: string; onRead: () => void;
+function ConversationView({ session, id, recipient, listing, onRead, onDeleted }: {
+  session: AuthSession; id: string; recipient: string; listing: string; onRead: () => void; onDeleted: () => void;
 }) {
   const navigate = useNavigate();
+  const focusOnArrival = useLocation().state?.focusComposer === true;
+  const composer = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (focusOnArrival) composer.current?.focus(); }, [focusOnArrival]);
   const isNew = id === "new";
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [name, setName] = useState("");
@@ -94,6 +100,7 @@ function ConversationView({ session, id, recipient, listing, onRead }: {
   const [error, setError] = useState("");
   const [sendError, setSendError] = useState("");
   const [sending, setSending] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [reload, setReload] = useState(0);
   const operation = useRef<{ clientId: string; conversationId?: string } | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -150,6 +157,7 @@ function ConversationView({ session, id, recipient, listing, onRead }: {
     event.preventDefault();
     const content = draft.trim();
     if (sending || !content) return;
+    composer.current?.focus();
     setSending(true); setSendError("");
     operation.current ??= { clientId: messageClientId(), conversationId: isNew ? undefined : id };
     const pending = operation.current;
@@ -161,12 +169,13 @@ function ConversationView({ session, id, recipient, listing, onRead }: {
       const sent = await sendMessage(session, pending.conversationId, content, pending.clientId);
       scrollAfterSend.current = true;
       setItems(current => mergeMessages(current, [sent])); setDraft(""); operation.current = null; onRead();
-      if (isNew) navigate(`/messages/${pending.conversationId}`, { replace: true });
+      if (isNew) navigate(`/messages/${pending.conversationId}`, { replace: true, state: { focusComposer: true } });
     } catch (err) { setSendError(`Message not confirmed. ${errorText(err)}`); }
     finally { setSending(false); }
   }
   return <section className="messages-thread" aria-label="Conversation">
     <header className="messages-thread__heading"><h2>{isNew ? name ? `Message ${name}` : "New message" : conversation?.recipient.name ?? "Conversation"}</h2>
+      {!isNew && conversation && <button type="button" disabled={sending} onClick={() => setConfirmDelete(true)}>Delete conversation</button>}
       {conversation?.listing_name && <p>{conversation.listing_id ? <Link to={`/listings/${conversation.listing_id}`}>{conversation.listing_name}</Link> : conversation.listing_name}</p>}
     </header>
     {error && <div className="messages-feedback" role="alert"><p>{error}</p>{!isNew && <button type="button" onClick={() => setReload(value => value + 1)}>Retry conversation</button>}</div>}
@@ -181,11 +190,15 @@ function ConversationView({ session, id, recipient, listing, onRead }: {
       <div ref={bottom} />
     </div>
     <form className="messages-composer" aria-label="Send a message" onSubmit={event => void submit(event)}>
-      {isNew && !recipient && <div><label htmlFor="recipient-email">Recipient email</label><input id="recipient-email" type="email" autoComplete="off" maxLength={254} required value={email} disabled={sending} onChange={event => { setEmail(event.target.value); operation.current = null; setSendError(""); }} /><p className="messages-thread__hint">Don’t know their email? <Link to="/explore">Browse homes</Link> and choose Message landlord on a listing. Email is only needed for a direct message.</p></div>}
+      {isNew && !recipient && <div><label htmlFor="recipient-email">Recipient email</label><input id="recipient-email" type="email" autoComplete="off" maxLength={254} required value={email} disabled={sending} onChange={event => { setEmail(event.target.value); operation.current = null; setSendError(""); }} /><p className="messages-thread__hint">Enter the email they use for GoodAbode.</p></div>}
       {isNew && recipient && !name && !error && <p role="status">Loading recipient…</p>}
-      <label htmlFor="message-content">Message</label><textarea id="message-content" rows={3} maxLength={2000} required value={draft} disabled={sending} onChange={event => { setDraft(event.target.value); operation.current = null; setSendError(""); }} />
+      <label htmlFor="message-content">Message</label><textarea ref={composer} id="message-content" aria-describedby="message-shortcuts" onKeyDown={event => chatInputKeyDown(event, value => { setDraft(value); operation.current = null; setSendError(""); })} rows={3} maxLength={2000} required value={draft} readOnly={sending} onChange={event => { setDraft(event.target.value); operation.current = null; setSendError(""); }} />
+      <p id="message-shortcuts" className="messages-thread__hint">Enter to send · Ctrl or Cmd + Enter for a new line</p>
       {sendError && <p role="alert">{sendError} Your text is kept so you can try again.</p>}
       <div className="messages-composer__actions"><span>{draft.length}/2000</span><button className="messages-primary" type="submit" disabled={sending || !draft.trim() || (!isNew && !conversation) || (isNew && Boolean(recipient) && !name)}>{sending ? "Sending…" : "Send message"}</button></div>
     </form>
+    {confirmDelete && <ConversationDeleteDialog description="This removes the conversation from your inbox only. The other person keeps their history. A new message will bring it back." onClose={() => setConfirmDelete(false)} onConfirm={async () => {
+      await deletePrivateConversation(session, id); onDeleted(); navigate("/messages", { replace: true });
+    }} />}
   </section>;
 }

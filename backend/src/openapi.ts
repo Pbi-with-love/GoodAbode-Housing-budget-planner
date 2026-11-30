@@ -1448,6 +1448,9 @@ const PrivateConversationSchema = z.object({
 const messageSecurity = [{ [bearerAuth.name]: [] }];
 const conversationParams = z.object({ id: z.string().uuid() });
 const messageErrors = { 400: err('Invalid input'), 401: err('Sign in required'), 404: err('Conversation or recipient not found'), 503: err('Messaging unavailable') };
+registry.registerPath({ method: 'get', path: '/api/messages/unread-count', tags: ['Messages'], security: messageSecurity,
+  responses: { ...messageErrors, 200: { description: 'Total unread incoming messages across all conversations', content: { 'application/json': { schema: z.object({ count: z.number().int().nonnegative() }) } } } },
+});
 registry.registerPath({ method: 'get', path: '/api/messages/conversations', tags: ['Messages'],
   description: 'Only the signed-in user conversations, newest activity first. Unread counts exclude messages already marked read.', security: messageSecurity,
   request: { query: userPageQuery }, responses: { ...messageErrors, 200: { description: 'Conversation page', content: { 'application/json': { schema: z.object({ items: z.array(PrivateConversationSchema), total: z.number(), page: z.number(), page_size: z.number() }) } } } },
@@ -1456,6 +1459,10 @@ registry.registerPath({ method: 'post', path: '/api/messages/conversations', tag
   description: 'Start or reuse a private conversation. Supply one recipient ID or exact registered email. Optional listing must belong to the recipient and be visible to the caller.', security: messageSecurity,
   request: { body: { required: true, content: { 'application/json': { schema: StartConversation } } } },
   responses: { ...messageErrors, 201: { description: 'Conversation', content: { 'application/json': { schema: PrivateConversationSchema } } } },
+});
+registry.registerPath({ method: 'delete', path: '/api/messages/conversations/{id}', tags: ['Messages'], security: messageSecurity,
+  description: 'Hide the conversation from the caller inbox only and clear existing unread messages. Other participant history is preserved. A new message restores it to both inboxes.', request: { params: conversationParams },
+  responses: { ...messageErrors, 204: { description: 'Conversation hidden' } },
 });
 registry.registerPath({ method: 'get', path: '/api/messages/conversations/{id}', tags: ['Messages'], security: messageSecurity,
   description: 'Participant-only metadata. Other users, including admins, receive 404.', request: { params: conversationParams },

@@ -817,7 +817,7 @@ export default function AccountPage() {
 
             <button
               type="button"
-              className="secondary account-panel__edit"
+              className="account-primary account-panel__edit"
               onClick={() => setSection("settings")}
             >
               Edit details

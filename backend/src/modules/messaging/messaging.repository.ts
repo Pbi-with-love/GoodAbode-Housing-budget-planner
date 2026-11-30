@@ -31,6 +31,19 @@ export class MessagingRepository {
     return rows[0]!.id;
   }
 
+  async unreadCount(actor: string): Promise<number> {
+    const [row] = await this.sql<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM private_messages m
+      JOIN message_conversations c ON c.id = m.conversation_id
+      WHERE (c.participant_one = ${actor} OR c.participant_two = ${actor})
+        AND NOT (CASE WHEN c.participant_one = ${actor} THEN c.one_hidden ELSE c.two_hidden END)
+        AND m.sender_id <> ${actor}
+        AND m.created_at > COALESCE(CASE WHEN c.participant_one = ${actor}
+          THEN c.one_read_at ELSE c.two_read_at END, '-infinity'::timestamptz)
+    `;
+    return row?.count ?? 0;
+  }
+
   async list(actor: string, page: number, pageSize: number): Promise<{ items: Conversation[]; total: number }> {
     const rows = await this.sql<ConversationRow[]>`
       SELECT c.id, c.listing_id, c.listing_name, c.updated_at,
@@ -40,10 +53,13 @@ export class MessagingRepository {
           AND m.created_at > COALESCE(CASE WHEN c.participant_one = ${actor} THEN c.one_read_at ELSE c.two_read_at END, '-infinity'::timestamptz)) AS unread_count
       FROM message_conversations c
       JOIN users u ON u.id = CASE WHEN c.participant_one = ${actor} THEN c.participant_two ELSE c.participant_one END
-      WHERE c.participant_one = ${actor} OR c.participant_two = ${actor}
+      WHERE (c.participant_one = ${actor} OR c.participant_two = ${actor})
+        AND NOT (CASE WHEN c.participant_one = ${actor} THEN c.one_hidden ELSE c.two_hidden END)
       ORDER BY c.updated_at DESC, c.id LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
     `;
-    const counts = await this.sql<{ total: number }[]>`SELECT COUNT(*)::int AS total FROM message_conversations WHERE participant_one = ${actor} OR participant_two = ${actor}`;
+    const counts = await this.sql<{ total: number }[]>`SELECT COUNT(*)::int AS total FROM message_conversations
+      WHERE (participant_one = ${actor} OR participant_two = ${actor})
+        AND NOT (CASE WHEN participant_one = ${actor} THEN one_hidden ELSE two_hidden END)`;
     return { items: rows.map(present), total: counts[0]!.total };
   }
 
@@ -80,13 +96,27 @@ export class MessagingRepository {
         RETURNING id, conversation_id, sender_id, content, created_at
       `;
       if (rows[0]) {
-        await tx`UPDATE message_conversations SET updated_at = ${rows[0].created_at} WHERE id = ${id}`;
+        await tx`UPDATE message_conversations SET updated_at = ${rows[0].created_at}, one_hidden = false, two_hidden = false WHERE id = ${id}`;
         return rows[0];
       }
       const existing = await tx<PrivateMessage[]>`SELECT id, conversation_id, sender_id, content, created_at
         FROM private_messages WHERE conversation_id = ${id} AND sender_id = ${actor} AND client_id = ${clientId}`;
       return existing[0];
     });
+  }
+
+  async hide(actor: string, id: string): Promise<boolean> {
+    const rows = await this.sql`
+      UPDATE message_conversations SET
+        one_hidden = CASE WHEN participant_one = ${actor} THEN true ELSE one_hidden END,
+        two_hidden = CASE WHEN participant_two = ${actor} THEN true ELSE two_hidden END,
+        one_read_at = CASE WHEN participant_one = ${actor} THEN GREATEST(one_read_at,
+          (SELECT MAX(created_at) FROM private_messages WHERE conversation_id = ${id})) ELSE one_read_at END,
+        two_read_at = CASE WHEN participant_two = ${actor} THEN GREATEST(two_read_at,
+          (SELECT MAX(created_at) FROM private_messages WHERE conversation_id = ${id})) ELSE two_read_at END
+      WHERE id = ${id} AND (participant_one = ${actor} OR participant_two = ${actor}) RETURNING id
+    `;
+    return rows.length > 0;
   }
 
   async markRead(actor: string, id: string, messageId: string): Promise<boolean> {

@@ -1,3 +1,5 @@
+import ConversationDeleteDialog from "../components/ConversationDeleteDialog";
+import { chatInputKeyDown } from "../lib/chatInput";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -5,7 +7,7 @@ import type { AuthSession } from "../lib/auth";
 import Navigation from "../components/Navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { assistantAvailable, assistantConversations, assistantHistory, streamAssistant, type AssistantMessage, type AssistantPage as ConversationPage, type AssistantSource } from "../services/assistantService";
+import { deleteAssistantConversation, assistantAvailable, assistantConversations, assistantHistory, streamAssistant, type AssistantMessage, type AssistantPage as ConversationPage, type AssistantSource } from "../services/assistantService";
 import "./AssistantPage.css";
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Unable to reach the AI assistant.";
@@ -33,9 +35,11 @@ function AssistantWorkspace({ session }: { session: AuthSession }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [canRetry, setCanRetry] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [check, setCheck] = useState(0);
   const active = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     assistantAvailable(controller.signal).then(value => { if (!controller.signal.aborted) { setAvailable(value); setError(""); } }).catch(err => { if (!controller.signal.aborted) setError(errorText(err)); });
@@ -68,6 +72,7 @@ function AssistantWorkspace({ session }: { session: AuthSession }) {
     if (busy || loading || !available || (!retry && !draft.trim())) return;
     active.current?.abort();
     const controller = new AbortController(); active.current = controller;
+    composer.current?.focus();
     const text = draft.trim();
     let conversationId = id;
     let failed = false;
@@ -115,7 +120,7 @@ function AssistantWorkspace({ session }: { session: AuthSession }) {
         <ul>{list?.items.map(item => <li key={item.id}><button type="button" disabled={busy} aria-current={item.id === id ? "page" : undefined} onClick={() => void open(item.id)}>{item.title}</button></li>)}</ul>
         {list && list.total > 20 && <div className="assistant-pagination"><button type="button" disabled={busy || page === 1} onClick={() => setPage(value => value - 1)}>Previous</button><span>Page {page}</span><button type="button" disabled={busy || page * 20 >= list.total} onClick={() => setPage(value => value + 1)}>Next</button></div>}
       </aside>
-      <section className="assistant-thread" aria-label="AI chat"><header><h2>{title}</h2><p>AI answers can be mistaken. Check listing details and sources.</p></header>
+      <section className="assistant-thread" aria-label="AI chat"><header><h2>{title}</h2>{id && <button type="button" disabled={busy || loading} onClick={() => setConfirmDelete(true)}>Delete conversation</button>}<p>AI answers can be mistaken. Check listing details and sources.</p></header>
         {loading && <p role="status">Loading conversation…</p>}
         <div className="assistant-history" role="log" aria-label="AI conversation" aria-live="polite" aria-relevant="additions text">
           {!messages.length && !loading && <div className="assistant-empty"><p>How can I help with your housing search?</p><button disabled={busy || !available} type="button" onClick={() => setDraft("Find homes close to public transport within my budget.")}>Find homes within my budget</button><button disabled={busy || !available} type="button" onClick={() => setDraft("What is included in the monthly housing total?")}>Explain housing costs</button></div>}
@@ -133,8 +138,11 @@ function AssistantWorkspace({ session }: { session: AuthSession }) {
         {busy && <p className="assistant-status" role="status">{status}</p>}
         {error && <div className="assistant-error" role="alert"><p>{error}</p>{id && !busy && <button type="button" onClick={() => void open(id)}>Reload conversation</button>}{available === null && <button type="button" onClick={() => setCheck(value => value + 1)}>Check again</button>}</div>}
         {canRetry && !busy && <button className="assistant-retry" type="button" disabled={!available} onClick={() => void send(true)}>Retry reply</button>}
-        <form className="assistant-composer" onSubmit={submit}><label htmlFor="assistant-question">Your question</label><textarea id="assistant-question" rows={3} maxLength={2000} required disabled={busy || loading || !available} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Ask about finding a home…" /><div><span>{draft.length}/2000</span>{busy ? <button type="button" onClick={() => active.current?.abort()}>Stop reply</button> : <button className="assistant-send" type="submit" disabled={loading || !available || !draft.trim()}>Send question</button>}</div></form>
+        <form className="assistant-composer" onSubmit={submit}><label htmlFor="assistant-question">Your question</label><textarea ref={composer} id="assistant-question" aria-describedby="assistant-shortcuts" onKeyDown={event => chatInputKeyDown(event, setDraft)} rows={3} maxLength={2000} required disabled={loading || !available} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Ask about finding a home…" /><small id="assistant-shortcuts">Enter to send · Ctrl or Cmd + Enter for a new line</small><div><span>{draft.length}/2000</span>{busy ? <button type="button" onClick={() => active.current?.abort()}>Stop reply</button> : <button className="assistant-send" type="submit" disabled={loading || !available || !draft.trim()}>Send question</button>}</div></form>
       </section>
     </div>
+    {confirmDelete && id && <ConversationDeleteDialog description="This permanently deletes this AI conversation and all its messages. This cannot be undone." onClose={() => setConfirmDelete(false)} onConfirm={async () => {
+      await deleteAssistantConversation(session, id); await open(); setPage(1); setRefresh(value => value + 1);
+    }} />}
   </main>;
 }

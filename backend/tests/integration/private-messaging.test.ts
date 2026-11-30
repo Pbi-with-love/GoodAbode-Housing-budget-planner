@@ -18,6 +18,8 @@ describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
     await sql`CREATE TABLE housing_options (id uuid PRIMARY KEY, name text)`;
     const migration = await readFile(new URL('../../migrations/0008_private_messages.sql', import.meta.url), 'utf8');
     await sql.unsafe(migration); await sql.unsafe(migration);
+    const visibility = await readFile(new URL('../../migrations/0009_message_inbox_visibility.sql', import.meta.url), 'utf8');
+    await sql.unsafe(visibility); await sql.unsafe(visibility);
     await sql`INSERT INTO users VALUES (${a}, 'Tenant', 'tenant@example.com'), (${b}, 'Landlord', 'landlord@example.com'), (${outsider}, 'Other', 'other@example.com')`;
     await sql`INSERT INTO housing_options VALUES (${listing}, 'Test home')`;
     id = await repo.start(a, b);
@@ -32,8 +34,12 @@ describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
     const again = await repo.send(a, id, 'Hello landlord', client);
     expect(first!.id).toBe(again!.id);
     expect((await repo.list(b, 1, 20)).items[0]!.unread_count).toBe(1);
+    expect(await repo.unreadCount(b)).toBe(1);
+    expect(await repo.unreadCount(a)).toBe(0);
+    expect(await repo.unreadCount(outsider)).toBe(0);
     expect(await repo.markRead(b, id, first!.id)).toBe(true);
     expect((await repo.list(b, 1, 20)).items[0]!.unread_count).toBe(0);
+    expect(await repo.unreadCount(b)).toBe(0);
   });
   it('rejects outsiders for metadata, history, sending and read markers', async () => {
     expect(await repo.get(outsider, id)).toBeUndefined();
@@ -50,6 +56,25 @@ describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
     const older = await service.messages(b, id, { before: newest.items[0]!.id });
     const all = [...older.items, ...newest.items];
     expect(all).toHaveLength(55); expect(new Set(all.map(m => m.id)).size).toBe(55);
+  });
+  it('hides only the caller inbox, preserves history and restores on a fresh message', async () => {
+    const client = randomUUID();
+    await repo.send(a, id, 'Before deletion', client);
+    const before = await repo.messages(b, id);
+    expect(await repo.hide(outsider, id)).toBe(false);
+    expect(await repo.hide(b, id)).toBe(true);
+    expect(await repo.list(b, 1, 20)).toMatchObject({ items: [], total: 0 });
+    expect(await repo.unreadCount(b)).toBe(0);
+    expect((await repo.list(a, 1, 20)).items).toHaveLength(1);
+    expect(await repo.messages(b, id)).toEqual(before);
+    expect(await repo.hide(a, id)).toBe(true);
+    await repo.send(a, id, 'Before deletion', client);
+    expect((await repo.list(b, 1, 20)).items).toHaveLength(0);
+    await repo.send(a, id, 'New incoming message', randomUUID());
+    expect((await repo.list(b, 1, 20)).items).toHaveLength(1);
+    expect((await repo.list(a, 1, 20)).items).toHaveLength(1);
+    expect(await repo.unreadCount(b)).toBe(1);
+    expect(await repo.unreadCount(a)).toBe(0);
   });
   it('preserves listing context when the listing is deleted', async () => {
     const linked = await repo.start(a, b, { id: listing, name: 'Test home' });

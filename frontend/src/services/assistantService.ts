@@ -94,3 +94,8 @@ export async function streamAssistant(session: AuthSession, body: { conversation
     if (!terminal) throw new Error("The AI connection was interrupted. Open this conversation again to check its saved history before retrying.");
   } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
 }
+
+export async function deleteAssistantConversation(session: AuthSession, id: string): Promise<void> {
+  const response = await authenticatedFetch(session, `${API}/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!response.ok) await payload(response);
+}

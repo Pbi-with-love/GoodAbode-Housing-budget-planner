@@ -22,6 +22,10 @@ export class MessagingService {
     return this.get(actor.id, id);
   }
 
+  async unreadCount(actor: string) {
+    return { count: await this.repository.unreadCount(actor) };
+  }
+
   async list(actor: string, query: unknown) {
     const page = parse(PageQuery, query);
     return { ...await this.repository.list(actor, page.page, page.page_size), ...page };
@@ -47,6 +51,10 @@ export class MessagingService {
     const message = await this.repository.send(actor, id, content, client_id);
     if (!message) throw missing();
     return message;
+  }
+
+  async hide(actor: string, rawId: unknown) {
+    if (!(await this.repository.hide(actor, requiredUuid(rawId, 'Conversation ID')))) throw missing();
   }
 
   async markRead(actor: string, rawId: unknown, body: unknown) {

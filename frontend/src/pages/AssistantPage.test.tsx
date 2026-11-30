@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,7 @@ function setup(signedIn = true) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.deleteAssistantConversation).mockResolvedValue();
   vi.mocked(api.assistantAvailable).mockResolvedValue(true);
   vi.mocked(api.assistantConversations).mockResolvedValue({ items: [conversation], total: 1, page: 1, page_size: 20 });
   vi.mocked(api.assistantHistory).mockResolvedValue({ ...conversation, messages: [answer] });
@@ -40,6 +41,7 @@ describe("AI assistant page", () => {
     expect(await screen.findByText(answer.content)).toBeInTheDocument();
     expect(api.streamAssistant).toHaveBeenCalledWith(session, { message: "Explain housing costs" }, expect.any(Function), expect.any(AbortSignal));
     await waitFor(() => expect(api.assistantHistory).toHaveBeenCalled());
+    expect(screen.getByLabelText("Your question")).toHaveFocus();
   });
   it("uses the retry API without repeating the saved question", async () => {
     vi.mocked(api.assistantHistory).mockResolvedValue({ ...conversation, messages: [{ ...answer, status: "failed" }] });
@@ -84,4 +86,36 @@ describe("AI Markdown replies", () => {
     const user = userEvent.setup(); setup(); await screen.findByRole("button", { name: conversation.title }); await user.type(screen.getByLabelText("Your question"), "Find a home"); await user.click(screen.getByRole("button", { name: "Send question" }));
     expect(await screen.findByText("Studio", { selector: "strong" })).toBeInTheDocument();
   });
+});
+
+
+it("sends AI questions with Enter and inserts a new line with Cmd+Enter", async () => {
+  const user = userEvent.setup(); setup(); await screen.findByRole("button", { name: conversation.title });
+  const input = screen.getByLabelText("Your question");
+  await user.type(input, "Hello"); await user.keyboard("{Meta>}{Enter}{/Meta}");
+  expect(input).toHaveValue("Hello\n"); expect(api.streamAssistant).not.toHaveBeenCalled();
+  await user.type(input, "Find homes"); await user.keyboard("{Enter}");
+  await waitFor(() => expect(api.streamAssistant).toHaveBeenCalledWith(session, { message: "Hello\nFind homes" }, expect.any(Function), expect.any(AbortSignal)));
+});
+
+
+it("confirms permanent AI deletion and resets the chat after success", async () => {
+  const user = userEvent.setup(); setup(); await user.click(await screen.findByRole("button", { name: conversation.title }));
+  await user.click(await screen.findByRole("button", { name: "Delete conversation" }));
+  let dialog = screen.getByRole("dialog"); expect(dialog).toHaveTextContent("permanently deletes");
+  expect(api.deleteAssistantConversation).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await user.click(screen.getByRole("button", { name: "Delete conversation" }));
+  dialog = screen.getByRole("dialog"); await user.click(within(dialog).getByRole("button", { name: "Delete conversation" }));
+  await waitFor(() => expect(api.deleteAssistantConversation).toHaveBeenCalledWith(session, "c1"));
+  expect(await screen.findByRole("heading", { name: "New conversation" })).toBeInTheDocument();
+  expect(screen.queryByText(answer.content)).not.toBeInTheDocument();
+});
+it("shows AI deletion errors without clearing the conversation", async () => {
+  vi.mocked(api.deleteAssistantConversation).mockRejectedValueOnce(new Error("Try again later"));
+  const user = userEvent.setup(); setup(); await user.click(await screen.findByRole("button", { name: conversation.title }));
+  await user.click(await screen.findByRole("button", { name: "Delete conversation" }));
+  const dialog = screen.getByRole("dialog"); await user.click(within(dialog).getByRole("button", { name: "Delete conversation" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Try again later");
+  expect(screen.getByText(answer.content)).toBeInTheDocument();
 });

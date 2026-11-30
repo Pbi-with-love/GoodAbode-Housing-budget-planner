@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,8 @@ import type { AuthSession } from "../lib/auth";
 import * as api from "../services/messagingService";
 import MessagesPage from "./MessagesPage";
 vi.mock("../services/messagingService", () => ({
+  deletePrivateConversation: vi.fn(),
+  MESSAGE_READ_EVENT: "messages-read", unreadMessageCount: vi.fn(),
   listConversations: vi.fn(), getConversation: vi.fn(), listMessages: vi.fn(), markConversationRead: vi.fn(),
   recipientName: vi.fn(), sendMessage: vi.fn(), startConversation: vi.fn(),
 }));
@@ -21,6 +23,8 @@ function setup(path = "/messages/c1", signedIn = true) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.deletePrivateConversation).mockResolvedValue();
+  vi.mocked(api.unreadMessageCount).mockResolvedValue(0);
   vi.mocked(api.listConversations).mockResolvedValue({ items: [conversation], page: 1, page_size: 30, total: 1 });
   vi.mocked(api.getConversation).mockResolvedValue(conversation);
   vi.mocked(api.listMessages).mockResolvedValue({ items: [], has_more: false });
@@ -78,4 +82,39 @@ describe("Private Messages UI", () => {
     setup(); expect(await screen.findByRole("alert")).toHaveTextContent("Conversation was not found");
     expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
   });
+});
+
+
+it("sends with Enter and inserts a new line with Ctrl+Enter", async () => {
+  const user = userEvent.setup(); setup(); await screen.findByRole("heading", { name: "Landlord" });
+  const input = screen.getByLabelText("Message", { exact: true });
+  await user.type(input, "Hello"); await user.keyboard("{Control>}{Enter}{/Control}");
+  expect(input).toHaveValue("Hello\n"); expect(api.sendMessage).not.toHaveBeenCalled();
+  await user.type(input, "Is this available?"); await user.keyboard("{Enter}");
+  await waitFor(() => expect(api.sendMessage).toHaveBeenCalledWith(session, "c1", "Hello\nIs this available?", expect.any(String)));
+  expect(input).toHaveFocus();
+});
+
+
+it("requires confirmation before hiding a private conversation", async () => {
+  const user = userEvent.setup(); setup(); await screen.findByRole("heading", { name: "Landlord" });
+  await user.click(screen.getByRole("button", { name: "Delete conversation" }));
+  let dialog = screen.getByRole("dialog", { name: "Delete conversation?" });
+  expect(dialog).toHaveTextContent("other person keeps their history");
+  expect(api.deletePrivateConversation).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Delete conversation" }));
+  dialog = screen.getByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Delete conversation" }));
+  await waitFor(() => expect(api.deletePrivateConversation).toHaveBeenCalledWith(session, "c1"));
+  expect(await screen.findByRole("heading", { name: "Your conversations" })).toBeInTheDocument();
+});
+it("keeps a failed private deletion visible with a retry option", async () => {
+  vi.mocked(api.deletePrivateConversation).mockRejectedValueOnce(new Error("Offline"));
+  const user = userEvent.setup(); setup(); await screen.findByRole("heading", { name: "Landlord" });
+  await user.click(screen.getByRole("button", { name: "Delete conversation" }));
+  const dialog = screen.getByRole("dialog"); await user.click(within(dialog).getByRole("button", { name: "Delete conversation" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Offline");
+  expect(screen.getByRole("heading", { name: "Landlord" })).toBeInTheDocument();
 });
