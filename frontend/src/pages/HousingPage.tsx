@@ -206,15 +206,19 @@ function HousingPage({ admin = false }: { admin?: boolean }) {
     }
   }
 
+  function canManage(option: HousingOption): boolean {
+    return managesListings && (role === "admin" || option.owner?.id === user?.id);
+  }
+
   function actionsFor(option: HousingOption): ListingAction[] {
     if (!option.status) {
       return [];
     }
 
     const ownsListing =
-      option.owner == null || option.owner.id === user?.id;
+      option.owner?.id === user?.id;
 
-    if (role !== "admin" && !ownsListing) {
+    if (!managesListings || (role !== "admin" && !ownsListing)) {
       return [];
     }
 
@@ -286,9 +290,9 @@ function HousingPage({ admin = false }: { admin?: boolean }) {
       <main className="housing-page__main">
         <header className="housing-heading">
           <p className="eyebrow">Housing</p>
-          <h1>{admin ? "Apartment dashboard" : "Manage housing options"}</h1>
+          <h1>{admin ? "Apartment dashboard" : managesListings ? "Manage housing options" : "Browse housing options"}</h1>
           <p className="housing-heading__description">
-            {admin ? "Create apartments and manage listings from every landlord. Only published listings appear in Explore." : "Create drafts, add photos and publish your housing listings."}
+            {admin ? "Create apartments and manage listings from every landlord. Only published listings appear in Explore." : managesListings ? "Create drafts, add photos and publish your housing listings." : "View shared housing options. Listing management is available to landlords and administrators."}
           </p>
         </header>
 
@@ -401,8 +405,8 @@ function HousingPage({ admin = false }: { admin?: boolean }) {
                     )}
                   </div>
 
-                  {managesListings && session && <ListingPhotos option={option} session={session} onChanged={async () => setOptions(await loadListings(session, managesListings, admin))} />}
-                  {managesListings && <div className="housing-option-list__actions">
+                  {canManage(option) && session && <ListingPhotos option={option} session={session} onChanged={async () => setOptions(await loadListings(session, managesListings, admin))} />}
+                  {canManage(option) && <div className="housing-option-list__actions">
                     {actionsFor(option).map((action) => (
                       <button
                         key={action}

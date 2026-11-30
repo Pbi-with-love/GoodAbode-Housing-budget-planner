@@ -1,3 +1,5 @@
+import { listHousingOptions } from "../services/housingService";
+import type { HousingOption } from "../lib/housing";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -12,6 +14,8 @@ import {
   saveBudget,
 } from "../services/budgetService";
 import BudgetSettings from "../components/BudgetSettings";
+
+vi.mock("../services/housingService", () => ({ listHousingOptions: vi.fn(() => Promise.resolve([])) }));
 
 vi.mock("../services/authService", () => ({
   readStoredSession: vi.fn(() => null),
@@ -58,6 +62,7 @@ function renderBudgetPage() {
 
 describe("BudgetSettings", () => {
   beforeEach(() => {
+    vi.mocked(listHousingOptions).mockResolvedValue([]);
     vi.mocked(readStoredSession).mockReturnValue(session);
     vi.mocked(fetchBudget).mockReset();
     vi.mocked(saveBudget).mockReset();
@@ -141,4 +146,30 @@ it("explains a legacy zero budget and lets the user remove it", async () => {
   expect(screen.getByLabelText("Monthly amount (€)")).toHaveValue(null);
   await userEvent.click(screen.getByRole("button", { name: "Remove budget" }));
   expect(await screen.findByRole("status")).toHaveTextContent("You can still browse");
+});
+
+
+it("counts current homes using the card total, including an exact budget match", async () => {
+  vi.mocked(readStoredSession).mockReturnValue(session);
+  vi.mocked(fetchBudget).mockResolvedValue({ ...budget, amount: 800 });
+  vi.mocked(listHousingOptions).mockResolvedValue([585, 780, 800, 801, 955, 1485].map(total => ({ total }) as HousingOption));
+  renderBudgetPage();
+  expect(await screen.findByText("3 of 6 homes fit your budget.")).toBeInTheDocument();
+});
+it("updates the count after saving and distinguishes no matches", async () => {
+  vi.mocked(readStoredSession).mockReturnValue(session);
+  vi.mocked(fetchBudget).mockResolvedValue({ ...budget, amount: 400 });
+  vi.mocked(saveBudget).mockResolvedValue({ ...budget, amount: 800 });
+  vi.mocked(listHousingOptions).mockResolvedValue([{ total: 780 }] as HousingOption[]);
+  const user = userEvent.setup(); renderBudgetPage();
+  expect(await screen.findByText("0 of 1 homes fit your budget.")).toBeInTheDocument();
+  const input = screen.getByLabelText("Monthly amount (€)"); await user.clear(input); await user.type(input, "800");
+  await user.click(screen.getByRole("button", { name: "Save housing budget" }));
+  expect(await screen.findByText("1 of 1 homes fit your budget.")).toBeInTheDocument();
+});
+it("does not claim zero homes fit when loading fails", async () => {
+  vi.mocked(readStoredSession).mockReturnValue(session); vi.mocked(fetchBudget).mockResolvedValue(budget);
+  vi.mocked(listHousingOptions).mockRejectedValueOnce(new Error("Offline")); renderBudgetPage();
+  expect(await screen.findByText(/Could not check current homes/)).toBeInTheDocument();
+  expect(screen.queryByText(/0 of 0/)).not.toBeInTheDocument();
 });

@@ -9,6 +9,7 @@ import {
   saveBudget,
 } from "../services/budgetService";
 import "../pages/BudgetPage.css";
+import { listHousingOptions } from "../services/housingService";
 
 export default function BudgetSettings() {
   const { session } = useAuth();
@@ -21,6 +22,19 @@ export default function BudgetSettings() {
   const [message, setMessage] = useState("");
   const [retry, setRetry] = useState(0);
   const usable = hasUsableBudget(budget);
+  const activeAmount = usable ? budget.amount : null;
+  const [homesRetry, setHomesRetry] = useState(0);
+  const [homes, setHomes] = useState<{ amount: number; fits?: number; total?: number; error?: string } | null>(null);
+  useEffect(() => {
+    if (!session || activeAmount === null) return;
+    let cancelled = false;
+    listHousingOptions(session).then(items => {
+      if (!cancelled) setHomes({ amount: activeAmount, total: items.length, fits: items.filter(item => Math.round(item.total * 100) <= Math.round(activeAmount * 100)).length });
+    }).catch(() => {
+      if (!cancelled) setHomes({ amount: activeAmount, error: "Could not check current homes. Your saved budget is unchanged." });
+    });
+    return () => { cancelled = true; };
+  }, [session, activeAmount, homesRetry]);
 
   useEffect(() => {
     if (!session) return;
@@ -66,6 +80,7 @@ export default function BudgetSettings() {
     try {
       const saved = await saveBudget(session, value);
       setBudget(saved);
+      setHomesRetry(value => value + 1);
       setAmount(String(saved.amount));
       setMessage(`Housing budget saved: ${money(saved.amount)} per month.`);
     } catch (err) {
@@ -126,6 +141,12 @@ export default function BudgetSettings() {
               ? `Saved budget: ${money(budget.amount)} / month`
               : "No active housing budget."}
           </p>
+          {usable && <div className="budget-fit-summary" aria-live="polite">
+            {homes?.amount !== activeAmount ? <p>Checking current homes…</p> : homes.error ? <><p>{homes.error}</p><button type="button" className="budget-settings__retry" onClick={() => setHomesRetry(value => value + 1)}>Check homes again</button></> : <>
+              <p><strong>{homes.fits} of {homes.total} homes fit your budget.</strong></p>
+              <p className="budget-settings__scope">{homes.total === 0 ? "No published homes are listed yet." : "Based on current published homes. Monthly total includes rent, utilities and internet."}</p>
+            </>}
+          </div>}
           {budget && !usable && (
             <p className="budget-settings__notice">
               Your previous €0 budget is inactive. Save a positive amount or
