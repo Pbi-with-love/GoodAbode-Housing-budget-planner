@@ -14,6 +14,8 @@ import NotFoundPage from "./pages/NotFoundPage";
 import RegisterPage from "./pages/RegisterPage";
 
 // The explorer and listing detail page pull in MapLibre, which the landing page never needs.
+const AssistantPage = lazy(() => import("./pages/AssistantPage"));
+const MessagesPage = lazy(() => import("./pages/MessagesPage"));
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 const ListingDetailPage = lazy(() => import("./pages/ListingDetailPage"));
 
@@ -40,6 +42,9 @@ function App() {
               <Route path="/admin" element={<HousingPage key="admin" admin />} />
               <Route path="/budget" element={<BudgetPage />} />
               <Route path="/account" element={<AccountPage />} />
+              <Route path="/assistant" element={<AssistantPage />} />
+              <Route path="/messages" element={<MessagesPage />} />
+              <Route path="/messages/:conversationId" element={<MessagesPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="*" element={<NotFoundPage />} />

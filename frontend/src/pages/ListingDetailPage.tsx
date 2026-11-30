@@ -357,7 +357,7 @@ function ListingDetailContent({
     if (!id) return;
     let cancelled = false;
 
-    fetchCommutes(id, session)
+    fetchCommutes(id, session, highlightedDestinationId)
       .then((commutes) => {
         if (!cancelled) {
           setCommutesState({ status: "success", commutes });
@@ -377,7 +377,7 @@ function ListingDetailContent({
     return () => {
       cancelled = true;
     };
-  }, [id, session]);
+  }, [id, session, highlightedDestinationId]);
 
   async function retryListing() {
     if (!id) return;
@@ -405,7 +405,7 @@ function ListingDetailContent({
     if (!id) return;
     setCommutesState({ status: "loading" });
     try {
-      const commutes = await fetchCommutes(id, session);
+      const commutes = await fetchCommutes(id, session, highlightedDestinationId);
       setCommutesState({ status: "success", commutes });
     } catch (error) {
       setCommutesState({
@@ -576,6 +576,11 @@ function ListingDetailContent({
               </p>
             )}
 
+            {!listing.owner && <p className="messages-thread__hint">No landlord is linked to this listing. Messaging is unavailable.</p>}
+            {listing.owner && listing.owner.id !== session?.user.id && (
+              <Link className="listing-message-link" to={session ? `/messages/new?recipient=${encodeURIComponent(listing.owner.id)}&listing=${encodeURIComponent(listing.id)}` : "/login"}
+                state={session ? undefined : { from: `/messages/new?recipient=${encodeURIComponent(listing.owner.id)}&listing=${encodeURIComponent(listing.id)}` }}>Message landlord</Link>
+            )}
             {(listing.deposit != null || listing.available_from != null) && (
               <dl className="listing-summary__facts">
                 {listing.deposit != null && (

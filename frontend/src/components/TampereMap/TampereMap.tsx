@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import MapPanel from "../MapPanel";
-import { destinations } from "../../data/destinations";
+import { resolveDestination } from "../../data/destinations";
 import {
   listingDetailHref,
   money,
@@ -32,9 +32,7 @@ export default function TampereMap({
 }: TampereMapProps) {
   const housing = options.find((option) => option.id === selectedHousingId);
   const nearby = housing?.nearby ?? NO_NEARBY;
-  const destination = destinations.find(
-    (item) => item.id === selectedDestinationId,
-  );
+  const destination = resolveDestination(selectedDestinationId);
   const pairKey =
     housing && destination
       ? `${housing.id}:${housing.location.latitude}:${housing.location.longitude}:${destination.id}`

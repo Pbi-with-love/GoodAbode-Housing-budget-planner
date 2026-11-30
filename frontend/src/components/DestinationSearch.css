@@ -1,0 +1,14 @@
+.destination-search { min-width: 0; }
+.destination-search > label { display: block; font-weight: 600; font-size: 14px; color: var(--text-h); margin-bottom: 6px; }
+.destination-search__controls { display: flex; gap: 6px; }
+.destination-search__controls input { min-width: 0; flex: 1; }
+.destination-search__controls button { flex-shrink: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 13px; color: var(--text-h); background: var(--panel); cursor: pointer; }
+.destination-search__results { margin-top: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.destination-search__results ul { list-style: none; margin: 4px 0 10px; padding: 0; }
+.destination-search__results li + li { margin-top: 4px; }
+.destination-search__results button { width: 100%; padding: 9px; border: 0; border-radius: 6px; background: var(--bg); color: var(--text-h); text-align: left; font: inherit; cursor: pointer; }
+.destination-search__results button:hover { background: var(--accent-bg); }
+.destination-search__results p, .destination-search__selected, .destination-search__hint { margin-top: 6px; font-size: 13px; color: var(--text); }
+.destination-search__error { margin-top: 6px; font-size: 13px; color: var(--danger); }
+.destination-search__controls :focus-visible, .destination-search__results :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 560px) { .destination-search__controls { flex-wrap: wrap; } .destination-search__controls input { flex-basis: 100%; } }

@@ -22,6 +22,13 @@ services:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
       DATABASE_MAX_CONNECTIONS: ${DATABASE_MAX_CONNECTIONS:-5}
       REDIS_URL: redis://redis:6379
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_EMBED_MODEL: ${GEMINI_EMBED_MODEL:-gemini-embedding-001}
+      HOSTINGER_API_KEY: ${HOSTINGER_API_KEY:-}
+      HOSTINGER_CHAT_MODEL: ${HOSTINGER_CHAT_MODEL:-}
+      CHAT_REASONING_EFFORT: ${CHAT_REASONING_EFFORT:-none}
+      EMBED_BATCH_SIZE: ${EMBED_BATCH_SIZE:-20}
+      GEOCODING_URL: ${GEOCODING_URL:-https://photon.komoot.io/api/}
     expose:
       - "3000"
     depends_on:

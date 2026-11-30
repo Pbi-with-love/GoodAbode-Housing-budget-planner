@@ -46,6 +46,7 @@ function mockResponse() {
 function createController() {
   const service = {
     getVisible: vi.fn().mockResolvedValue(makeOption()),
+    recommend: vi.fn(),
     createListing: vi.fn(),
     patch: vi.fn(),
     delete: vi.fn(),
@@ -135,5 +136,22 @@ describe('HousingController create owner', () => {
     const req = { body: {}, user: U } as unknown as Request;
     await controller.createListing(req, mockResponse() as unknown as Response);
     expect(service.createListing).toHaveBeenCalledWith({}, 'u1');
+  });
+});
+
+
+describe('HousingController recommendations', () => {
+  it.each([undefined, 1000, 900])('includes housing totals and session budget fields for budget %s', async (budget) => {
+    const { controller, service, budgetService } = createController();
+    budgetService.amountFor.mockResolvedValue(budget);
+    const recommendation = { score: 80, matched: ['transport'], reasons: ['Near a tram stop.'] };
+    const nearby = [{ category: 'transport', distance_m: 100 }];
+    service.recommend.mockResolvedValue({ preferences: { near: ['transport'], max_nearby_m: 800 }, items: [{ ...makeOption(), recommendation, nearby }], total: 1 });
+    const res = mockResponse();
+    await controller.recommendListings({ query: { near: 'transport' }, ...(budget === undefined ? {} : { user: { id: 'u1' } }) } as unknown as Request, res as unknown as Response);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ total: 1, items: [expect.objectContaining({
+      total: 930, cost_per_m2: 17.06, budget_status: budget === undefined ? 'no_budget' : budget > 930 ? 'within' : 'over', recommendation, nearby,
+      ...(budget === 1000 ? { remaining: 70 } : budget === 900 ? { over_by: 30 } : {}),
+    })] }));
   });
 });

@@ -46,7 +46,7 @@ function Navigation({ transparent = false, scrolled = false }: NavigationProps =
   return (
     <header className={classes}>
       <Link className="group-name" to="/">
-        GoodCode
+        GoodAbode
       </Link>
 
       <nav aria-label="Main navigation">
@@ -55,6 +55,8 @@ function Navigation({ transparent = false, scrolled = false }: NavigationProps =
         </NavLink>
         <NavLink to="/explore">Explore</NavLink>
         <NavLink to="/housing">Housing</NavLink>
+        {user && <NavLink to="/messages">Messages</NavLink>}
+        <NavLink to="/assistant">AI assistant</NavLink>
         {userRole(user) === "admin" && <NavLink to="/admin">Admin</NavLink>}
       </nav>
 

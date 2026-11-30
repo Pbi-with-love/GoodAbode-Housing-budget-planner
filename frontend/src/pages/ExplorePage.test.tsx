@@ -114,9 +114,7 @@ describe("ExplorePage", () => {
       screen.getByRole("combobox", { name: "Housing location" }),
     ).toHaveValue("Hervanta");
 
-    expect(screen.getByRole("combobox", { name: "Destination" })).toHaveValue(
-      "tuni-hervanta",
-    );
+    expect(screen.getByRole("searchbox", { name: "Destination" })).toHaveValue("Tampere University — Hervanta Campus");
 
     expect(
       await screen.findByRole("heading", {
@@ -204,7 +202,7 @@ describe("ExplorePage", () => {
     expect(
       screen.getByRole("combobox", { name: "Housing location" }),
     ).toHaveValue("");
-    expect(screen.getByRole("combobox", { name: "Destination" })).toHaveValue(
+    expect(screen.getByRole("searchbox", { name: "Destination" })).toHaveValue(
       "",
     );
 

@@ -6,7 +6,7 @@ import HousingSearchBar from "../components/HousingSearchBar";
 import RecommendedHomes from "../components/RecommendedHomes";
 import TampereMap from "../components/TampereMap";
 import Navigation from "../components/Navigation";
-import { destinations } from "../data/destinations";
+import { destinations, resolveDestination } from "../data/destinations";
 import { TAMPERE_PLACES } from "../data/tamperePlaces";
 import { hasUsableBudget } from "../lib/budget";
 import {
@@ -65,11 +65,7 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
   const initialLocation = searchParams.get("location") ?? "";
   const requestedDestinationId = searchParams.get("destination") ?? "";
 
-  const initialDestinationId = destinations.some(
-    (destination) => destination.id === requestedDestinationId,
-  )
-    ? requestedDestinationId
-    : "";
+  const initialDestinationId = resolveDestination(requestedDestinationId) ? requestedDestinationId : "";
 
   const [options, setOptions] = useState<HousingOption[]>([]);
   const [status, setStatus] = useState<HousingListStatus>("loading");

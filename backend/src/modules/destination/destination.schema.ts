@@ -44,12 +44,20 @@ const distanceQuerySchema = z
         .uuid({ message: 'Housing ID must be a valid UUID.' })
         .optional(),
     ),
+    destination_latitude: coordinate('Destination latitude', -90, 90),
+    destination_longitude: coordinate('Destination longitude', -180, 180),
+    destination_name: z.string().trim().min(1).max(150).optional(),
     destination: z.preprocess(
       trimToUndefined,
       z.string({ invalid_type_error: 'Destination must be a string.' }).optional(),
     ),
   })
   .superRefine((query, context) => {
+    const hasCustom = query.destination_latitude !== undefined || query.destination_longitude !== undefined;
+    if (hasCustom && (query.destination_latitude === undefined || query.destination_longitude === undefined || query.destination !== undefined)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: 'Provide both destination coordinates, without a campus ID.' });
+    }
+    if (query.destination_name !== undefined && !hasCustom) context.addIssue({ code: z.ZodIssueCode.custom, message: 'Destination name needs destination coordinates.' });
     const hasCoordinates = query.latitude !== undefined || query.longitude !== undefined;
 
     if (query.housing_id !== undefined && hasCoordinates) {

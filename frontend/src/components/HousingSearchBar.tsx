@@ -1,3 +1,4 @@
+import DestinationSearch from "./DestinationSearch";
 import {
   useId,
   useState,
@@ -166,23 +167,7 @@ function HousingSearchBar({
           )}
         </div>
 
-        <div className="housing-search__field">
-          <label htmlFor="housing-destination">Destination</label>
-          <select
-            id="housing-destination"
-            name="destination"
-            value={destinationId}
-            onChange={(event) => onDestinationChange(event.target.value)}
-          >
-            <option value="">Choose a destination</option>
-
-            {destinations.map((destination) => (
-              <option key={destination.id} value={destination.id}>
-                {destination.displayName}
-              </option>
-            ))}
-          </select>
-        </div>
+        <DestinationSearch value={destinationId} campuses={destinations} onChange={onDestinationChange} />
       </div>
 
       {showSecondaryFilters && (

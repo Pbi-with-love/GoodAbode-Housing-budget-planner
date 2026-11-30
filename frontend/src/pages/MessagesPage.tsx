@@ -1,0 +1,191 @@
+import { messageClientId } from "../lib/messageClientId";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import Navigation from "../components/Navigation";
+import type { AuthSession } from "../lib/auth";
+import {
+  getConversation, listConversations, listMessages, markConversationRead,
+  recipientName, sendMessage, startConversation,
+  type Conversation, type ConversationPage, type PrivateMessage,
+} from "../services/messagingService";
+import "./MessagesPage.css";
+
+
+const errorText = (error: unknown) => error instanceof Error ? error.message : "Messages could not be loaded. Please try again.";
+function mergeMessages(current: PrivateMessage[], incoming: PrivateMessage[]) {
+  const unique = new Map(current.map(item => [item.id, item]));
+  for (const item of incoming) unique.set(item.id, item);
+  return [...unique.values()].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id.localeCompare(b.id));
+}
+function dateLabel(value: string) {
+  return new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+export default function MessagesPage() {
+  const { session } = useAuth();
+  const location = useLocation();
+  return <div className="messages-page"><Navigation />
+    {!session ? <main className="messages-main"><h1>Messages</h1><p>Sign in to contact landlords and other users.</p><Link to="/login" state={{ from: location.pathname + location.search }}>Sign in</Link></main>
+      : <MessagesWorkspace key={session.access_token} session={session} />}
+  </div>;
+}
+
+function MessagesWorkspace({ session }: { session: AuthSession }) {
+  const { conversationId } = useParams();
+  const [searchParams] = useSearchParams();
+  const [inbox, setInbox] = useState<ConversationPage | null>(null);
+  const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  const refresh = useCallback(() => setReload(value => value + 1), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    let running = false;
+    async function load() {
+      if (running || document.hidden) return;
+      running = true;
+      try {
+        const result = await listConversations(session, page, controller.signal);
+        if (!controller.signal.aborted) { setInbox(result); setError(""); }
+      } catch (err) { if (!controller.signal.aborted) setError(errorText(err)); }
+      finally { running = false; }
+    }
+    void load();
+    const timer = window.setInterval(() => void load(), 5000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [session, page, reload]);
+  const recipient = searchParams.get("recipient") ?? "";
+  const listing = searchParams.get("listing") ?? "";
+  return <main className="messages-main">
+    <header className="messages-heading"><div><h1>Messages</h1><p>Private conversations about finding a home.</p></div><Link className="messages-primary" to="/messages/new">New message</Link></header>
+    <div className="messages-workspace">
+      <aside className="messages-inbox" aria-label="Conversations">
+        <h2>Inbox</h2>
+        {error && <div role="alert"><p>{error}</p><button type="button" onClick={refresh}>Try again</button></div>}
+        {!inbox && !error && <p role="status">Loading conversations…</p>}
+        {inbox?.items.length === 0 && <p>No conversations yet. Start a message or contact a landlord from a listing.</p>}
+        <ul>{inbox?.items.map(item => <li key={item.id}><Link className={conversationId === item.id ? "conversation-link conversation-link--active" : "conversation-link"} aria-current={conversationId === item.id ? "page" : undefined} to={`/messages/${item.id}`}>
+          <span className="conversation-link__heading"><strong>{item.recipient.name}</strong>{item.unread_count > 0 && <span className="messages-unread">{item.unread_count} unread</span>}</span>
+          {item.listing_name && <span>{item.listing_name}</span>}
+          <span className="conversation-link__preview">{item.last_message ?? "No messages yet"}</span><time dateTime={item.updated_at}>{dateLabel(item.updated_at)}</time>
+        </Link></li>)}</ul>
+        {inbox && inbox.total > 30 && <div className="messages-pagination"><button type="button" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Previous</button><span>Page {page}</span><button type="button" disabled={page * 30 >= inbox.total} onClick={() => setPage(value => value + 1)}>Next</button></div>}
+      </aside>
+      {conversationId ? <ConversationView key={`${conversationId}:${recipient}:${listing}`} session={session} id={conversationId} recipient={recipient} listing={listing} onRead={refresh} />
+        : <section className="messages-thread messages-empty"><h2>Your conversations</h2><p>Choose a conversation, or contact a landlord from a listing.</p><Link to="/explore">Browse homes</Link></section>}
+    </div>
+  </main>;
+}
+
+function ConversationView({ session, id, recipient, listing, onRead }: {
+  session: AuthSession; id: string; recipient: string; listing: string; onRead: () => void;
+}) {
+  const navigate = useNavigate();
+  const isNew = id === "new";
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [items, setItems] = useState<PrivateMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(!isNew);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState("");
+  const [sendError, setSendError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [reload, setReload] = useState(0);
+  const operation = useRef<{ clientId: string; conversationId?: string } | null>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  const scrollAfterSend = useRef(false);
+  useEffect(() => {
+    if (!isNew || !recipient) return;
+    const controller = new AbortController();
+    recipientName(session, recipient, controller.signal).then(setName).catch(err => { if (!controller.signal.aborted) setError(errorText(err)); });
+    return () => controller.abort();
+  }, [isNew, recipient, session]);
+  useEffect(() => {
+    if (isNew) return;
+    const controller = new AbortController();
+    let running = false;
+    let first = true;
+    let readId = "";
+    async function load() {
+      if (running || document.hidden) return;
+      running = true;
+      try {
+        if (first) setConversation(await getConversation(session, id, controller.signal));
+        const result = await listMessages(session, id, undefined, controller.signal);
+        if (controller.signal.aborted) return;
+        setItems(current => mergeMessages(current, result.items));
+        if (first) { setHasMore(result.has_more); scrollAfterSend.current = true; first = false; }
+        setError(""); setLoading(false);
+        const last = result.items.at(-1);
+        if (last && readId !== last.id) {
+          await markConversationRead(session, id, last.id);
+          if (controller.signal.aborted) return;
+          readId = last.id; onRead();
+        }
+      } catch (err) { if (!controller.signal.aborted) { setError(errorText(err)); setLoading(false); } }
+      finally { running = false; }
+    }
+    void load();
+    const timer = window.setInterval(() => void load(), 5000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [session, id, isNew, reload, onRead]);
+  useEffect(() => {
+    if (scrollAfterSend.current) { bottom.current?.scrollIntoView?.({ block: "nearest" }); scrollAfterSend.current = false; }
+  }, [items]);
+
+  async function older() {
+    if (!items[0] || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const result = await listMessages(session, id, items[0].id);
+      setItems(current => mergeMessages(current, result.items)); setHasMore(result.has_more); setError("");
+    } catch (err) { setError(errorText(err)); }
+    finally { setLoadingOlder(false); }
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = draft.trim();
+    if (sending || !content) return;
+    setSending(true); setSendError("");
+    operation.current ??= { clientId: messageClientId(), conversationId: isNew ? undefined : id };
+    const pending = operation.current;
+    try {
+      if (!pending.conversationId) {
+        const created = await startConversation(session, recipient ? { recipient_id: recipient, ...(listing ? { listing_id: listing } : {}) } : { recipient_email: email.trim() });
+        pending.conversationId = created.id;
+      }
+      const sent = await sendMessage(session, pending.conversationId, content, pending.clientId);
+      scrollAfterSend.current = true;
+      setItems(current => mergeMessages(current, [sent])); setDraft(""); operation.current = null; onRead();
+      if (isNew) navigate(`/messages/${pending.conversationId}`, { replace: true });
+    } catch (err) { setSendError(`Message not confirmed. ${errorText(err)}`); }
+    finally { setSending(false); }
+  }
+  return <section className="messages-thread" aria-label="Conversation">
+    <header className="messages-thread__heading"><h2>{isNew ? name ? `Message ${name}` : "New message" : conversation?.recipient.name ?? "Conversation"}</h2>
+      {conversation?.listing_name && <p>{conversation.listing_id ? <Link to={`/listings/${conversation.listing_id}`}>{conversation.listing_name}</Link> : conversation.listing_name}</p>}
+    </header>
+    {error && <div className="messages-feedback" role="alert"><p>{error}</p>{!isNew && <button type="button" onClick={() => setReload(value => value + 1)}>Retry conversation</button>}</div>}
+    {loading && <p role="status">Loading messages…</p>}
+    <div className="messages-history" role="log" aria-label="Message history" aria-live="polite" aria-relevant="additions">
+      {hasMore && <button type="button" disabled={loadingOlder} onClick={() => void older()}>{loadingOlder ? "Loading…" : "Load older messages"}</button>}
+      {!loading && items.length === 0 && <p className="messages-thread__hint">{isNew ? "Send a private message to start the conversation." : "No messages yet."}</p>}
+      {items.map(item => <article key={item.id} className={item.sender_id === session.user.id ? "private-message private-message--own" : "private-message"}>
+        <span className="visually-hidden">{item.sender_id === session.user.id ? "You" : conversation?.recipient.name ?? "Recipient"}: </span>
+        <p>{item.content}</p><time dateTime={item.created_at}>{dateLabel(item.created_at)}</time>
+      </article>)}
+      <div ref={bottom} />
+    </div>
+    <form className="messages-composer" aria-label="Send a message" onSubmit={event => void submit(event)}>
+      {isNew && !recipient && <div><label htmlFor="recipient-email">Recipient email</label><input id="recipient-email" type="email" autoComplete="off" maxLength={254} required value={email} disabled={sending} onChange={event => { setEmail(event.target.value); operation.current = null; setSendError(""); }} /><p className="messages-thread__hint">Don’t know their email? <Link to="/explore">Browse homes</Link> and choose Message landlord on a listing. Email is only needed for a direct message.</p></div>}
+      {isNew && recipient && !name && !error && <p role="status">Loading recipient…</p>}
+      <label htmlFor="message-content">Message</label><textarea id="message-content" rows={3} maxLength={2000} required value={draft} disabled={sending} onChange={event => { setDraft(event.target.value); operation.current = null; setSendError(""); }} />
+      {sendError && <p role="alert">{sendError} Your text is kept so you can try again.</p>}
+      <div className="messages-composer__actions"><span>{draft.length}/2000</span><button className="messages-primary" type="submit" disabled={sending || !draft.trim() || (!isNew && !conversation) || (isNew && Boolean(recipient) && !name)}>{sending ? "Sending…" : "Send message"}</button></div>
+    </form>
+  </section>;
+}

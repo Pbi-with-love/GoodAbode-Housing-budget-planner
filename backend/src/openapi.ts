@@ -1,3 +1,4 @@
+import { StartConversation, SendMessage, ReadMessage } from './modules/messaging/messaging.schema.js';
 import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { LISTING_SORTS } from './modules/housing/housing.schema.js';
@@ -951,6 +952,9 @@ registry.registerPath({
   security: [{ [bearerAuth.name]: [] }, {}],
   request: {
     query: z.object({
+      destination_latitude: z.number().min(-90).max(90).optional(),
+      destination_longitude: z.number().min(-180).max(180).optional(),
+      destination_name: z.string().max(150).optional(),
       latitude: z
         .number()
         .min(-90)
@@ -1432,6 +1436,52 @@ registry.registerPath({
   },
 });
 
+const PrivateMessageSchema = z.object({
+  id: z.string().uuid(), conversation_id: z.string().uuid(), sender_id: z.string().uuid(),
+  content: z.string(), created_at: z.string(),
+});
+const PrivateConversationSchema = z.object({
+  id: z.string().uuid(), recipient: z.object({ id: z.string().uuid(), name: z.string() }),
+  listing_id: z.string().uuid().nullable(), listing_name: z.string().nullable(), last_message: z.string().nullable(),
+  updated_at: z.string(), unread_count: z.number().int().min(0),
+});
+const messageSecurity = [{ [bearerAuth.name]: [] }];
+const conversationParams = z.object({ id: z.string().uuid() });
+const messageErrors = { 400: err('Invalid input'), 401: err('Sign in required'), 404: err('Conversation or recipient not found'), 503: err('Messaging unavailable') };
+registry.registerPath({ method: 'get', path: '/api/messages/conversations', tags: ['Messages'],
+  description: 'Only the signed-in user conversations, newest activity first. Unread counts exclude messages already marked read.', security: messageSecurity,
+  request: { query: userPageQuery }, responses: { ...messageErrors, 200: { description: 'Conversation page', content: { 'application/json': { schema: z.object({ items: z.array(PrivateConversationSchema), total: z.number(), page: z.number(), page_size: z.number() }) } } } },
+});
+registry.registerPath({ method: 'post', path: '/api/messages/conversations', tags: ['Messages'],
+  description: 'Start or reuse a private conversation. Supply one recipient ID or exact registered email. Optional listing must belong to the recipient and be visible to the caller.', security: messageSecurity,
+  request: { body: { required: true, content: { 'application/json': { schema: StartConversation } } } },
+  responses: { ...messageErrors, 201: { description: 'Conversation', content: { 'application/json': { schema: PrivateConversationSchema } } } },
+});
+registry.registerPath({ method: 'get', path: '/api/messages/conversations/{id}', tags: ['Messages'], security: messageSecurity,
+  description: 'Participant-only metadata. Other users, including admins, receive 404.', request: { params: conversationParams },
+  responses: { ...messageErrors, 200: { description: 'Conversation', content: { 'application/json': { schema: PrivateConversationSchema } } } },
+});
+registry.registerPath({ method: 'get', path: '/api/messages/conversations/{id}/messages', tags: ['Messages'], security: messageSecurity,
+  description: 'Latest 50 messages in chronological order. Use the oldest returned ID as before to load older history.',
+  request: { params: conversationParams, query: z.object({ before: z.string().uuid().optional() }) },
+  responses: { ...messageErrors, 200: { description: 'Messages', content: { 'application/json': { schema: z.object({ items: z.array(PrivateMessageSchema), has_more: z.boolean() }) } } } },
+});
+registry.registerPath({ method: 'post', path: '/api/messages/conversations/{id}/messages', tags: ['Messages'], security: messageSecurity,
+  description: 'Send as the authenticated participant. Reusing client_id returns the original message without duplication.',
+  request: { params: conversationParams, body: { required: true, content: { 'application/json': { schema: SendMessage } } } },
+  responses: { ...messageErrors, 201: { description: 'Persisted message', content: { 'application/json': { schema: PrivateMessageSchema } } } },
+});
+registry.registerPath({ method: 'post', path: '/api/messages/conversations/{id}/read', tags: ['Messages'], security: messageSecurity,
+  description: 'Mark messages read up to a displayed message; never marks later arrivals read.',
+  request: { params: conversationParams, body: { required: true, content: { 'application/json': { schema: ReadMessage } } } },
+  responses: { ...messageErrors, 204: { description: 'Read marker saved' } },
+});
+registry.registerPath({ method: 'get', path: '/api/destinations/search', tags: ['Destinations'],
+  description: 'Explicit address/place search via Photon with a Tampere bias, server-side caching and throttling. Returns at most five results; not an autocomplete endpoint.',
+  request: { query: z.object({ q: z.string().min(3).max(150) }) },
+  responses: { 200: { description: 'Destinations', content: { 'application/json': { schema: z.object({ destinations: z.array(DestinationSchema) }) } } }, 400: err('Invalid query'), 503: err('Search provider unavailable') },
+});
+
 // ─── Generate document ──────────────────────────────────────────────────────
 
 const generator = new OpenApiGeneratorV3(registry.definitions);
@@ -1451,6 +1501,7 @@ export const openApiDocument = generator.generateDocument({
     { name: 'Favorites', description: 'Saved housing options per user' },
     { name: 'Collections', description: 'User-defined groups of saved housing options' },
     { name: 'Destinations', description: 'Campus catalogue and straight-line distance estimates' },
+    { name: 'Messages', description: 'Private participant-only conversations' },
     { name: 'Health', description: 'Process and database readiness' },
   ],
 });
