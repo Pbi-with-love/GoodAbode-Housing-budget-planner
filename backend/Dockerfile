@@ -31,6 +31,8 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
 # Bundled demo photos; uploads are written to the same directory at runtime.
 COPY media ./media
+# FAQ files for the assistant; read at runtime from /app/knowledge (see modules/assistant/index.ts).
+COPY knowledge ./knowledge
 
 EXPOSE 3000
 

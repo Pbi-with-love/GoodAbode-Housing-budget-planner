@@ -32,7 +32,7 @@ const geo = {
   destinations: { estimates: vi.fn(() => [{ destination: { display_name: 'TAMK — Main Campus' } }] as any[]) },
 };
 
-async function setup(opts: { listings?: number; knowledge?: KnowledgeChunk[]; model?: string; kstate?: Map<string, any> } = {}) {
+async function setup(opts: { listings?: number; knowledge?: KnowledgeChunk[]; model?: string; kstate?: Map<string, any>; load?: () => Promise<KnowledgeChunk[]> } = {}) {
   vi.stubEnv('DATABASE_URL', 'postgres://x');
   vi.stubEnv('EMBED_BATCH_SIZE', '2');
   vi.resetModules();
@@ -42,7 +42,7 @@ async function setup(opts: { listings?: number; knowledge?: KnowledgeChunk[]; mo
     opts.kstate,
   );
   const embedder = fakeEmbedder(opts.model ?? 'm-embed');
-  const service: Svc = new EmbeddingService(repo as any, embedder, async () => opts.knowledge ?? [], geo as any);
+  const service: Svc = new EmbeddingService(repo as any, embedder, opts.load ?? (async () => opts.knowledge ?? []), geo as any);
   return { service, repo, lstate, embedder };
 }
 
@@ -139,5 +139,12 @@ describe('EmbeddingService.run', () => {
     await service.run();
     const row = (repo.upsertListingChunks.mock.calls[0]![0] as any[])[0];
     expect(row.content).toContain('Near:');
+  });
+
+  it('keeps every knowledge row when the FAQ files cannot be loaded', async () => {
+    const { service, repo } = await setup({ load: async () => { throw new Error('ENOENT: no such file or directory'); } });
+    await expect(service.run()).rejects.toThrow('ENOENT');
+    expect(repo.upsertListingChunks).toHaveBeenCalled();
+    expect(repo.deleteKnowledgeExcept).not.toHaveBeenCalled();
   });
 });
