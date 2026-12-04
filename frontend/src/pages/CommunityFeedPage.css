@@ -131,6 +131,11 @@
   line-height: 1.6;
 }
 
+.community-post-card__edit-section {
+  display: grid;
+  gap: 14px;
+}
+
 .community-post-card__edit-form {
   padding-top: 4px;
 }
@@ -141,6 +146,12 @@
   gap: 10px;
 }
 
+.community-feed__partial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .community-post-card__footer {
   display: flex;
   flex-wrap: wrap;
@@ -149,6 +160,13 @@
   gap: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
+}
+
+.community-post-card__engagement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
 .community-post-card__comments-link {

@@ -6,6 +6,7 @@ import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
 import type { AuthSession, AuthUser } from "../lib/auth";
 import {
   SocialApiError,
+  type PostImage,
   type SocialComment,
   type SocialGroup,
   type SocialPost,
@@ -34,6 +35,13 @@ vi.mock("../services/socialService", () => ({
   createComment: vi.fn(),
   updateComment: vi.fn(),
   deleteComment: vi.fn(),
+  likePost: vi.fn(),
+  unlikePost: vi.fn(),
+  setCommentReaction: vi.fn(),
+  removeCommentReaction: vi.fn(),
+  uploadPostImage: vi.fn(),
+  deletePostImage: vi.fn(),
+  reorderPostImages: vi.fn(),
 }));
 
 const alice: AuthUser = {
@@ -76,6 +84,9 @@ const generalPost: SocialPost = {
   title: "Welcome to the neighborhood",
   body: "Feel free to introduce yourself here.",
   comment_count: 2,
+  like_count: 3,
+  liked_by_me: false,
+  images: [],
   created_at: "2026-11-30T10:00:00Z",
   updated_at: "2026-11-30T10:00:00Z",
 };
@@ -87,6 +98,9 @@ const groupPost: SocialPost = {
   title: "Weekend Trail Run",
   body: "Starting at 7:30am near the bridge.",
   comment_count: 2,
+  like_count: 1,
+  liked_by_me: false,
+  images: [],
   created_at: "2026-11-30T12:00:00Z",
   updated_at: "2026-11-30T12:30:00Z",
 };
@@ -107,6 +121,8 @@ const comment1: SocialComment = {
   post_id: "p1",
   author: { id: "u1", name: "Alice Author" },
   body: "First comment in ascending order.",
+  reactions: {},
+  my_reaction: null,
   created_at: "2026-11-30T10:05:00Z",
   updated_at: "2026-11-30T10:05:00Z",
 };
@@ -116,6 +132,8 @@ const comment2: SocialComment = {
   post_id: "p1",
   author: { id: "u2", name: "Bob Member" },
   body: "Second comment in ascending order.",
+  reactions: { like: 1 },
+  my_reaction: null,
   created_at: "2026-11-30T10:10:00Z",
   updated_at: "2026-11-30T10:15:00Z",
 };
@@ -213,6 +231,8 @@ beforeEach(() => {
     post_id: "p1",
     author: { id: "u1", name: "Alice Author" },
     body: "Thanks everyone!",
+    reactions: {},
+    my_reaction: null,
     created_at: "2026-11-30T10:20:00Z",
     updated_at: "2026-11-30T10:20:00Z",
   });
@@ -298,6 +318,8 @@ describe("CommunityPostDetailPage", () => {
       post_id: "p1",
       author: { id: "u2", name: "Bob Member" },
       body: "Third comment loaded via cursor.",
+      reactions: {},
+      my_reaction: null,
       created_at: "2026-11-30T10:30:00Z",
       updated_at: "2026-11-30T10:30:00Z",
     };
@@ -597,5 +619,166 @@ describe("CommunityPostDetailPage", () => {
 
     expect(await screen.findByText(comment2.body)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Comments (2)" })).toBeInTheDocument();
+  });
+
+  it("refetches on live post/comment updated events to show updated likes, images, and reactions", async () => {
+    const sampleImg: PostImage = {
+      id: "img-live",
+      urls: {
+        thumb: "/media/posts/p1/img-live-thumb.webp",
+        medium: "/media/posts/p1/img-live-medium.webp",
+        large: "/media/posts/p1/img-live-large.webp",
+      },
+      width: 1200,
+      height: 800,
+      display_order: 0,
+    };
+
+    const realtime = createMockRealtime();
+    renderDetail({ realtime: realtime.client });
+
+    expect(
+      await screen.findByRole("button", { name: "Like post (3 likes)" }),
+    ).toBeInTheDocument();
+
+    vi.mocked(socialApi.getPost).mockResolvedValueOnce({
+      ...generalPost,
+      like_count: 5,
+      images: [sampleImg],
+    });
+    vi.mocked(socialApi.listPostComments).mockResolvedValueOnce({
+      items: [
+        { ...comment1, reactions: { love: 2 }, my_reaction: null },
+        comment2,
+      ],
+      next_cursor: null,
+    });
+
+    act(() => {
+      realtime.emit({
+        v: 1,
+        event_id: "e-post-updated",
+        resource: "post",
+        action: "updated",
+        id: "p1",
+        group_id: null,
+      });
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Like post (5 likes)" }),
+    ).toBeInTheDocument();
+    expect(screen.getByAltText("Photo 1 of 1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Love: 2 reactions" }),
+    ).toBeInTheDocument();
+
+    vi.mocked(socialApi.getPost).mockResolvedValueOnce({
+      ...generalPost,
+      like_count: 5,
+      images: [sampleImg],
+    });
+    vi.mocked(socialApi.listPostComments).mockResolvedValueOnce({
+      items: [
+        { ...comment1, reactions: { love: 2, wow: 1 }, my_reaction: null },
+        comment2,
+      ],
+      next_cursor: null,
+    });
+
+    act(() => {
+      realtime.emit({
+        v: 1,
+        event_id: "e-comment-updated",
+        resource: "comment",
+        action: "updated",
+        id: "c1",
+        post_id: "p1",
+        group_id: null,
+      });
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Wow: 1 reaction" }),
+    ).toBeInTheDocument();
+  });
+
+  it("supports liking post, reacting to comments, and managing post photos in edit mode", async () => {
+    const img1: PostImage = {
+      id: "img-1",
+      urls: {
+        thumb: "/media/posts/p1/img-1-thumb.webp",
+        medium: "/media/posts/p1/img-1-medium.webp",
+        large: "/media/posts/p1/img-1-large.webp",
+      },
+      width: 1000,
+      height: 750,
+      display_order: 0,
+    };
+    const img2: PostImage = {
+      id: "img-2",
+      urls: {
+        thumb: "/media/posts/p1/img-2-thumb.webp",
+        medium: "/media/posts/p1/img-2-medium.webp",
+        large: "/media/posts/p1/img-2-large.webp",
+      },
+      width: 1000,
+      height: 750,
+      display_order: 1,
+    };
+    const postWithImages: SocialPost = {
+      ...generalPost,
+      images: [img1, img2],
+    };
+    vi.mocked(socialApi.getPost).mockResolvedValue(postWithImages);
+    vi.mocked(socialApi.likePost).mockResolvedValue({
+      ...postWithImages,
+      like_count: 4,
+      liked_by_me: true,
+    });
+    vi.mocked(socialApi.setCommentReaction).mockResolvedValue({
+      ...comment1,
+      reactions: { love: 1 },
+      my_reaction: "love",
+    });
+    vi.mocked(socialApi.reorderPostImages).mockResolvedValue([
+      { ...img2, display_order: 0 },
+      { ...img1, display_order: 1 },
+    ]);
+
+    const user = userEvent.setup();
+    const { session } = renderDetail();
+
+    await screen.findByRole("heading", { name: generalPost.title! });
+    expect(screen.getByAltText("Photo 1 of 2")).toBeInTheDocument();
+
+    // Like post
+    await user.click(screen.getByRole("button", { name: "Like post (3 likes)" }));
+    await waitFor(() =>
+      expect(socialApi.likePost).toHaveBeenCalledWith(session, "p1"),
+    );
+
+    // React to first comment
+    const firstComment = screen.getAllByRole("listitem")[0];
+    await user.click(within(firstComment).getByRole("button", { name: "React" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Love" }));
+    await waitFor(() =>
+      expect(socialApi.setCommentReaction).toHaveBeenCalledWith(
+        session,
+        "c1",
+        "love",
+      ),
+    );
+
+    // Edit post and reorder images
+    await user.click(screen.getByRole("button", { name: "Edit post" }));
+    const moveFirstButtons = screen.getAllByRole("button", { name: "Move first" });
+    await user.click(moveFirstButtons[1]);
+    await waitFor(() =>
+      expect(socialApi.reorderPostImages).toHaveBeenCalledWith(session, "p1", [
+        "img-2",
+        "img-1",
+      ]),
+    );
   });
 });

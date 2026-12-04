@@ -4,12 +4,17 @@ import { useAuth } from "../auth/AuthContext";
 import CommunityConfirmDialog from "../components/CommunityConfirmDialog";
 import { CommunitySignedOutView, CommunitySubNav } from "../components/CommunityNav";
 import Navigation from "../components/Navigation";
+import PostImageGallery from "../components/PostImageGallery";
+import PostImagePicker, { usePostImageComposer } from "../components/PostImagePicker";
+import PostImagesEditor from "../components/PostImagesEditor";
+import PostLikeButton from "../components/PostLikeButton";
 import {
   canDeletePost,
   canEditPost,
   formatSocialDate,
   socialErrorStatus,
   socialErrorText,
+  type PostImage,
   type SocialPost,
 } from "../lib/social";
 import {
@@ -117,6 +122,8 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
   const [publishing, setPublishing] = useState(false);
   const [composerError, setComposerError] = useState<ErrorBannerState | null>(null);
   const [statusNotice, setStatusNotice] = useState("");
+  const imageComposer = usePostImageComposer();
+  const composerPhotosId = useId();
 
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -253,15 +260,73 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     }
   }
 
+  function updatePostInFeed(updated: SocialPost) {
+    setFeed((prev) => {
+      if (prev.mode !== mine) return prev;
+      return {
+        ...prev,
+        posts: prev.posts.map((item) => (item.id === updated.id ? updated : item)),
+      };
+    });
+  }
+
+  function appendImageToPostInFeed(postId: string, uploaded: PostImage) {
+    setFeed((prev) => {
+      if (prev.mode !== mine) return prev;
+      return {
+        ...prev,
+        posts: prev.posts.map((item) => {
+          if (item.id !== postId) return item;
+          const nextImages = [
+            ...item.images.filter((img) => img.id !== uploaded.id),
+            uploaded,
+          ].sort((a, b) => a.display_order - b.display_order);
+          return { ...item, images: nextImages };
+        }),
+      };
+    });
+  }
+
+  function updatePostImagesInFeed(postId: string, nextImages: PostImage[]) {
+    setFeed((prev) => {
+      if (prev.mode !== mine) return prev;
+      return {
+        ...prev,
+        posts: prev.posts.map((item) =>
+          item.id === postId ? { ...item, images: nextImages } : item,
+        ),
+      };
+    });
+  }
+
+  async function handleRetryComposerImages(itemId?: string) {
+    if (!session || !imageComposer.failedPostId) return;
+    const targetPostId = imageComposer.failedPostId;
+    const { failedCount } = await imageComposer.retryFailed(
+      session,
+      itemId,
+      (uploaded) => appendImageToPostInFeed(targetPostId, uploaded),
+    );
+    if (failedCount === 0) {
+      setStatusNotice("All photos uploaded.");
+    }
+  }
+
   async function handlePublish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!session || publishing) return;
+    if (!session || publishing || imageComposer.uploading) return;
     const trimmedBody = composerBody.trim();
     const trimmedTitle = composerTitle.trim();
     if (!trimmedBody) {
       setComposerError({ message: "Please write something before publishing.", status: null });
       return;
     }
+
+    const hadFailedPrevious = imageComposer.failedPostId !== null;
+    if (hadFailedPrevious) {
+      imageComposer.clearAll();
+    }
+    const shouldUploadQueued = !hadFailedPrevious && imageComposer.items.length > 0;
 
     setPublishing(true);
     setComposerError(null);
@@ -281,7 +346,18 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
         error: "",
         errorStatus: null,
       }));
-      setStatusNotice("Post published.");
+      if (shouldUploadQueued) {
+        const { failedCount } = await imageComposer.uploadForPost(
+          session,
+          created.id,
+          (uploaded) => appendImageToPostInFeed(created.id, uploaded),
+        );
+        if (failedCount === 0) {
+          setStatusNotice("Post published.");
+        }
+      } else {
+        setStatusNotice("Post published.");
+      }
     } catch (err) {
       setComposerError({
         message: socialErrorText(err, "Could not publish post."),
@@ -439,9 +515,58 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
                   value={composerBody}
                   onChange={(event) => setComposerBody(event.target.value)}
                   placeholder="What would you like to share with the community?"
-                  disabled={publishing}
+                  disabled={publishing || imageComposer.uploading}
                 />
               </div>
+
+              <PostImagePicker
+                inputId={composerPhotosId}
+                items={imageComposer.items}
+                onAddFiles={imageComposer.addFiles}
+                onRemoveItem={imageComposer.removeItem}
+                onRetryItem={
+                  imageComposer.failedPostId
+                    ? (id) => void handleRetryComposerImages(id)
+                    : undefined
+                }
+                onRetryAll={
+                  imageComposer.failedPostId
+                    ? () => void handleRetryComposerImages()
+                    : undefined
+                }
+                validationErrors={imageComposer.validationErrors}
+                disabled={publishing || imageComposer.uploading}
+              />
+
+              {imageComposer.failedPostId &&
+                imageComposer.items.some((item) => item.status === "error") && (
+                  <div className="community-alert" role="alert">
+                    <span>
+                      {(() => {
+                        const failedCount = imageComposer.items.filter(
+                          (item) => item.status === "error",
+                        ).length;
+                        return `Post published; ${failedCount} ${failedCount === 1 ? "photo" : "photos"} failed to upload.`;
+                      })()}
+                    </span>
+                    <div className="community-feed__partial-actions">
+                      <Link
+                        className="community-btn"
+                        to={`/community/posts/${imageComposer.failedPostId}`}
+                      >
+                        Edit post
+                      </Link>
+                      <button
+                        type="button"
+                        className="community-btn"
+                        disabled={imageComposer.uploading}
+                        onClick={imageComposer.clearAll}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                )}
 
               {composerError && (
                 <div className="community-alert" role="alert">
@@ -462,9 +587,9 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
                 <button
                   type="submit"
                   className="community-btn community-btn--primary"
-                  disabled={publishing}
+                  disabled={publishing || imageComposer.uploading}
                 >
-                  {publishing ? "Publishing…" : "Publish post"}
+                  {publishing || imageComposer.uploading ? "Publishing…" : "Publish post"}
                 </button>
               </div>
             </form>
@@ -559,66 +684,78 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
                     </header>
 
                     {isEditing ? (
-                      <form
-                        className="community-feed__form community-post-card__edit-form"
-                        onSubmit={(event) => void handleSaveEdit(event, post.id)}
-                      >
-                        <div className="community-feed__field">
-                          <label htmlFor={editTitleId}>Title (optional)</label>
-                          <input
-                            id={editTitleId}
-                            type="text"
-                            value={editTitle}
-                            onChange={(event) => setEditTitle(event.target.value)}
-                            disabled={savingEdit}
-                          />
-                        </div>
-
-                        <div className="community-feed__field">
-                          <label htmlFor={editBodyId}>Post body</label>
-                          <textarea
-                            id={editBodyId}
-                            rows={4}
-                            required
-                            value={editBody}
-                            onChange={(event) => setEditBody(event.target.value)}
-                            disabled={savingEdit}
-                          />
-                        </div>
-
-                        {editError && (
-                          <div className="community-alert" role="alert">
-                            <span>
-                              {editError.status === 401
-                                ? "Your session has expired. Please sign in again."
-                                : editError.message}
-                            </span>
-                            {editError.status === 401 && (
-                              <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
-                                Sign in
-                              </Link>
-                            )}
+                      <div className="community-post-card__edit-section">
+                        <form
+                          className="community-feed__form community-post-card__edit-form"
+                          onSubmit={(event) => void handleSaveEdit(event, post.id)}
+                        >
+                          <div className="community-feed__field">
+                            <label htmlFor={editTitleId}>Title (optional)</label>
+                            <input
+                              id={editTitleId}
+                              type="text"
+                              value={editTitle}
+                              onChange={(event) => setEditTitle(event.target.value)}
+                              disabled={savingEdit}
+                            />
                           </div>
-                        )}
 
-                        <div className="community-post-card__edit-actions">
-                          <button
-                            type="submit"
-                            className="community-btn community-btn--primary"
-                            disabled={savingEdit}
-                          >
-                            {savingEdit ? "Saving…" : "Save changes"}
-                          </button>
-                          <button
-                            type="button"
-                            className="community-btn"
-                            onClick={cancelEdit}
-                            disabled={savingEdit}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
+                          <div className="community-feed__field">
+                            <label htmlFor={editBodyId}>Post body</label>
+                            <textarea
+                              id={editBodyId}
+                              rows={4}
+                              required
+                              value={editBody}
+                              onChange={(event) => setEditBody(event.target.value)}
+                              disabled={savingEdit}
+                            />
+                          </div>
+
+                          {editError && (
+                            <div className="community-alert" role="alert">
+                              <span>
+                                {editError.status === 401
+                                  ? "Your session has expired. Please sign in again."
+                                  : editError.message}
+                              </span>
+                              {editError.status === 401 && (
+                                <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
+                                  Sign in
+                                </Link>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="community-post-card__edit-actions">
+                            <button
+                              type="submit"
+                              className="community-btn community-btn--primary"
+                              disabled={savingEdit}
+                            >
+                              {savingEdit ? "Saving…" : "Save changes"}
+                            </button>
+                            <button
+                              type="button"
+                              className="community-btn"
+                              onClick={cancelEdit}
+                              disabled={savingEdit}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+
+                        <PostImagesEditor
+                          session={session}
+                          postId={post.id}
+                          images={post.images}
+                          onImagesChange={(nextImages) =>
+                            updatePostImagesInFeed(post.id, nextImages)
+                          }
+                          disabled={savingEdit}
+                        />
+                      </div>
                     ) : (
                       <>
                         {post.title && (
@@ -627,16 +764,24 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
                           </h2>
                         )}
                         <p className="community-post-card__body">{post.body}</p>
+                        <PostImageGallery images={post.images} variant="feed" />
                       </>
                     )}
 
                     <footer className="community-post-card__footer">
-                      <Link
-                        className="community-post-card__comments-link"
-                        to={`/community/posts/${post.id}`}
-                      >
-                        {commentCountLabel(post.comment_count)}
-                      </Link>
+                      <div className="community-post-card__engagement">
+                        <PostLikeButton
+                          session={session}
+                          post={post}
+                          onPostChange={updatePostInFeed}
+                        />
+                        <Link
+                          className="community-post-card__comments-link"
+                          to={`/community/posts/${post.id}`}
+                        >
+                          {commentCountLabel(post.comment_count)}
+                        </Link>
+                      </div>
 
                       <div className="community-post-card__actions">
                         {editable && !isEditing && (

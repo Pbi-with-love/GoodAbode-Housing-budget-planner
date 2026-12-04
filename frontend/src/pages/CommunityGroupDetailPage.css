@@ -202,6 +202,17 @@
   color: var(--text);
 }
 
+.group-detail__partial-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.group-post-card__edit-section {
+  display: grid;
+  gap: 14px;
+}
+
 .group-post-card__footer {
   display: flex;
   flex-wrap: wrap;
@@ -210,6 +221,13 @@
   gap: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+
+.group-post-card__engagement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
 .group-post-card__actions {

@@ -98,6 +98,21 @@
   resize: vertical;
 }
 
+.community-post-detail__edit-section {
+  display: grid;
+  gap: 16px;
+}
+
+.community-post-detail__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 .community-post-detail__actions {
   display: flex;
   flex-wrap: wrap;
@@ -155,6 +170,15 @@
   overflow-wrap: anywhere;
   line-height: 1.55;
   color: var(--text);
+}
+
+.community-comment-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
 }
 
 .community-comment-card__actions {

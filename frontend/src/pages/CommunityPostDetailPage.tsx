@@ -1,9 +1,13 @@
 import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import CommentReactions from "../components/CommentReactions";
 import CommunityConfirmDialog from "../components/CommunityConfirmDialog";
 import { CommunitySignedOutView, CommunitySubNav } from "../components/CommunityNav";
 import Navigation from "../components/Navigation";
+import PostImageGallery from "../components/PostImageGallery";
+import PostImagesEditor from "../components/PostImagesEditor";
+import PostLikeButton from "../components/PostLikeButton";
 import {
   canCommentOnPost,
   canDeleteComment,
@@ -14,6 +18,7 @@ import {
   roleLabel,
   socialErrorStatus,
   socialErrorText,
+  type PostImage,
   type SocialComment,
   type SocialGroup,
   type SocialPost,
@@ -512,6 +517,33 @@ export default function CommunityPostDetailPage() {
     }
   }
 
+  function handlePostUpdated(updated: SocialPost) {
+    setDetail((prev) =>
+      prev.loadedPostId === postId ? { ...prev, post: updated } : prev,
+    );
+  }
+
+  function handlePostImagesUpdated(nextImages: PostImage[]) {
+    setDetail((prev) =>
+      prev.loadedPostId === postId && prev.post
+        ? { ...prev, post: { ...prev.post, images: nextImages } }
+        : prev,
+    );
+  }
+
+  function handleCommentUpdated(updated: SocialComment) {
+    setDetail((prev) =>
+      prev.loadedPostId === postId
+        ? {
+            ...prev,
+            comments: prev.comments.map((item) =>
+              item.id === updated.id ? updated : item,
+            ),
+          }
+        : prev,
+    );
+  }
+
   async function confirmDeleteCurrentPost() {
     if (!session || !currentPost) return;
     const targetBack = currentPost.group_id
@@ -828,91 +860,109 @@ export default function CommunityPostDetailPage() {
                   </header>
 
                   {editingPost ? (
-                    <form
-                      className="community-post-detail__form"
-                      onSubmit={(event) => void handleSavePostEdit(event)}
-                    >
-                      <div className="community-post-detail__field">
-                        <label htmlFor={editPostTitleId}>Title (optional)</label>
-                        <input
-                          id={editPostTitleId}
-                          type="text"
-                          value={postTitleDraft}
-                          onChange={(event) => setPostTitleDraft(event.target.value)}
-                          disabled={savingPost}
-                        />
-                      </div>
-
-                      <div className="community-post-detail__field">
-                        <label htmlFor={editPostBodyId}>Post body</label>
-                        <textarea
-                          id={editPostBodyId}
-                          rows={5}
-                          required
-                          value={postBodyDraft}
-                          onChange={(event) => setPostBodyDraft(event.target.value)}
-                          disabled={savingPost}
-                        />
-                      </div>
-
-                      {postActionError && (
-                        <div className="community-alert" role="alert">
-                          <span>
-                            {postActionError.status === 401
-                              ? "Your session has expired. Please sign in again."
-                              : postActionError.message}
-                          </span>
-                          {postActionError.status === 401 && (
-                            <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
-                              Sign in
-                            </Link>
-                          )}
+                    <div className="community-post-detail__edit-section">
+                      <form
+                        className="community-post-detail__form"
+                        onSubmit={(event) => void handleSavePostEdit(event)}
+                      >
+                        <div className="community-post-detail__field">
+                          <label htmlFor={editPostTitleId}>Title (optional)</label>
+                          <input
+                            id={editPostTitleId}
+                            type="text"
+                            value={postTitleDraft}
+                            onChange={(event) => setPostTitleDraft(event.target.value)}
+                            disabled={savingPost}
+                          />
                         </div>
-                      )}
 
-                      <div className="community-post-detail__actions">
-                        <button
-                          type="submit"
-                          className="community-btn community-btn--primary"
-                          disabled={savingPost}
-                        >
-                          {savingPost ? "Saving…" : "Save changes"}
-                        </button>
-                        <button
-                          type="button"
-                          className="community-btn"
-                          onClick={cancelPostEdit}
-                          disabled={savingPost}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
+                        <div className="community-post-detail__field">
+                          <label htmlFor={editPostBodyId}>Post body</label>
+                          <textarea
+                            id={editPostBodyId}
+                            rows={5}
+                            required
+                            value={postBodyDraft}
+                            onChange={(event) => setPostBodyDraft(event.target.value)}
+                            disabled={savingPost}
+                          />
+                        </div>
+
+                        {postActionError && (
+                          <div className="community-alert" role="alert">
+                            <span>
+                              {postActionError.status === 401
+                                ? "Your session has expired. Please sign in again."
+                                : postActionError.message}
+                            </span>
+                            {postActionError.status === 401 && (
+                              <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
+                                Sign in
+                              </Link>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="community-post-detail__actions">
+                          <button
+                            type="submit"
+                            className="community-btn community-btn--primary"
+                            disabled={savingPost}
+                          >
+                            {savingPost ? "Saving…" : "Save changes"}
+                          </button>
+                          <button
+                            type="button"
+                            className="community-btn"
+                            onClick={cancelPostEdit}
+                            disabled={savingPost}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+
+                      <PostImagesEditor
+                        session={session}
+                        postId={currentPost.id}
+                        images={currentPost.images}
+                        onImagesChange={handlePostImagesUpdated}
+                        disabled={savingPost}
+                      />
+                    </div>
                   ) : (
                     <>
                       <p className="community-post-detail__body">{currentPost.body}</p>
-                      {(canEditCurrentPost || canDeleteCurrentPost) && (
-                        <div className="community-post-detail__actions">
-                          {canEditCurrentPost && (
-                            <button
-                              type="button"
-                              className="community-btn"
-                              onClick={startPostEdit}
-                            >
-                              Edit post
-                            </button>
-                          )}
-                          {canDeleteCurrentPost && (
-                            <button
-                              type="button"
-                              className="community-btn community-btn--danger"
-                              onClick={() => setConfirmDeletePostOpen(true)}
-                            >
-                              Delete post
-                            </button>
-                          )}
-                        </div>
-                      )}
+                      <PostImageGallery images={currentPost.images} variant="detail" />
+                      <div className="community-post-detail__footer">
+                        <PostLikeButton
+                          session={session}
+                          post={currentPost}
+                          onPostChange={handlePostUpdated}
+                        />
+                        {(canEditCurrentPost || canDeleteCurrentPost) && (
+                          <div className="community-post-detail__actions">
+                            {canEditCurrentPost && (
+                              <button
+                                type="button"
+                                className="community-btn"
+                                onClick={startPostEdit}
+                              >
+                                Edit post
+                              </button>
+                            )}
+                            {canDeleteCurrentPost && (
+                              <button
+                                type="button"
+                                className="community-btn community-btn--danger"
+                                onClick={() => setConfirmDeletePostOpen(true)}
+                              >
+                                Delete post
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </>
                   )}
                 </article>
@@ -1056,28 +1106,35 @@ export default function CommunityPostDetailPage() {
                                   <p className="community-comment-card__body">
                                     {comment.body}
                                   </p>
-                                  {(editable || deletable) && (
-                                    <div className="community-comment-card__actions">
-                                      {editable && (
-                                        <button
-                                          type="button"
-                                          className="community-btn"
-                                          onClick={() => startCommentEdit(comment)}
-                                        >
-                                          Edit
-                                        </button>
-                                      )}
-                                      {deletable && (
-                                        <button
-                                          type="button"
-                                          className="community-btn community-btn--danger"
-                                          onClick={() => setDeletingComment(comment)}
-                                        >
-                                          Delete
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
+                                  <div className="community-comment-card__footer">
+                                    <CommentReactions
+                                      session={session}
+                                      comment={comment}
+                                      onCommentChange={handleCommentUpdated}
+                                    />
+                                    {(editable || deletable) && (
+                                      <div className="community-comment-card__actions">
+                                        {editable && (
+                                          <button
+                                            type="button"
+                                            className="community-btn"
+                                            onClick={() => startCommentEdit(comment)}
+                                          >
+                                            Edit
+                                          </button>
+                                        )}
+                                        {deletable && (
+                                          <button
+                                            type="button"
+                                            className="community-btn community-btn--danger"
+                                            onClick={() => setDeletingComment(comment)}
+                                          >
+                                            Delete
+                                          </button>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
                                 </>
                               )}
                             </article>

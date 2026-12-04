@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -14,6 +15,10 @@ import {
   CommunitySubNav,
 } from "../components/CommunityNav";
 import Navigation from "../components/Navigation";
+import PostImageGallery from "../components/PostImageGallery";
+import PostImagePicker, { usePostImageComposer } from "../components/PostImagePicker";
+import PostImagesEditor from "../components/PostImagesEditor";
+import PostLikeButton from "../components/PostLikeButton";
 import type { AuthSession } from "../lib/auth";
 import {
   canDeleteGroup,
@@ -29,6 +34,7 @@ import {
   roleLabel,
   socialErrorStatus,
   socialErrorText,
+  type PostImage,
   type SocialGroup,
   type SocialMember,
   type SocialPage,
@@ -174,6 +180,8 @@ function GroupDetailWorkspace({
   const [postCreateErrorStatus, setPostCreateErrorStatus] = useState<
     number | null
   >(null);
+  const imageComposer = usePostImageComposer();
+  const groupComposerPhotosId = useId();
 
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [editPostTitle, setEditPostTitle] = useState("");
@@ -476,15 +484,56 @@ function GroupDetailWorkspace({
     }
   }
 
+  function handlePostUpdated(updated: SocialPost) {
+    setPosts((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item)),
+    );
+  }
+
+  function appendImageToGroupPost(postId: string, uploaded: PostImage) {
+    setPosts((prev) =>
+      prev.map((item) => {
+        if (item.id !== postId) return item;
+        const nextImages = [
+          ...item.images.filter((img) => img.id !== uploaded.id),
+          uploaded,
+        ].sort((a, b) => a.display_order - b.display_order);
+        return { ...item, images: nextImages };
+      }),
+    );
+  }
+
+  function updateGroupPostImages(postId: string, nextImages: PostImage[]) {
+    setPosts((prev) =>
+      prev.map((item) =>
+        item.id === postId ? { ...item, images: nextImages } : item,
+      ),
+    );
+  }
+
+  async function handleRetryGroupComposerImages(itemId?: string) {
+    if (!imageComposer.failedPostId) return;
+    const targetPostId = imageComposer.failedPostId;
+    await imageComposer.retryFailed(session, itemId, (uploaded) =>
+      appendImageToGroupPost(targetPostId, uploaded),
+    );
+  }
+
   async function handlePublishPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!group || publishingPost) return;
+    if (!group || publishingPost || imageComposer.uploading) return;
     const trimmedBody = postBody.trim();
     if (!trimmedBody) {
       setPostCreateError("Post body is required.");
       setPostCreateErrorStatus(null);
       return;
     }
+    const hadFailedPrevious = imageComposer.failedPostId !== null;
+    if (hadFailedPrevious) {
+      imageComposer.clearAll();
+    }
+    const shouldUploadQueued = !hadFailedPrevious && imageComposer.items.length > 0;
+
     setPublishingPost(true);
     setPostCreateError("");
     setPostCreateErrorStatus(null);
@@ -500,6 +549,11 @@ function GroupDetailWorkspace({
         created,
         ...prev.filter((item) => item.id !== created.id),
       ]);
+      if (shouldUploadQueued) {
+        await imageComposer.uploadForPost(session, created.id, (uploaded) =>
+          appendImageToGroupPost(created.id, uploaded),
+        );
+      }
     } catch (err) {
       setPostCreateError(socialErrorText(err, "Could not publish post."));
       setPostCreateErrorStatus(socialErrorStatus(err));
@@ -935,9 +989,58 @@ function GroupDetailWorkspace({
                             onChange={(event) =>
                               setPostBody(event.target.value)
                             }
-                            disabled={publishingPost}
+                            disabled={publishingPost || imageComposer.uploading}
                           />
                         </div>
+                        <PostImagePicker
+                          inputId={groupComposerPhotosId}
+                          items={imageComposer.items}
+                          onAddFiles={imageComposer.addFiles}
+                          onRemoveItem={imageComposer.removeItem}
+                          onRetryItem={
+                            imageComposer.failedPostId
+                              ? (id) => void handleRetryGroupComposerImages(id)
+                              : undefined
+                          }
+                          onRetryAll={
+                            imageComposer.failedPostId
+                              ? () => void handleRetryGroupComposerImages()
+                              : undefined
+                          }
+                          validationErrors={imageComposer.validationErrors}
+                          disabled={publishingPost || imageComposer.uploading}
+                        />
+                        {imageComposer.failedPostId &&
+                          imageComposer.items.some(
+                            (item) => item.status === "error",
+                          ) && (
+                            <div className="community-alert" role="alert">
+                              <span>
+                                {(() => {
+                                  const failedCount = imageComposer.items.filter(
+                                    (item) => item.status === "error",
+                                  ).length;
+                                  return `Post published; ${failedCount} ${failedCount === 1 ? "photo" : "photos"} failed to upload.`;
+                                })()}
+                              </span>
+                              <div className="group-detail__partial-actions">
+                                <Link
+                                  className="community-btn"
+                                  to={`/community/posts/${imageComposer.failedPostId}`}
+                                >
+                                  Edit post
+                                </Link>
+                                <button
+                                  type="button"
+                                  className="community-btn"
+                                  disabled={imageComposer.uploading}
+                                  onClick={imageComposer.clearAll}
+                                >
+                                  Dismiss
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         {postCreateError &&
                           renderErrorAlert(
                             postCreateError,
@@ -947,9 +1050,11 @@ function GroupDetailWorkspace({
                           <button
                             type="submit"
                             className="community-btn community-btn--primary"
-                            disabled={publishingPost}
+                            disabled={publishingPost || imageComposer.uploading}
                           >
-                            {publishingPost ? "Publishing…" : "Publish post"}
+                            {publishingPost || imageComposer.uploading
+                              ? "Publishing…"
+                              : "Publish post"}
                           </button>
                         </div>
                       </form>
@@ -1002,74 +1107,85 @@ function GroupDetailWorkspace({
                                 </div>
 
                                 {isEditing ? (
-                                  <form
-                                    className="group-post-card__edit-form"
-                                    onSubmit={(event) =>
-                                      void handleSavePostEdit(event, post)
-                                    }
-                                    noValidate
-                                  >
-                                    <div className="group-detail__field">
-                                      <label
-                                        htmlFor={`edit-post-title-${post.id}`}
-                                      >
-                                        Title (optional)
-                                      </label>
-                                      <input
-                                        id={`edit-post-title-${post.id}`}
-                                        type="text"
-                                        value={editPostTitle}
-                                        onChange={(event) =>
-                                          setEditPostTitle(event.target.value)
-                                        }
-                                        disabled={savingPost}
-                                      />
-                                    </div>
-                                    <div className="group-detail__field">
-                                      <label
-                                        htmlFor={`edit-post-body-${post.id}`}
-                                      >
-                                        Post body
-                                      </label>
-                                      <textarea
-                                        id={`edit-post-body-${post.id}`}
-                                        required
-                                        value={editPostBody}
-                                        onChange={(event) =>
-                                          setEditPostBody(event.target.value)
-                                        }
-                                        disabled={savingPost}
-                                      />
-                                    </div>
-                                    {editPostError &&
-                                      renderErrorAlert(
-                                        editPostError,
-                                        editPostErrorStatus,
-                                      )}
-                                    <div className="group-detail__form-actions">
-                                      <button
-                                        type="submit"
-                                        className="community-btn community-btn--primary"
-                                        disabled={savingPost}
-                                      >
-                                        {savingPost
-                                          ? "Saving…"
-                                          : "Save changes"}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="community-btn"
-                                        disabled={savingPost}
-                                        onClick={() => {
-                                          setEditingPostId(null);
-                                          setEditPostError("");
-                                          setEditPostErrorStatus(null);
-                                        }}
-                                      >
-                                        Cancel
-                                      </button>
-                                    </div>
-                                  </form>
+                                  <div className="group-post-card__edit-section">
+                                    <form
+                                      className="group-post-card__edit-form"
+                                      onSubmit={(event) =>
+                                        void handleSavePostEdit(event, post)
+                                      }
+                                      noValidate
+                                    >
+                                      <div className="group-detail__field">
+                                        <label
+                                          htmlFor={`edit-post-title-${post.id}`}
+                                        >
+                                          Title (optional)
+                                        </label>
+                                        <input
+                                          id={`edit-post-title-${post.id}`}
+                                          type="text"
+                                          value={editPostTitle}
+                                          onChange={(event) =>
+                                            setEditPostTitle(event.target.value)
+                                          }
+                                          disabled={savingPost}
+                                        />
+                                      </div>
+                                      <div className="group-detail__field">
+                                        <label
+                                          htmlFor={`edit-post-body-${post.id}`}
+                                        >
+                                          Post body
+                                        </label>
+                                        <textarea
+                                          id={`edit-post-body-${post.id}`}
+                                          required
+                                          value={editPostBody}
+                                          onChange={(event) =>
+                                            setEditPostBody(event.target.value)
+                                          }
+                                          disabled={savingPost}
+                                        />
+                                      </div>
+                                      {editPostError &&
+                                        renderErrorAlert(
+                                          editPostError,
+                                          editPostErrorStatus,
+                                        )}
+                                      <div className="group-detail__form-actions">
+                                        <button
+                                          type="submit"
+                                          className="community-btn community-btn--primary"
+                                          disabled={savingPost}
+                                        >
+                                          {savingPost
+                                            ? "Saving…"
+                                            : "Save changes"}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="community-btn"
+                                          disabled={savingPost}
+                                          onClick={() => {
+                                            setEditingPostId(null);
+                                            setEditPostError("");
+                                            setEditPostErrorStatus(null);
+                                          }}
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </form>
+                                    <PostImagesEditor
+                                      session={session}
+                                      postId={post.id}
+                                      images={post.images}
+                                      onImagesChange={(nextImages) =>
+                                        updateGroupPostImages(post.id, nextImages)
+                                      }
+                                      disabled={savingPost}
+                                    />
+                                  </div>
                                 ) : (
                                   <>
                                     {post.title && (
@@ -1080,13 +1196,24 @@ function GroupDetailWorkspace({
                                     <p className="group-post-card__body">
                                       {post.body}
                                     </p>
+                                    <PostImageGallery
+                                      images={post.images}
+                                      variant="feed"
+                                    />
                                   </>
                                 )}
 
                                 <div className="group-post-card__footer">
-                                  <Link to={`/community/posts/${post.id}`}>
-                                    {commentCountLabel(post.comment_count)}
-                                  </Link>
+                                  <div className="group-post-card__engagement">
+                                    <PostLikeButton
+                                      session={session}
+                                      post={post}
+                                      onPostChange={handlePostUpdated}
+                                    />
+                                    <Link to={`/community/posts/${post.id}`}>
+                                      {commentCountLabel(post.comment_count)}
+                                    </Link>
+                                  </div>
                                   <div className="group-post-card__actions">
                                     {editable && !isEditing && (
                                       <button

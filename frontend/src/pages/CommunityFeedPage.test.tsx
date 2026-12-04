@@ -4,7 +4,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
 import type { AuthSession, AuthUser } from "../lib/auth";
-import { SocialApiError, type SocialPost } from "../lib/social";
+import {
+  SocialApiError,
+  type PostImage,
+  type SocialPost,
+} from "../lib/social";
 import {
   SocialRealtimeContext,
   type SocialChangedEvent,
@@ -25,6 +29,11 @@ vi.mock("../services/socialService", () => ({
   createPost: vi.fn(),
   updatePost: vi.fn(),
   deletePost: vi.fn(),
+  likePost: vi.fn(),
+  unlikePost: vi.fn(),
+  uploadPostImage: vi.fn(),
+  deletePostImage: vi.fn(),
+  reorderPostImages: vi.fn(),
 }));
 
 const alice: AuthUser = {
@@ -59,6 +68,9 @@ const post1: SocialPost = {
   title: "Neighborhood Coffee Meetup",
   body: "Anyone up for coffee this Saturday?",
   comment_count: 1,
+  like_count: 2,
+  liked_by_me: false,
+  images: [],
   created_at: "2026-11-30T10:00:00Z",
   updated_at: "2026-11-30T10:00:00Z",
 };
@@ -70,6 +82,9 @@ const post2: SocialPost = {
   title: null,
   body: "Found keys near Oak Street.",
   comment_count: 3,
+  like_count: 0,
+  liked_by_me: false,
+  images: [],
   created_at: "2026-11-29T09:00:00Z",
   updated_at: "2026-11-29T11:00:00Z",
 };
@@ -81,6 +96,9 @@ const groupPost: SocialPost = {
   title: "Sunday Run Route",
   body: "Meeting at the park fountain at 8am.",
   comment_count: 0,
+  like_count: 1,
+  liked_by_me: true,
+  images: [],
   created_at: "2026-11-28T08:00:00Z",
   updated_at: "2026-11-28T08:00:00Z",
 };
@@ -182,6 +200,9 @@ beforeEach(() => {
     title: "New Tip",
     body: "Recycling pickup moved to Friday.",
     comment_count: 0,
+    like_count: 0,
+    liked_by_me: false,
+    images: [],
     created_at: "2026-12-01T10:00:00Z",
     updated_at: "2026-12-01T10:00:00Z",
   });
@@ -192,6 +213,12 @@ beforeEach(() => {
     updated_at: "2026-12-01T11:00:00Z",
   });
   vi.mocked(socialApi.deletePost).mockResolvedValue();
+  vi.mocked(socialApi.likePost).mockResolvedValue({
+    ...post1,
+    like_count: post1.like_count + 1,
+    liked_by_me: true,
+  });
+  vi.mocked(socialApi.unlikePost).mockResolvedValue();
 });
 
 describe("CommunityFeedPage", () => {
@@ -320,6 +347,9 @@ describe("CommunityFeedPage", () => {
       title: "Earlier Post",
       body: "Older neighborhood update.",
       comment_count: 0,
+      like_count: 0,
+      liked_by_me: false,
+      images: [],
       created_at: "2026-11-25T10:00:00Z",
       updated_at: "2026-11-25T10:00:00Z",
     };
@@ -405,6 +435,9 @@ describe("CommunityFeedPage", () => {
       title: "Older Post",
       body: "Older post body stays visible.",
       comment_count: 0,
+      like_count: 0,
+      liked_by_me: false,
+      images: [],
       created_at: "2026-11-20T10:00:00Z",
       updated_at: "2026-11-20T10:00:00Z",
     };
@@ -415,6 +448,9 @@ describe("CommunityFeedPage", () => {
       title: "Brand New Post",
       body: "Just published live.",
       comment_count: 0,
+      like_count: 0,
+      liked_by_me: false,
+      images: [],
       created_at: "2026-12-05T10:00:00Z",
       updated_at: "2026-12-05T10:00:00Z",
     };
@@ -515,5 +551,116 @@ describe("CommunityFeedPage", () => {
       expect(screen.queryByText(groupPost.body)).not.toBeInTheDocument(),
     );
     expect(socialApi.listMyPosts).toHaveBeenCalledTimes(2);
+  });
+
+  it("likes a post on a feed card and creates a post with sequential image uploads and partial failure recovery", async () => {
+    const createObjectUrl = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:preview");
+    const revokeObjectUrl = vi
+      .spyOn(URL, "revokeObjectURL")
+      .mockImplementation(() => {});
+
+    const img1: PostImage = {
+      id: "img-1",
+      urls: {
+        thumb: "/media/posts/p-new/img-1-thumb.webp",
+        medium: "/media/posts/p-new/img-1-medium.webp",
+        large: "/media/posts/p-new/img-1-large.webp",
+      },
+      width: 800,
+      height: 600,
+      display_order: 0,
+    };
+    const img2: PostImage = {
+      id: "img-2",
+      urls: {
+        thumb: "/media/posts/p-new/img-2-thumb.webp",
+        medium: "/media/posts/p-new/img-2-medium.webp",
+        large: "/media/posts/p-new/img-2-large.webp",
+      },
+      width: 800,
+      height: 600,
+      display_order: 1,
+    };
+
+    const callOrder: string[] = [];
+    vi.mocked(socialApi.createPost).mockImplementation(async () => {
+      callOrder.push("createPost");
+      return {
+        id: "p-new",
+        group_id: null,
+        author: { id: "u1", name: "Alice Tenant" },
+        title: "Park photos",
+        body: "Sunny afternoon walk.",
+        comment_count: 0,
+        like_count: 0,
+        liked_by_me: false,
+        images: [],
+        created_at: "2026-12-01T10:00:00Z",
+        updated_at: "2026-12-01T10:00:00Z",
+      };
+    });
+    vi.mocked(socialApi.uploadPostImage)
+      .mockImplementationOnce(async () => {
+        callOrder.push("upload1");
+        return img1;
+      })
+      .mockImplementationOnce(async () => {
+        callOrder.push("upload2-fail");
+        throw new SocialApiError("Too large", 413, "image_too_large");
+      })
+      .mockImplementationOnce(async () => {
+        callOrder.push("upload2-retry");
+        return img2;
+      });
+
+    try {
+      const user = userEvent.setup();
+      const { session } = renderFeed();
+      await screen.findByText(post1.body);
+
+      // Like first card
+      const firstCard = screen.getAllByRole("article")[0];
+      const likeBtn = within(firstCard).getByRole("button", { name: /like post/i });
+      await user.click(likeBtn);
+      await waitFor(() =>
+        expect(socialApi.likePost).toHaveBeenCalledWith(session, "p1"),
+      );
+      expect(likeBtn).toHaveAttribute("aria-pressed", "true");
+
+      // Compose with 2 images, 2nd fails then succeeds on retry
+      await user.type(screen.getByLabelText("Post body"), "Sunny afternoon walk.");
+      const fileInput = screen.getByLabelText(/photos/i) as HTMLInputElement;
+      const f1 = new File(["1"], "one.jpg", { type: "image/jpeg" });
+      const f2 = new File(["2"], "two.png", { type: "image/png" });
+      await user.upload(fileInput, [f1, f2]);
+      await user.click(screen.getByRole("button", { name: "Publish post" }));
+
+      expect(
+        await screen.findByText(/Post published; 1 photo failed to upload\./i),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Sunny afternoon walk.")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Edit post" })).toHaveAttribute(
+        "href",
+        "/community/posts/p-new",
+      );
+      expect(callOrder).toEqual(["createPost", "upload1", "upload2-fail"]);
+
+      // Retry the failed upload
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() =>
+        expect(screen.getByText("All photos uploaded.")).toBeInTheDocument(),
+      );
+      expect(callOrder).toEqual([
+        "createPost",
+        "upload1",
+        "upload2-fail",
+        "upload2-retry",
+      ]);
+    } finally {
+      createObjectUrl.mockRestore();
+      revokeObjectUrl.mockRestore();
+    }
   });
 });
