@@ -1,0 +1,144 @@
+.post-images-editor {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  display: grid;
+  gap: 14px;
+}
+
+.post-images-editor__header {
+  display: grid;
+  gap: 2px;
+}
+
+.post-images-editor__title {
+  font-weight: 600;
+  color: var(--text-h);
+  font-size: 14px;
+}
+
+.post-images-editor__hint {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.post-images-editor__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.post-images-editor__item {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.post-images-editor__preview {
+  width: 112px;
+  height: 84px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.post-images-editor__thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.post-images-editor__details {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.post-images-editor__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.post-images-editor__position {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.post-images-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.post-images-editor__btn {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.post-images-editor__upload {
+  display: grid;
+  gap: 6px;
+}
+
+.post-images-editor__upload-label {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.post-images-editor__input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  max-width: 100%;
+}
+
+.post-images-editor__input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.post-images-editor__status {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.post-images-editor__alerts {
+  display: block;
+}
+
+.post-images-editor__error-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+@media (max-width: 560px) {
+  .post-images-editor__item {
+    grid-template-columns: 1fr;
+  }
+
+  .post-images-editor__preview {
+    width: 100%;
+    height: 140px;
+  }
+}
