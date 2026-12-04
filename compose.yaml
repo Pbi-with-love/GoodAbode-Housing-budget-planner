@@ -32,6 +32,10 @@ services:
       CHAT_REASONING_EFFORT: ${CHAT_REASONING_EFFORT:-none}
       EMBED_BATCH_SIZE: ${EMBED_BATCH_SIZE:-20}
       GEOCODING_URL: ${GEOCODING_URL:-https://photon.komoot.io/api/}
+      MEDIA_ROOT: /srv/media
+    volumes:
+      # Uploaded images survive redeploys. Never `docker compose down -v`: it deletes them.
+      - media:/srv/media
     expose:
       - "3000"
     depends_on:
@@ -59,3 +63,6 @@ networks:
     ipam:
       config:
         - subnet: 172.30.225.0/24
+
+volumes:
+  media: {}
