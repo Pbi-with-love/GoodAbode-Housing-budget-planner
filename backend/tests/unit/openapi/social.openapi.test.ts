@@ -67,11 +67,11 @@ describe('community OpenAPI contract', () => {
     expect(schemas.SocialPost.required).toEqual(expect.arrayContaining(['id', 'group_id', 'author', 'title', 'body', 'comment_count', 'created_at', 'updated_at']));
     expect(schemas.SocialComment.required).toEqual(expect.arrayContaining(['id', 'post_id', 'author', 'body', 'created_at', 'updated_at']));
   });
-  it('documents likes, reactions and post images', () => {
+  it('documents reactions and post images', () => {
     const paths = openApiDocument.paths as Record<string, Record<string, any>>;
     const added: [string, string, string[]][] = [
-      ['/api/posts/{postId}/like', 'put', ['200', '400', '401', '403', '404']],
-      ['/api/posts/{postId}/like', 'delete', ['204', '400', '401', '404']],
+      ['/api/posts/{postId}/reaction', 'put', ['200', '400', '401', '403', '404']],
+      ['/api/posts/{postId}/reaction', 'delete', ['204', '400', '401', '404']],
       ['/api/comments/{commentId}/reaction', 'put', ['200', '400', '401', '403', '404']],
       ['/api/comments/{commentId}/reaction', 'delete', ['204', '400', '401', '404']],
       ['/api/posts/{postId}/images', 'post', ['201', '400', '401', '403', '404', '409', '413', '415']],
@@ -87,10 +87,17 @@ describe('community OpenAPI contract', () => {
     }
     expect(paths['/api/posts/{postId}/images']!.post.requestBody.content['multipart/form-data'].schema.properties.file.format).toBe('binary');
     expect(paths['/api/comments/{commentId}/reaction']!.put.requestBody.content['application/json'].schema.additionalProperties).toBe(false);
+    expect(paths['/api/posts/{postId}/like']).toBeUndefined();
+    const postBody = paths['/api/posts/{postId}/reaction']!.put.requestBody.content['application/json'].schema;
+    expect(postBody.additionalProperties).toBe(false);
+    expect(postBody.properties.reaction.$ref).toBe('#/components/schemas/SocialReactionKey');
     const order = paths['/api/posts/{postId}/images/order']!.put.requestBody.content['application/json'].schema;
     expect(order.properties.image_ids.maxItems).toBe(4);
     const schemas = openApiDocument.components!.schemas as Record<string, any>;
-    expect(schemas.SocialPost.required).toEqual(expect.arrayContaining(['like_count', 'liked_by_me', 'images']));
+    expect(schemas.SocialPost.required).toEqual(expect.arrayContaining(['reactions', 'my_reaction', 'images']));
+    expect(schemas.SocialPost.properties).not.toHaveProperty('like_count');
+    expect(schemas.SocialPost.properties).not.toHaveProperty('liked_by_me');
+    for (const key of ['reactions', 'my_reaction']) expect(schemas.SocialPost.properties[key]).toEqual(schemas.SocialComment.properties[key]);
     expect(schemas.SocialComment.required).toEqual(expect.arrayContaining(['reactions', 'my_reaction']));
     expect(schemas.SocialReactionKey.enum).toEqual(['like', 'love', 'haha', 'wow', 'sad']);
     expect(schemas.SocialPostImage.required).toEqual(expect.arrayContaining(['id', 'urls', 'width', 'height', 'display_order']));

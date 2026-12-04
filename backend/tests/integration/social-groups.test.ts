@@ -31,7 +31,7 @@ describe.skipIf(!url)('groups against disposable PostgreSQL', () => {
     await sql.unsafe(`CREATE SCHEMA ${schema}`);
     await sql`CREATE TABLE users (id uuid PRIMARY KEY, name text NOT NULL)`;
     const setup = postgres(url!, { max: 1, connection: { search_path: schema } });
-    try { for (const m of ['0010_social_media', '0011_social_interactions']) await setup.unsafe(await readFile(new URL(`../../migrations/${m}.sql`, import.meta.url), 'utf8')); }
+    try { for (const m of ['0010_social_media', '0011_social_interactions', '0012_post_reactions']) await setup.unsafe(await readFile(new URL(`../../migrations/${m}.sql`, import.meta.url), 'utf8')); }
     finally { await setup.end(); }
     for (const id of users) await sql`INSERT INTO users VALUES (${id}, ${id})`;
   });

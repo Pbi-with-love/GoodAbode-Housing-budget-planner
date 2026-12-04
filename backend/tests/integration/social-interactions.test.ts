@@ -15,7 +15,7 @@ import { createPostsRouter } from '../../src/modules/social/posts.routes.js';
 import { AppError } from '../../src/shared/errors.js';
 
 const url = process.env.SOCIAL_TEST_DATABASE_URL;
-describe.skipIf(!url)('likes, reactions and post images against disposable PostgreSQL', () => {
+describe.skipIf(!url)('reactions and post images against disposable PostgreSQL', () => {
   const schema = `social_interactions_${randomUUID().replaceAll('-', '')}`;
   const sql = postgres(url ?? 'postgres://unused', { max: 14, connection: { search_path: schema, application_name: schema }, onnotice: () => {} });
   const owner = randomUUID(), member = randomUUID(), outsider = randomUUID(), admin = randomUUID();
@@ -51,8 +51,10 @@ describe.skipIf(!url)('likes, reactions and post images against disposable Postg
     const setup = postgres(url!, { max: 1, connection: { search_path: schema }, onnotice: () => {} });
     try {
       await setup.unsafe(await readFile(new URL('../../migrations/0010_social_media.sql', import.meta.url), 'utf8'));
-      const migration = await readFile(new URL('../../migrations/0011_social_interactions.sql', import.meta.url), 'utf8');
-      await setup.unsafe(migration); await setup.unsafe(migration); // safe to run twice
+      for (const name of ['0011_social_interactions', '0012_post_reactions']) {
+        const migration = await readFile(new URL(`../../migrations/${name}.sql`, import.meta.url), 'utf8');
+        await setup.unsafe(migration); await setup.unsafe(migration); // safe to run twice
+      }
     } finally { await setup.end(); }
     for (const id of [owner, member, outsider, ...crowd]) await sql`INSERT INTO users (id, name) VALUES (${id}, 'User')`;
     await sql`INSERT INTO users (id, name, role) VALUES (${admin}, 'Admin', 'admin')`;
@@ -79,9 +81,9 @@ describe.skipIf(!url)('likes, reactions and post images against disposable Postg
   }
   const upload = (post: string, user = owner, data: Buffer = jpeg) => as(user).post(`/api/posts/${post}/images`).attach('file', data, 'a.jpg').then(r => r);
   const files = async (post: string) => { try { return (await readdir(join(root, 'posts', post))).sort(); } catch { return []; } };
-  const count = async (table: 'post_likes' | 'comment_reactions' | 'post_images', column: string, id: string) =>
+  const count = async (table: 'post_reactions' | 'comment_reactions' | 'post_images', column: string, id: string) =>
     (await sql`SELECT count(*)::int n FROM ${sql(table)} WHERE ${sql(column)} = ${id}`)[0]!.n as number;
-  const likes = (post: string) => count('post_likes', 'post_id', post);
+  const postReactions = (post: string) => count('post_reactions', 'post_id', post);
   const reactions = (comment: string) => count('comment_reactions', 'comment_id', comment);
   const imageRows = (post: string) => count('post_images', 'post_id', post);
   async function queued(n: number) {
@@ -93,108 +95,124 @@ describe.skipIf(!url)('likes, reactions and post images against disposable Postg
     throw new Error(`Expected ${n} queued writes`);
   }
 
-  describe('post likes', () => {
-    it('likes and unlikes idempotently, notifying only the post room on real changes', async () => {
-      const id = await newPost(); const path = `/api/posts/${id}/like`; const before = events.length;
-      const first = await as(member).put(path);
-      expect(first.status).toBe(200); expect(first.body).toMatchObject({ id, like_count: 1, liked_by_me: true, images: [] });
-      const again = await as(member).put(path);
-      expect(again.status).toBe(200); expect(again.body).toMatchObject({ like_count: 1, liked_by_me: true });
+  describe('post reactions', () => {
+    const put = (user: string, id: string, reaction = 'like') => as(user).put(`/api/posts/${id}/reaction`).send({ reaction });
+    it('sets, replaces, repeats and removes one reaction, notifying only the post room on real changes', async () => {
+      const id = await newPost(); const path = `/api/posts/${id}/reaction`; const before = events.length;
+      const love = await put(member, id, 'love');
+      expect(love.status).toBe(200); expect(love.body).toMatchObject({ id, reactions: { love: 1 }, my_reaction: 'love', images: [] });
+      expect(love.body).not.toHaveProperty('like_count'); expect(love.body).not.toHaveProperty('liked_by_me');
+      const haha = await put(member, id, 'haha');
+      expect(haha.body.reactions).toEqual({ haha: 1 }); expect(haha.body.my_reaction).toBe('haha');
+      const again = await put(member, id, 'haha');
+      expect(again.status).toBe(200); expect(again.body).toMatchObject({ reactions: { haha: 1 }, my_reaction: 'haha' });
       expect((await as(member).delete(path)).status).toBe(204);
       expect((await as(member).delete(path)).status).toBe(204);
-      expect(await likes(id)).toBe(0);
+      expect(await postReactions(id)).toBe(0);
+      const read = (await as(member).get(`/api/posts/${id}`)).body;
+      expect(read.reactions).toEqual({}); expect(read.my_reaction).toBeNull();
       const event = { rooms: [`post:${id}`], event: { resource: 'post', action: 'updated', id, group_id: null } };
-      expect(events.slice(before)).toEqual([event, event]);
+      expect(events.slice(before)).toEqual([event, event, event]);
     });
-    it('rejects missing sessions, bad ids and missing posts', async () => {
-      for (const method of ['put', 'delete'] as const) {
-        expect((await request(app)[method](`/api/posts/${randomUUID()}/like`)).status).toBe(401);
-        expect((await as(member)[method]('/api/posts/nope/like')).status).toBe(400);
-        expect((await as(member)[method](`/api/posts/${randomUUID()}/like`)).status).toBe(404);
-      }
+    it('validates input and identity', async () => {
+      const id = await newPost(); const path = `/api/posts/${id}/reaction`; const before = events.length;
+      for (const body of [{ reaction: 'angry' }, { reaction: 'love', extra: 1 }, {}]) expect((await as(member).put(path).send(body)).status).toBe(400);
+      expect((await request(app).put(path).send({ reaction: 'love' })).status).toBe(401);
+      expect((await request(app).delete(path)).status).toBe(401);
+      expect((await as(member).put('/api/posts/nope/reaction').send({ reaction: 'love' })).status).toBe(400);
+      expect((await as(member).delete('/api/posts/nope/reaction')).status).toBe(400);
+      expect((await put(member, randomUUID())).status).toBe(404);
+      expect((await as(member).delete(`/api/posts/${randomUUID()}/reaction`)).status).toBe(404);
+      expect((await as(member).put(`/api/posts/${id}/like`)).status).toBe(404);
+      await expect(sql`INSERT INTO post_reactions (post_id, user_id, reaction) VALUES (${id}, ${member}, 'angry')`).rejects.toThrow();
+      expect(events).toHaveLength(before);
     });
-    it('requires membership to like a group post but not to remove the like', async () => {
-      const id = await newPost(owner, group); const path = `/api/posts/${id}/like`; const before = events.length;
-      const denied = await as(outsider).put(path);
-      expect(denied.status).toBe(403); expect(await likes(id)).toBe(0); expect(events).toHaveLength(before);
+    it('requires membership to react to a group post but not to remove the reaction', async () => {
+      const id = await newPost(owner, group); const path = `/api/posts/${id}/reaction`; const before = events.length;
+      expect((await put(outsider, id)).status).toBe(403);
+      expect(await postReactions(id)).toBe(0); expect(events).toHaveLength(before);
       await join_(outsider);
-      expect((await as(outsider).put(path)).status).toBe(200);
+      expect((await put(outsider, id)).status).toBe(200);
       await leave(outsider);
-      expect((await as(outsider).delete(path)).status).toBe(204); expect(await likes(id)).toBe(0);
+      expect((await as(outsider).delete(path)).status).toBe(204); expect(await postReactions(id)).toBe(0);
       expect(events.at(-1)).toEqual({ rooms: [`post:${id}`], event: { resource: 'post', action: 'updated', id, group_id: group } });
     });
-    it('reports counts per viewer on every route that returns a post', async () => {
+    it('summarises per viewer on every route that returns a post', async () => {
       const id = await newPost(member, group);
-      await as(owner).put(`/api/posts/${id}/like`);
+      await put(owner, id, 'wow');
       const find = (r: request.Response) => r.body.items.find((p: any) => p.id === id);
       for (const path of [`/api/groups/${group}/posts`, '/api/me/posts']) {
-        expect(find(await as(member).get(path))).toMatchObject({ like_count: 1, liked_by_me: false, images: [] });
+        expect(find(await as(member).get(path))).toMatchObject({ reactions: { wow: 1 }, my_reaction: null, images: [] });
       }
-      expect(find(await as(owner).get(`/api/groups/${group}/posts`))).toMatchObject({ like_count: 1, liked_by_me: true });
-      expect((await as(owner).get(`/api/posts/${id}`)).body).toMatchObject({ like_count: 1, liked_by_me: true });
-      expect((await as(member).patch(`/api/posts/${id}`).send({ body: 'Edited' })).body).toMatchObject({ like_count: 1, liked_by_me: false, images: [] });
+      expect(find(await as(owner).get(`/api/groups/${group}/posts`))).toMatchObject({ reactions: { wow: 1 }, my_reaction: 'wow' });
+      expect((await put(member, id, 'sad')).body.reactions).toEqual({ wow: 1, sad: 1 });
+      expect((await as(owner).get(`/api/posts/${id}`)).body).toMatchObject({ reactions: { wow: 1, sad: 1 }, my_reaction: 'wow' });
+      expect((await as(member).patch(`/api/posts/${id}`).send({ body: 'Edited' })).body).toMatchObject({ reactions: { wow: 1, sad: 1 }, my_reaction: 'sad', images: [] });
       const general = await as(member).post('/api/posts').send({ body: 'New' });
-      expect(general.body).toMatchObject({ like_count: 0, liked_by_me: false, images: [] });
-      await as(member).put(`/api/posts/${general.body.id}/like`);
-      expect((await as(member).get('/api/posts')).body.items.find((p: any) => p.id === general.body.id)).toMatchObject({ like_count: 1, liked_by_me: true });
+      expect(general.body.reactions).toEqual({}); expect(general.body.my_reaction).toBeNull();
+      await put(member, general.body.id, 'love');
+      expect((await as(member).get('/api/posts')).body.items.find((p: any) => p.id === general.body.id)).toMatchObject({ reactions: { love: 1 }, my_reaction: 'love' });
     });
-    it('keeps one row for parallel likes by one user and one per user for many', async () => {
+    it('keeps one row for parallel retries by one user and one per user for many', async () => {
       const id = await newPost(); const before = events.length;
-      const same = await Promise.all(Array.from({ length: 10 }, () => as(member).put(`/api/posts/${id}/like`)));
+      const same = await Promise.all(Array.from({ length: 10 }, () => put(member, id)));
       expect(same.map(r => r.status)).toEqual(Array(10).fill(200));
-      expect(await likes(id)).toBe(1); expect(events).toHaveLength(before + 1);
-      const many = await Promise.all(crowd.map(u => as(u).put(`/api/posts/${id}/like`)));
+      expect(await postReactions(id)).toBe(1); expect(events).toHaveLength(before + 1);
+      const many = await Promise.all(crowd.map(u => put(u, id)));
       expect(many.map(r => r.status)).toEqual(Array(10).fill(200));
-      expect(await likes(id)).toBe(11);
+      expect((await as(member).get(`/api/posts/${id}`)).body.reactions).toEqual({ like: 11 });
     });
-    it('stays consistent when like and unlike race', async () => {
-      const id = await newPost(); const path = `/api/posts/${id}/like`;
+    it('keeps at most one row under parallel changes and removal', async () => {
+      const id = await newPost(); const path = `/api/posts/${id}/reaction`;
       for (let i = 0; i < 10; i++) {
-        const [a, b] = await Promise.all([as(member).put(path), as(member).delete(path)]);
-        expect([a.status, b.status]).toEqual([200, 204]);
-        expect(await likes(id)).toBeLessThanOrEqual(1);
+        const two = await Promise.all([put(member, id, 'love'), put(member, id, 'haha')]);
+        expect(two.map(r => r.status)).toEqual([200, 200]); expect(await postReactions(id)).toBe(1);
+        const [set, removed] = await Promise.all([put(member, id, 'wow'), as(member).delete(path)]);
+        expect([set.status, removed.status]).toEqual([200, 204]);
+        const rows = await sql`SELECT reaction FROM post_reactions WHERE post_id = ${id}`;
+        expect(rows.map(r => r.reaction)).toEqual(rows.length ? ['wow'] : []);
       }
     });
-    it('answers 403 when a member removal wins the race, and keeps the like when it loses', async () => {
-      const id = await newPost(owner, group); const path = `/api/posts/${id}/like`;
+    it('answers 403 when a member removal wins the race, and keeps the reaction when it loses', async () => {
+      const id = await newPost(owner, group);
       await join_(outsider);
       let pending!: Promise<request.Response>;
       await sql.begin(async tx => {
         await tx`DELETE FROM group_members WHERE group_id = ${group} AND user_id = ${outsider}`;
-        pending = as(outsider).put(path).then(r => r);
+        pending = put(outsider, id).then(r => r);
         await queued(1);
       });
-      expect((await pending).status).toBe(403); expect(await likes(id)).toBe(0);
+      expect((await pending).status).toBe(403); expect(await postReactions(id)).toBe(0);
       await join_(outsider);
-      const [like, removal] = await Promise.all([as(outsider).put(path), as(owner).delete(`/api/groups/${group}/members/${outsider}`)]);
-      expect(removal.status).toBe(204); expect([200, 403]).toContain(like.status);
-      expect(await likes(id)).toBe(like.status === 200 ? 1 : 0);
+      const [react, removal] = await Promise.all([put(outsider, id), as(owner).delete(`/api/groups/${group}/members/${outsider}`)]);
+      expect(removal.status).toBe(204); expect([200, 403]).toContain(react.status);
+      expect(await postReactions(id)).toBe(react.status === 200 ? 1 : 0);
     });
-    it.each(['like', 'reaction'] as const)('does not deadlock a %s against a group delete', async kind => {
+    it.each(['post', 'comment'] as const)('does not deadlock a %s reaction against a group delete', async kind => {
       const doomed = await newGroup(); const id = await newPost(owner, doomed); const comment = await newComment(id);
       let pending!: Promise<request.Response>;
       // The cascade removes memberships before posts; reproduce that order with the write queued in between.
       await sql.begin(async tx => {
         await tx`SELECT id FROM activity_groups WHERE id = ${doomed} FOR UPDATE`;
         await tx`DELETE FROM group_members WHERE group_id = ${doomed}`;
-        pending = (kind === 'like' ? as(member).put(`/api/posts/${id}/like`)
+        pending = (kind === 'post' ? put(member, id, 'wow')
           : as(member).put(`/api/comments/${comment}/reaction`).send({ reaction: 'wow' })).then(r => r);
         await queued(1);
         await tx`DELETE FROM activity_groups WHERE id = ${doomed}`;
       });
       expect((await pending).status).toBe(404);
     });
-    it.each(['like', 'reaction'] as const)('answers 404 and leaves no row when a post delete wins against a %s', async kind => {
+    it.each(['post', 'comment'] as const)('answers 404 and leaves no row when a post delete wins against a %s reaction', async kind => {
       const id = await newPost(); const comment = await newComment(id);
       let pending!: Promise<request.Response>;
       await sql.begin(async tx => {
         await tx`DELETE FROM posts WHERE id = ${id}`;
-        pending = (kind === 'like' ? as(member).put(`/api/posts/${id}/like`)
+        pending = (kind === 'post' ? put(member, id, 'sad')
           : as(member).put(`/api/comments/${comment}/reaction`).send({ reaction: 'sad' })).then(r => r);
         await queued(1);
       });
       expect((await pending).status).toBe(404);
-      expect(await likes(id) + await reactions(comment)).toBe(0);
+      expect(await postReactions(id) + await reactions(comment)).toBe(0);
     });
   });
 
@@ -264,14 +282,14 @@ describe.skipIf(!url)('likes, reactions and post images against disposable Postg
       const doomed = await newGroup(); const post = await newPost(owner, doomed);
       const a = await newComment(post), b = await newComment(post);
       for (const c of [a, b]) await as(member).put(`/api/comments/${c}/reaction`).send({ reaction: 'sad' });
-      await as(member).put(`/api/posts/${post}/like`);
+      await as(member).put(`/api/posts/${post}/reaction`).send({ reaction: 'love' });
       expect((await as(owner).delete(`/api/comments/${a}`)).status).toBe(204); expect(await reactions(a)).toBe(0);
       expect((await as(owner).delete(`/api/groups/${doomed}`)).status).toBe(204);
-      expect(await reactions(b) + await likes(post)).toBe(0);
+      expect(await reactions(b) + await postReactions(post)).toBe(0);
       const general = await newPost(); const c = await newComment(general);
-      await as(member).put(`/api/comments/${c}/reaction`).send({ reaction: 'sad' }); await as(member).put(`/api/posts/${general}/like`);
+      await as(member).put(`/api/comments/${c}/reaction`).send({ reaction: 'sad' }); await as(member).put(`/api/posts/${general}/reaction`).send({ reaction: 'love' });
       expect((await as(owner).delete(`/api/posts/${general}`)).status).toBe(204);
-      expect(await reactions(c) + await likes(general)).toBe(0);
+      expect(await reactions(c) + await postReactions(general)).toBe(0);
     });
   });
 
@@ -287,7 +305,7 @@ describe.skipIf(!url)('likes, reactions and post images against disposable Postg
       expect(events.slice(before)).toEqual([{ rooms: [`group:${group}`, `post:${id}`, `user:${member}`], event: { resource: 'post', action: 'updated', id, group_id: group } }]);
       expect((await as(owner).get(`/api/posts/${id}`)).body.images).toEqual([image]);
       expect((await as(owner).get(`/api/groups/${group}/posts`)).body.items.find((p: any) => p.id === id).images).toEqual([image]);
-      expect((await as(owner).put(`/api/posts/${id}/like`)).body.images).toEqual([image]);
+      expect((await as(owner).put(`/api/posts/${id}/reaction`).send({ reaction: 'like' })).body.images).toEqual([image]);
     });
     it('stops at four images and rejects bad uploads without leaving files', async () => {
       const id = await newPost();

@@ -27,7 +27,7 @@ describe.skipIf(!url)('posts and comments against disposable PostgreSQL', () => 
     await sql.unsafe(`CREATE SCHEMA ${schema}`);
     await sql`CREATE TABLE users (id uuid PRIMARY KEY, name text NOT NULL, role text NOT NULL DEFAULT 'user')`;
     const setup = postgres(url!, { max: 1, connection: { search_path: schema } });
-    try { for (const m of ['0010_social_media', '0011_social_interactions']) await setup.unsafe(await readFile(new URL(`../../migrations/${m}.sql`, import.meta.url), 'utf8')); }
+    try { for (const m of ['0010_social_media', '0011_social_interactions', '0012_post_reactions']) await setup.unsafe(await readFile(new URL(`../../migrations/${m}.sql`, import.meta.url), 'utf8')); }
     finally { await setup.end(); }
     await sql`INSERT INTO users (id, name, role) VALUES (${owner}, 'Owner', 'user'), (${member}, 'Member', 'user'), (${outsider}, 'Outsider', 'user'), (${admin}, 'Admin', 'admin')`;
     const [row] = await sql`INSERT INTO activity_groups (created_by, name) VALUES (${owner}, 'Group') RETURNING id`; group = row!.id;
