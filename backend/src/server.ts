@@ -5,6 +5,8 @@ import { sql } from './infrastructure/database.js';
 import { connectRedis } from './infrastructure/redis.js';
 import { startSessionCleanup } from './modules/auth/index.js';
 import { createEmbeddingService, startEmbeddingJob } from './modules/assistant/index.js';
+import { createServer } from 'node:http';
+import { createSocialRealtime, socialStore } from './modules/social/realtime.js';
 
 async function main(): Promise<void> {
   // Verify database connection
@@ -29,7 +31,17 @@ async function main(): Promise<void> {
     console.error('Redis unavailable, continuing without cache:', error);
   }
 
-  app.listen(config.port, config.host, () => {
+  const server = createServer(app);
+  const realtime = await createSocialRealtime(server, {
+    origins: (process.env.SOCIAL_SOCKET_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean),
+    store: socialStore(sql), redisUrl: config.redisUrl,
+    redisPrefix: process.env.SOCIAL_REDIS_PREFIX ?? 'social',
+  });
+  app.get('/api/social/realtime/status', (_req, res) => res.json({ fanout: realtime.degraded ? 'degraded' : 'ready' }));
+  const shutdown = () => { void realtime.close().finally(() => server.close()); };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+  server.listen(config.port, config.host, () => {
     console.log(`Server listening on http://${config.host}:${config.port}`);
   });
 }
