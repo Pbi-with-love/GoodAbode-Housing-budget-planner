@@ -1,12 +1,15 @@
 import type { AuthSession } from "../lib/auth";
 import { readErrorMessage } from "../lib/housing";
 import {
+  isPostImage,
   isSocialComment,
   isSocialGroup,
   isSocialMember,
   isSocialMembership,
   isSocialPost,
   SocialApiError,
+  type PostImage,
+  type ReactionKey,
   type RealtimeFanoutStatus,
   type SocialComment,
   type SocialCursorPage,
@@ -465,4 +468,94 @@ export async function deleteComment(
   await requestJson(session, `/api/comments/${encodeURIComponent(commentId)}`, {
     method: "DELETE",
   });
+}
+
+export async function likePost(
+  session: AuthSession,
+  postId: string,
+): Promise<SocialPost> {
+  const body = await requestJson(
+    session,
+    `/api/posts/${encodeURIComponent(postId)}/like`,
+    { method: "PUT" },
+  );
+  return isSocialPost(body) ? body : invalidResponse("post");
+}
+
+export async function unlikePost(
+  session: AuthSession,
+  postId: string,
+): Promise<void> {
+  await requestJson(
+    session,
+    `/api/posts/${encodeURIComponent(postId)}/like`,
+    { method: "DELETE" },
+  );
+}
+
+export async function setCommentReaction(
+  session: AuthSession,
+  commentId: string,
+  reaction: ReactionKey,
+): Promise<SocialComment> {
+  const body = await requestJson(
+    session,
+    `/api/comments/${encodeURIComponent(commentId)}/reaction`,
+    jsonInit("PUT", { reaction }),
+  );
+  return isSocialComment(body) ? body : invalidResponse("comment");
+}
+
+export async function removeCommentReaction(
+  session: AuthSession,
+  commentId: string,
+): Promise<void> {
+  await requestJson(
+    session,
+    `/api/comments/${encodeURIComponent(commentId)}/reaction`,
+    { method: "DELETE" },
+  );
+}
+
+export async function uploadPostImage(
+  session: AuthSession,
+  postId: string,
+  file: File,
+): Promise<PostImage> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const body = await requestJson(
+    session,
+    `/api/posts/${encodeURIComponent(postId)}/images`,
+    { method: "POST", body: formData },
+  );
+  return isPostImage(body) ? body : invalidResponse("post image");
+}
+
+export async function deletePostImage(
+  session: AuthSession,
+  postId: string,
+  imageId: string,
+): Promise<void> {
+  await requestJson(
+    session,
+    `/api/posts/${encodeURIComponent(postId)}/images/${encodeURIComponent(imageId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function reorderPostImages(
+  session: AuthSession,
+  postId: string,
+  imageIds: string[],
+): Promise<PostImage[]> {
+  const body = await requestJson(
+    session,
+    `/api/posts/${encodeURIComponent(postId)}/images/order`,
+    jsonInit("PUT", { image_ids: imageIds }),
+  );
+  if (!Array.isArray(body) || !body.every(isPostImage)) {
+    return invalidResponse("post images");
+  }
+  return body;
 }

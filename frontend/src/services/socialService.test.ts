@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AuthSession } from "../lib/auth";
-import { SocialApiError } from "../lib/social";
+import {
+  isSocialComment,
+  isSocialPost,
+  SocialApiError,
+  socialErrorText,
+  socialInteractionErrorText,
+  validatePostImageFiles,
+  type PostImage,
+} from "../lib/social";
 import * as social from "./socialService";
 
 const session: AuthSession = {
@@ -41,6 +49,18 @@ const sampleMember = {
   joined_at: "2026-06-01T10:00:00Z",
 };
 
+const sampleImage: PostImage = {
+  id: "66666666-6666-4666-8666-666666666666",
+  urls: {
+    thumb: "/media/posts/33333333-3333-4333-8333-333333333333/66666666-6666-4666-8666-666666666666-thumb.webp",
+    medium: "/media/posts/33333333-3333-4333-8333-333333333333/66666666-6666-4666-8666-666666666666-medium.webp",
+    large: "/media/posts/33333333-3333-4333-8333-333333333333/66666666-6666-4666-8666-666666666666-large.webp",
+  },
+  width: 1200,
+  height: 800,
+  display_order: 0,
+};
+
 const samplePost = {
   id: "33333333-3333-4333-8333-333333333333",
   group_id: null,
@@ -48,6 +68,9 @@ const samplePost = {
   title: "Hello",
   body: "First post",
   comment_count: 1,
+  like_count: 2,
+  liked_by_me: false,
+  images: [sampleImage],
   created_at: "2026-06-01T11:00:00Z",
   updated_at: "2026-06-01T11:00:00Z",
 };
@@ -57,6 +80,8 @@ const sampleComment = {
   post_id: samplePost.id,
   author: { id: session.user.id, name: "An" },
   body: "Nice post!",
+  reactions: { like: 1, love: 2 },
+  my_reaction: "love" as const,
   created_at: "2026-06-01T12:00:00Z",
   updated_at: "2026-06-01T12:00:00Z",
 };
@@ -262,5 +287,102 @@ describe("socialService", () => {
       status: 502,
       code: "invalid_response",
     });
+  });
+
+  it("handles post likes and unlikes", async () => {
+    const likedPost = { ...samplePost, like_count: 3, liked_by_me: true };
+    let fetchMock = mockJson(likedPost);
+    const res = await social.likePost(session, samplePost.id);
+    expect(res).toEqual(likedPost);
+    const [url, init] = callOf(fetchMock);
+    expect(url).toBe(`/api/posts/${samplePost.id}/like`);
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBeUndefined();
+
+    fetchMock = mockJson(null, 204);
+    await social.unlikePost(session, samplePost.id);
+    expect(callOf(fetchMock)[0]).toBe(`/api/posts/${samplePost.id}/like`);
+    expect(callOf(fetchMock)[1].method).toBe("DELETE");
+  });
+
+  it("handles setting and removing comment reactions", async () => {
+    const updatedComment = { ...sampleComment, reactions: { haha: 1 }, my_reaction: "haha" as const };
+    let fetchMock = mockJson(updatedComment);
+    const res = await social.setCommentReaction(session, sampleComment.id, "haha");
+    expect(res).toEqual(updatedComment);
+    expect(callOf(fetchMock)[0]).toBe(`/api/comments/${sampleComment.id}/reaction`);
+    expect(callOf(fetchMock)[1].method).toBe("PUT");
+    expect(jsonBodyOf(fetchMock)).toEqual({ reaction: "haha" });
+
+    fetchMock = mockJson(null, 204);
+    await social.removeCommentReaction(session, sampleComment.id);
+    expect(callOf(fetchMock)[0]).toBe(`/api/comments/${sampleComment.id}/reaction`);
+    expect(callOf(fetchMock)[1].method).toBe("DELETE");
+  });
+
+  it("handles uploading, deleting, and reordering post images", async () => {
+    const file = new File(["img"], "photo.jpg", { type: "image/jpeg" });
+    let fetchMock = mockJson(sampleImage, 201);
+    const uploaded = await social.uploadPostImage(session, samplePost.id, file);
+    expect(uploaded).toEqual(sampleImage);
+    const [uploadUrl, uploadInit] = callOf(fetchMock);
+    expect(uploadUrl).toBe(`/api/posts/${samplePost.id}/images`);
+    expect(uploadInit.method).toBe("POST");
+    expect(uploadInit.body).toBeInstanceOf(FormData);
+    expect((uploadInit.body as FormData).get("file")).toBe(file);
+
+    fetchMock = mockJson(null, 204);
+    await social.deletePostImage(session, samplePost.id, sampleImage.id);
+    expect(callOf(fetchMock)[0]).toBe(`/api/posts/${samplePost.id}/images/${sampleImage.id}`);
+    expect(callOf(fetchMock)[1].method).toBe("DELETE");
+
+    const image2: PostImage = { ...sampleImage, id: "77777777-7777-4777-8777-777777777777", display_order: 1 };
+    fetchMock = mockJson([image2, { ...sampleImage, display_order: 1 }]);
+    const reordered = await social.reorderPostImages(session, samplePost.id, [image2.id, sampleImage.id]);
+    expect(reordered).toHaveLength(2);
+    expect(callOf(fetchMock)[0]).toBe(`/api/posts/${samplePost.id}/images/order`);
+    expect(callOf(fetchMock)[1].method).toBe("PUT");
+    expect(jsonBodyOf(fetchMock)).toEqual({ image_ids: [image2.id, sampleImage.id] });
+  });
+
+  it("rejects posts and comments missing interaction fields in type guards", () => {
+    const omit = <T extends Record<string, unknown>>(obj: T, key: keyof T) => {
+      const copy: Record<string, unknown> = { ...obj };
+      delete copy[key as string];
+      return copy;
+    };
+    expect(isSocialPost(samplePost)).toBe(true);
+    expect(isSocialPost(omit(samplePost, "like_count"))).toBe(false);
+    expect(isSocialPost(omit(samplePost, "liked_by_me"))).toBe(false);
+    expect(isSocialPost(omit(samplePost, "images"))).toBe(false);
+
+    expect(isSocialComment(sampleComment)).toBe(true);
+    expect(isSocialComment({ ...sampleComment, reactions: {}, my_reaction: null })).toBe(true);
+    expect(isSocialComment(omit(sampleComment, "reactions"))).toBe(false);
+    expect(isSocialComment(omit(sampleComment, "my_reaction"))).toBe(false);
+    expect(isSocialComment({ ...sampleComment, reactions: { angry: 1 } })).toBe(false);
+    expect(isSocialComment({ ...sampleComment, reactions: { like: 0 } })).toBe(false);
+    expect(isSocialComment({ ...sampleComment, my_reaction: "angry" })).toBe(false);
+  });
+
+  it("maps backend error codes and validates client image files", () => {
+    expect(socialErrorText(new SocialApiError("raw", 400, "image_file_required"))).toMatch(/choose an image/i);
+    expect(socialErrorText(new SocialApiError("raw", 400, "invalid_multipart"))).toMatch(/upload request/i);
+    expect(socialErrorText(new SocialApiError("raw", 409, "image_limit"))).toMatch(/at most 4/i);
+    expect(socialErrorText(new SocialApiError("raw", 413, "image_too_large"))).toMatch(/10 MB/i);
+    expect(socialErrorText(new SocialApiError("raw", 415, "unsupported_image_type"))).toMatch(/JPEG, PNG, WebP, or HEIC/i);
+    expect(socialErrorText(new SocialApiError("raw", 404, "image_not_found"))).toMatch(/photo was not found/i);
+    expect(socialErrorText(new SocialApiError("raw", 400, "invalid_image_order"))).toMatch(/reorder/i);
+    expect(socialInteractionErrorText(new SocialApiError("Forbidden", 403, "forbidden"), "like")).toMatch(/Join this group/i);
+    expect(socialInteractionErrorText(new SocialApiError("Forbidden", 403, "forbidden"), "reaction")).toMatch(/Join this group/i);
+    expect(socialInteractionErrorText(new SocialApiError("Not found", 404, "not_found"), "like")).toMatch(/post could not be found/i);
+    expect(socialInteractionErrorText(new SocialApiError("Not found", 404, "not_found"), "reaction")).toMatch(/comment could not be found/i);
+
+    const ok1 = new File(["a"], "a.jpg", { type: "image/jpeg" });
+    const badType = new File(["a"], "doc.txt", { type: "text/plain" });
+    const tooBig = new File([new Uint8Array(10 * 1024 * 1024 + 1)], "huge.png", { type: "image/png" });
+    const result = validatePostImageFiles([ok1, badType, tooBig], 0);
+    expect(result.accepted).toEqual([ok1]);
+    expect(result.errors).toHaveLength(2);
   });
 });
