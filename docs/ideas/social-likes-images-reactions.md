@@ -65,6 +65,12 @@ COALESCE((SELECT json_object_agg(reaction, n) FROM (SELECT reaction, count(*)::i
 (SELECT reaction FROM comment_reactions r WHERE r.comment_id = c.id AND r.user_id = ${viewer}) my_reaction
 ```
 
+### `preview_comments` (post lists only)
+
+Each post from `GET /api/posts`, `GET /api/groups/:groupId/posts` and `GET /api/me/posts` also carries `preview_comments: SocialComment[]`: its 2 newest comments, returned oldest first, `[]` when none. Each is exactly the comment shape (`id, post_id, author {id, name}, body, created_at, updated_at, reactions, my_reaction`), with `my_reaction` for the session user. `comment_count` is unchanged. Post detail, create, PATCH and the reaction PUTs **omit** the field (they do not send `[]`). OpenAPI names the list item `SocialListPost`.
+
+It is a correlated subquery with `LIMIT 2` inside the list query, so a page is still one query. `post_comments_post_idx (post_id, created_at, id)` from 0010, scanned backward, serves it; there is no new migration.
+
 ## Endpoints
 
 Every route requires a bearer session (missing or expired → `401`). A malformed UUID returns `400`. Errors use the existing `{error, code}` body.

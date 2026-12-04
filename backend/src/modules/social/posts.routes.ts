@@ -48,6 +48,12 @@ const postFields = (db: Db, viewer: string) => db`p.id, p.group_id, json_build_o
     FROM post_images i WHERE i.post_id = p.id), '[]') images`;
 const commentFields = (db: Db, viewer: string) => db`c.id, c.post_id, json_build_object('id', u.id, 'name', u.name) author, c.body, c.created_at, c.updated_at,
   ${reactionFields(db, 'comment', viewer)}`;
+// Lists only: the two newest comments, in reading order. post_comments_post_idx scanned backward serves the inner LIMIT.
+const previewComments = (db: Db, viewer: string) => db`COALESCE((SELECT json_agg(n ORDER BY n.created_at, n.id) FROM (
+  SELECT ${commentFields(db, viewer)} FROM post_comments c JOIN users u ON u.id = c.author_id
+  WHERE c.post_id = p.id ORDER BY c.created_at DESC, c.id DESC LIMIT 2) n), '[]') preview_comments`;
+// Timestamps arrive as JSON text here; parse them as the driver does so they match the comment routes.
+const withPreviewDates = (row: Row): Row => ({ ...row, preview_comments: (row.preview_comments as Row[]).map(c => ({ ...c, created_at: new Date(c.created_at), updated_at: new Date(c.updated_at) })) });
 const withImages = (storage: StorageDriver) => (row: Row): Row => ({ ...row, images: (row.images as ImageRecord[]).map(i => toListingImage(storage, i)) });
 export async function post(db: Db, storage: StorageDriver, id: string, viewer: string): Promise<Row> {
   const [row] = await db<Row[]>`SELECT ${postFields(db, viewer)} FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ${id}`;
@@ -84,13 +90,13 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
     const group = mode === 'group' ? requiredUuid(req.params.groupId, 'Group ID') : null;
     if (group && !(await sql`SELECT id FROM activity_groups WHERE id = ${group}`).length) throw AppError.notFound('Group was not found.');
     const user = actor(req);
-    const rows = await sql<Row[]>`SELECT ${postFields(sql, user)}, ${time(sql)} cursor_time
+    const rows = await sql<Row[]>`SELECT ${postFields(sql, user)}, ${previewComments(sql, user)}, ${time(sql)} cursor_time
       FROM posts p JOIN users u ON u.id = p.author_id
       WHERE ${mode === 'feed' ? sql`p.group_id IS NULL` : mode === 'group' ? sql`p.group_id = ${group}` : sql`p.author_id = ${user}`}
       ${before === null ? sql`` : sql`AND (p.created_at, p.id) < (${before}::text::timestamptz, ${id}::uuid)`}
       ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit + 1}`;
     const result = page(rows, limit);
-    return { ...result, items: result.items.map(withImages(storage)) };
+    return { ...result, items: result.items.map(withImages(storage)).map(withPreviewDates) };
   }
   router.get('/api/posts', noStore, authenticate, async (req, res) => { res.json(await list(req, 'feed')); });
   router.get('/api/groups/:groupId/posts', noStore, authenticate, async (req, res) => { res.json(await list(req, 'group')); });
