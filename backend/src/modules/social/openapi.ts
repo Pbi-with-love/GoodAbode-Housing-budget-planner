@@ -1,5 +1,7 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { IMAGE_SIZES } from '../media/index.js';
+import { MAX_IMAGES_PER_POST, REACTION_KEYS } from './post-media.js';
 
 /** Registers the REST community contract; authentication is required on every route. */
 export function registerSocialOpenApi(registry: OpenAPIRegistry) {
@@ -15,8 +17,11 @@ export function registerSocialOpenApi(registry: OpenAPIRegistry) {
   }));
   const member = registry.register('SocialMember', z.object({ user_id: uuid, name: z.string(), role, joined_at: timestamp }));
   const author = z.object({ id: uuid, name: z.string() });
-  const post = registry.register('SocialPost', z.object({ id: uuid, group_id: uuid.nullable(), author, title: z.string().nullable(), body: z.string(), comment_count: z.number().int().nonnegative(), created_at: timestamp, updated_at: timestamp }));
-  const comment = registry.register('SocialComment', z.object({ id: uuid, post_id: uuid, author, body: z.string(), created_at: timestamp, updated_at: timestamp }));
+  const count = z.number().int().nonnegative();
+  const image = registry.register('SocialPostImage', z.object({ id: uuid, urls: z.object(Object.fromEntries(Object.keys(IMAGE_SIZES).map(size => [size, z.string()]))), width: z.number().int(), height: z.number().int(), display_order: count }));
+  const reaction = registry.register('SocialReactionKey', z.enum(REACTION_KEYS));
+  const post = registry.register('SocialPost', z.object({ id: uuid, group_id: uuid.nullable(), author, title: z.string().nullable(), body: z.string(), comment_count: count, like_count: count, liked_by_me: z.boolean(), images: z.array(image).describe('Ordered by display_order.'), created_at: timestamp, updated_at: timestamp }));
+  const comment = registry.register('SocialComment', z.object({ id: uuid, post_id: uuid, author, body: z.string(), reactions: z.record(z.string(), z.number().int().positive()).describe('Count per SocialReactionKey; only non-zero keys are listed.'), my_reaction: z.enum(REACTION_KEYS).nullable(), created_at: timestamp, updated_at: timestamp }));
   const page = (item: z.ZodTypeAny) => z.object({ items: z.array(item), page: z.number().int(), page_size: z.number().int(), total: z.number().int() });
   const cursorPage = (item: z.ZodTypeAny) => z.object({ items: z.array(item), next_cursor: z.string().nullable() });
   const pagination = { page: z.coerce.number().int().min(1).max(10000).default(1).optional(), page_size: z.coerce.number().int().min(1).max(100).default(20).optional() };
@@ -68,4 +73,16 @@ export function registerSocialOpenApi(registry: OpenAPIRegistry) {
   registry.registerPath({ method: 'post', path: '/api/posts/{postId}/comments', tags, security, description: 'Commenting on group content requires membership.', request: { params: postParams, body: body(commentBody) }, responses: { ...common, ...forbidden, ...missing, 201: response('Created comment', comment) } });
   registry.registerPath({ method: 'patch', path: '/api/comments/{commentId}', tags, security, description: 'Only the author may edit; editing group content requires current membership.', request: { params: commentParams, body: body(commentBody) }, responses: { ...common, ...forbidden, ...missing, 200: response('Updated comment', comment) } });
   registry.registerPath({ method: 'delete', path: '/api/comments/{commentId}', tags, security, description: 'Authors, platform admins and group moderators may delete comments.', request: { params: commentParams }, responses: { ...common, ...forbidden, ...missing, 204: { description: 'Comment deleted' } } });
+
+  const likePath = '/api/posts/{postId}/like';
+  const reactionPath = '/api/comments/{commentId}/reaction';
+  const imageParams = z.object({ postId: uuid, imageId: uuid });
+  const imageForbidden = { 403: error('Only the author, who must still be a member for a group post') };
+  registry.registerPath({ method: 'put', path: likePath, tags, security, description: 'Like a post; repeating it changes nothing. Liking group content requires membership.', request: { params: postParams }, responses: { ...common, ...forbidden, ...missing, 200: response('The post', post) } });
+  registry.registerPath({ method: 'delete', path: likePath, tags, security, description: 'Remove your like, also after leaving the group; succeeds when there was none.', request: { params: postParams }, responses: { ...common, ...missing, 204: { description: 'Not liked' } } });
+  registry.registerPath({ method: 'put', path: reactionPath, tags, security, description: 'Set or replace your one reaction on a comment. Group content requires membership.', request: { params: commentParams, body: body(z.object({ reaction }).strict()) }, responses: { ...common, ...forbidden, ...missing, 200: response('The comment', comment) } });
+  registry.registerPath({ method: 'delete', path: reactionPath, tags, security, description: 'Remove your reaction, also after leaving the group; succeeds when there was none.', request: { params: commentParams }, responses: { ...common, ...missing, 204: { description: 'No reaction' } } });
+  registry.registerPath({ method: 'post', path: '/api/posts/{postId}/images', tags, security, description: `Upload one JPEG, PNG, WebP or HEIC image of at most 10 MB; a post holds ${MAX_IMAGES_PER_POST}.`, request: { params: postParams, body: { required: true, content: { 'multipart/form-data': { schema: z.object({ file: z.any().openapi({ type: 'string', format: 'binary' }) }) } } } }, responses: { ...common, 400: error('image_file_required, invalid_multipart or invalid post ID'), ...imageForbidden, ...missing, 409: error('image_limit'), 413: error('image_too_large'), 415: error('unsupported_image_type'), 201: response('The new image', image) } });
+  registry.registerPath({ method: 'delete', path: '/api/posts/{postId}/images/{imageId}', tags, security, request: { params: imageParams }, responses: { ...common, ...imageForbidden, 404: error('Post not found, or image_not_found'), 204: { description: 'Image and its files deleted' } } });
+  registry.registerPath({ method: 'put', path: '/api/posts/{postId}/images/order', tags, security, description: 'List every image of the post exactly once, first in the gallery first.', request: { params: postParams, body: body(z.object({ image_ids: z.array(uuid).max(MAX_IMAGES_PER_POST) }).strict()) }, responses: { ...common, 400: error('invalid_image_order or invalid post ID'), ...imageForbidden, ...missing, 200: response('Images in order', z.array(image)) } });
 }

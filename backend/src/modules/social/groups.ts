@@ -5,7 +5,9 @@ import type { AuthenticatedRequest } from '../../middleware/authenticate.js';
 import { AppError } from '../../shared/errors.js';
 import { PageQuery, offsetOf } from '../../shared/pagination.js';
 import { optionalTextQuery, requiredUuid } from '../../shared/query.js';
+import type { StorageDriver } from '../media/index.js';
 import type { SocialPublish } from './events.js';
+import { removePostImageFiles } from './post-media.js';
 
 const name = z.string().trim().min(1);
 const createBody = z.object({ name, description: z.string().nullable().optional() }).strict();
@@ -40,7 +42,7 @@ async function group(db: DB, id: string, user: string) {
   return rows[0];
 }
 
-export function createGroupsRouter(sql: postgres.Sql, authenticate: RequestHandler, publish: SocialPublish): Router {
+export function createGroupsRouter(sql: postgres.Sql, authenticate: RequestHandler, publish: SocialPublish, storage: StorageDriver): Router {
   const router = Router();
   // Default all reads, including authentication and lookup errors, to no-store.
   router.use(['/api/groups', '/api/me/groups'], (req, res, next) => {
@@ -99,13 +101,15 @@ export function createGroupsRouter(sql: postgres.Sql, authenticate: RequestHandl
   });
   router.delete('/api/groups/:groupId', async (req, res) => {
     const id = groupId(req), user = actor(req);
-    const members = await transact(async db => {
+    const { members, keys } = await transact(async db => {
       await lock(db, id);
       if ((await membership(db, id, user))?.role !== 'owner') throw forbidden();
       const rows = await db`SELECT user_id FROM group_members WHERE group_id = ${id}`;
+      const images = await db`SELECT i.storage_key FROM post_images i JOIN posts p ON p.id = i.post_id WHERE p.group_id = ${id}`;
       await db`DELETE FROM activity_groups WHERE id = ${id}`;
-      return rows.map(r => r.user_id as string);
+      return { members: rows.map(r => r.user_id as string), keys: images.map(i => i.storage_key as string) };
     });
+    await removePostImageFiles(storage, keys);
     emit(room(id, members), { resource: 'group', action: 'deleted', id }); res.status(204).send();
   });
   router.get('/api/groups/:groupId/members', async (req, res) => {

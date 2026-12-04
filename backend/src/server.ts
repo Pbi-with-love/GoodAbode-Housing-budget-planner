@@ -7,12 +7,14 @@ import { startSessionCleanup } from './modules/auth/index.js';
 import { createEmbeddingService, startEmbeddingJob } from './modules/assistant/index.js';
 import { createServer } from 'node:http';
 import { createSocialRealtime, socialStore } from './modules/social/realtime.js';
+import { startMediaSweep } from './modules/social/media.sweep.js';
 
 async function main(): Promise<void> {
   // Verify database connection
   await sql`SELECT 1`;
   console.log('PostgreSQL connected');
   const sessionCleanup = startSessionCleanup(authService);
+  const mediaSweep = startMediaSweep(sql, config.mediaRoot);
   const embeddingJob = startEmbeddingJob(
     config.geminiApiKey && config.geminiEmbedModel
       ? createEmbeddingService(sql, {
@@ -43,6 +45,7 @@ async function main(): Promise<void> {
     if (stopping) return;
     stopping = true;
     clearInterval(sessionCleanup);
+    clearInterval(mediaSweep);
     if (embeddingJob) clearInterval(embeddingJob);
     const deadline = setTimeout(() => process.exit(1), 10000);
     void (async () => {
