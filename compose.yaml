@@ -22,6 +22,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
       DATABASE_MAX_CONNECTIONS: ${DATABASE_MAX_CONNECTIONS:-5}
       REDIS_URL: redis://redis:6379
+      SOCIAL_SOCKET_ORIGINS: ${SOCIAL_SOCKET_ORIGINS:-}
+      SOCIAL_REDIS_PREFIX: ${SOCIAL_REDIS_PREFIX:-social}
+      SOCIAL_TRUSTED_PROXY_IPS: 172.30.225.2
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_EMBED_MODEL: ${GEMINI_EMBED_MODEL:-gemini-embedding-001}
       HOSTINGER_API_KEY: ${HOSTINGER_API_KEY:-}
@@ -33,6 +36,9 @@ services:
       - "3000"
     depends_on:
       - redis
+    networks:
+      - default
+      - social_proxy
     restart: unless-stopped
 
   frontend:
@@ -43,4 +49,13 @@ services:
       - "8080:80"
     depends_on:
       - backend
+    networks:
+      social_proxy:
+        ipv4_address: 172.30.225.2
     restart: unless-stopped
+
+networks:
+  social_proxy:
+    ipam:
+      config:
+        - subnet: 172.30.225.0/24

@@ -12,8 +12,9 @@ describe.skipIf(!url)('posts and comments against disposable PostgreSQL', () => 
   const sql = postgres(url ?? 'postgres://unused', { max: 1, connection: { search_path: schema } });
   const owner = randomUUID(), member = randomUUID(), outsider = randomUUID(), admin = randomUUID();
   const events: unknown[] = [];
+  let transportDown = false;
   const app = express(); app.use(express.json());
-  app.use(createPostsRouter(sql, (req, _res, next) => { (req as any).user = { id: req.header('x-user') || owner }; next(); }, (rooms, event) => events.push({ rooms, event })));
+  app.use(createPostsRouter(sql, (req, _res, next) => { (req as any).user = { id: req.header('x-user') || owner }; next(); }, (rooms, event) => { if (transportDown) throw new Error('fan-out unavailable'); events.push({ rooms, event }); }));
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => { res.status(err instanceof AppError ? err.statusCode : 500).json({ error: err.message }); });
   let group: string;
   beforeAll(async () => {
@@ -75,6 +76,22 @@ describe.skipIf(!url)('posts and comments against disposable PostgreSQL', () => 
     expect((await request(app).delete(`/api/posts/${id}`).set('x-user', outsider)).status).toBe(403);
     expect((await request(app).delete(`/api/posts/${id}`).set('x-user', admin)).status).toBe(204);
     expect((await sql`SELECT id FROM post_comments WHERE post_id = ${id}`)).toHaveLength(0);
+  });
+  it('keeps committed writes successful when fan-out throws', async () => {
+    transportDown = true;
+    try {
+      const created = await request(app).post('/api/posts').send({ body: 'Fan-out down' });
+      expect(created.status).toBe(201); const id = created.body.id;
+      expect(await sql`SELECT id FROM posts WHERE body = 'Fan-out down'`).toHaveLength(1);
+      expect((await request(app).patch(`/api/posts/${id}`).send({ title: 'Still up' })).status).toBe(200);
+      const comment = await request(app).post(`/api/posts/${id}/comments`).send({ body: 'Reply' });
+      expect(comment.status).toBe(201); const cid = comment.body.id;
+      expect(await sql`SELECT id FROM post_comments WHERE post_id = ${id}`).toHaveLength(1);
+      expect((await request(app).patch(`/api/comments/${cid}`).send({ body: 'Edited' })).status).toBe(200);
+      expect((await request(app).delete(`/api/comments/${cid}`)).status).toBe(204);
+      expect((await request(app).delete(`/api/posts/${id}`)).status).toBe(204);
+      expect(await sql`SELECT id FROM posts WHERE id = ${id}`).toHaveLength(0);
+    } finally { transportDown = false; }
   });
 
 });

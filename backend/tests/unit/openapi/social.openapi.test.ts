@@ -17,6 +17,12 @@ describe('community OpenAPI contract', () => {
     expect(operation.security).toContainEqual({ bearer_auth: [] });
     expect(operation.responses['401']).toBeDefined();
   });
+  it('documents the authenticated realtime status route', () => {
+    const op = (openApiDocument.paths as Record<string, Record<string, any>>)['/api/social/realtime/status']?.get;
+    expect(op?.security).toContainEqual({ bearer_auth: [] });
+    expect(op.responses['200'].content['application/json'].schema.properties.fanout.enum).toEqual(['ready', 'degraded']);
+    expect(op.responses['401']).toBeDefined();
+  });
   it('documents all success responses and JSON errors', () => {
     const success = ['200', '200', '201', '200', '200', '204', '200', '201', '204', '200', '204', '200', '200', '200', '200', '201', '200', '200', '204', '200', '201', '200', '204'];
     operations.forEach(([path, method], index) => {

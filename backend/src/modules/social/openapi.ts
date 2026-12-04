@@ -42,6 +42,7 @@ export function registerSocialOpenApi(registry: OpenAPIRegistry) {
   const security = [{ bearer_auth: [] }];
   const tags = ['Community'];
 
+  registry.registerPath({ method: 'get', path: '/api/social/realtime/status', tags, security, description: 'Whether live events fan out across instances; degraded means local delivery only.', responses: { 401: common[401], 200: response('Fan-out status', z.object({ fanout: z.enum(['ready', 'degraded']) })) } });
   registry.registerPath({ method: 'get', path: '/api/groups', tags, security, description: 'Browse open groups ordered by creation time descending.', request: { query: groupQuery }, responses: { ...common, 200: response('Group page', page(group)) } });
   registry.registerPath({ method: 'get', path: '/api/me/groups', tags, security, description: 'List groups joined by the caller.', request: { query: groupQuery }, responses: { ...common, 200: response('Group page', page(group)) } });
   registry.registerPath({ method: 'post', path: '/api/groups', tags, security, description: 'Create a group; the caller becomes its owner.', request: { body: body(createGroup) }, responses: { ...common, 201: response('Created group', group) } });

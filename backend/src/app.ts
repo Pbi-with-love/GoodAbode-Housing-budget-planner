@@ -1,4 +1,4 @@
-import { publishSocial } from './modules/social/realtime.js';
+import { publishSocial, socialRealtimeStatusRouter } from './modules/social/realtime.js';
 import { createGroupsRouter } from './modules/social/groups.js';
 import { createPostsRouter } from './modules/social/posts.routes.js';
 import { DestinationSearch } from './modules/destination/destination-search.js';
@@ -93,6 +93,7 @@ const healthController = new HealthController(sql);
 
 // --- Routes ---
 app.use(createHealthRouter(healthController));
+app.use(socialRealtimeStatusRouter(authenticate));
 app.use(createDestinationRouter(destinationController, optionalAuth));
 app.use(createAuthRouter(authController, authenticate));
 app.use(createLocationRouter(locationController, authenticate));

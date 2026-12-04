@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { config } from './config.js';
 import { app, authService } from './app.js';
 import { sql } from './infrastructure/database.js';
-import { connectRedis } from './infrastructure/redis.js';
+import { connectRedis, redisClient } from './infrastructure/redis.js';
 import { startSessionCleanup } from './modules/auth/index.js';
 import { createEmbeddingService, startEmbeddingJob } from './modules/assistant/index.js';
 import { createServer } from 'node:http';
@@ -12,8 +12,8 @@ async function main(): Promise<void> {
   // Verify database connection
   await sql`SELECT 1`;
   console.log('PostgreSQL connected');
-  startSessionCleanup(authService);
-  startEmbeddingJob(
+  const sessionCleanup = startSessionCleanup(authService);
+  const embeddingJob = startEmbeddingJob(
     config.geminiApiKey && config.geminiEmbedModel
       ? createEmbeddingService(sql, {
           apiKey: config.geminiApiKey,
@@ -36,9 +36,21 @@ async function main(): Promise<void> {
     origins: (process.env.SOCIAL_SOCKET_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean),
     store: socialStore(sql), redisUrl: config.redisUrl,
     redisPrefix: process.env.SOCIAL_REDIS_PREFIX ?? 'social',
+    trustedProxies: (process.env.SOCIAL_TRUSTED_PROXY_IPS ?? '').split(',').map(ip => ip.trim()).filter(Boolean),
   });
-  app.get('/api/social/realtime/status', (_req, res) => res.json({ fanout: realtime.degraded ? 'degraded' : 'ready' }));
-  const shutdown = () => { void realtime.close().finally(() => server.close()); };
+  let stopping = false;
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    clearInterval(sessionCleanup);
+    if (embeddingJob) clearInterval(embeddingJob);
+    const deadline = setTimeout(() => process.exit(1), 10000);
+    void (async () => {
+      await realtime.close();
+      if (redisClient.isOpen) await redisClient.quit().catch(() => {});
+      await sql.end({ timeout: 5 });
+    })().then(() => { clearTimeout(deadline); process.exit(0); }, () => { clearTimeout(deadline); process.exit(1); });
+  };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
   server.listen(config.port, config.host, () => {
