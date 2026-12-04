@@ -40,4 +40,11 @@ describe("Navigation", () => {
     const header = screen.getByRole("banner");
     expect(header.className).not.toContain("site-header--scrolled");
   });
+
+  it("includes a Community link in main navigation", () => {
+    renderNavigation();
+
+    const link = screen.getByRole("link", { name: "Community" });
+    expect(link).toHaveAttribute("href", "/community");
+  });
 });
