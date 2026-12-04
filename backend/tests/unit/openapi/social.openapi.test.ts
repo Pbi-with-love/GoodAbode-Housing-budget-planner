@@ -36,6 +36,14 @@ describe('community OpenAPI contract', () => {
     expect(join.responses['200'].content['application/json'].schema).toBeDefined();
     expect((openApiDocument.paths['/api/groups/{groupId}/members/me'] as any).delete.responses['409']).toBeDefined();
   });
+  it('documents the conditional group read and a nullable creator', () => {
+    const op = (openApiDocument.paths as Record<string, Record<string, any>>)['/api/groups/{groupId}']!.get;
+    expect(op.parameters).toContainEqual(expect.objectContaining({ name: 'If-None-Match', in: 'header', required: false }));
+    expect(op.responses['200'].headers.ETag).toBeDefined();
+    expect(op.responses['304'].headers.ETag).toBeDefined();
+    expect(op.responses['304'].content).toBeUndefined();
+    expect((openApiDocument.components!.schemas as Record<string, any>).SocialGroup.properties.created_by).toMatchObject({ nullable: true });
+  });
   it('describes strict write bodies and path parameters', () => {
     const paths = openApiDocument.paths as Record<string, Record<string, any>>;
     const writes = [ ['/api/groups', 'post'], ['/api/groups/{groupId}', 'patch'], ['/api/groups/{groupId}/members/{userId}', 'patch'], ['/api/groups/{groupId}/owner', 'put'], ['/api/posts', 'post'], ['/api/posts/{postId}', 'patch'], ['/api/posts/{postId}/comments', 'post'], ['/api/comments/{commentId}', 'patch'] ];

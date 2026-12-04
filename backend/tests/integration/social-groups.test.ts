@@ -79,14 +79,29 @@ describe.skipIf(!url)('groups against disposable PostgreSQL', () => {
     const [a,b,c] = users as [string,string,string];
     const id = (await call(a).post('/api/groups').send({ name: 'Membership race' })).body.id;
     const base = `/api/groups/${id}`;
-    await call(b).put(`${base}/members/me`);
-    const results = await Promise.all([call(b).put(`${base}/members/me`), call(a).delete(`${base}/members/${b}`)]);
-    expect([200, 201]).toContain(results[0]!.status);
-    expect(results[1]!.status).toBe(204);
+    const before = events.length;
+    const [join, removal] = await Promise.all([call(b).put(`${base}/members/me`), call(a).delete(`${base}/members/${b}`)]);
+    expect(join.status).toBe(201);
+    // 204: join then removal, both committed. 404: removal ran first and found nobody, so only the join committed.
+    expect([204, 404]).toContain(removal.status);
+    const removed = removal.status === 204;
+    expect(await sql`SELECT role FROM group_members WHERE group_id = ${id} AND user_id = ${b}`).toHaveLength(removed ? 0 : 1);
+    expect(events).toHaveLength(before + (removed ? 2 : 1));
     const count = events.length;
     expect((await call(c).patch(base).send({ name: 'Forbidden' })).status).toBe(403);
     expect((await call(c).delete(`${base}/members/me`)).status).toBe(404);
     expect(events).toHaveLength(count);
+  });
+  it('lets a former owner who created a group be deleted, but not the current owner', async () => {
+    const creator = randomUUID(), successor = users[1]!;
+    await sql`INSERT INTO users VALUES (${creator}, 'Creator')`;
+    const id = (await call(creator).post('/api/groups').send({ name: 'Outlives creator' })).body.id;
+    const base = `/api/groups/${id}`;
+    await call(successor).put(`${base}/members/me`);
+    await expect(sql`DELETE FROM users WHERE id = ${creator}`).rejects.toMatchObject({ code: '23514' });
+    expect((await call(creator).put(`${base}/owner`).send({ user_id: successor })).status).toBe(200);
+    await sql`DELETE FROM users WHERE id = ${creator}`;
+    expect((await call(successor).get(base)).body).toMatchObject({ created_by: null, my_role: 'owner', member_count: 1 });
   });
   it('Express conditionally returns a fresh group representation', async () => {
     const [a,b] = users as [string,string,string];

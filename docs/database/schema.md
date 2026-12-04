@@ -5,7 +5,7 @@ The original housing schema was read from Supabase on 2026-11-11. The diagram is
 SQLx's bookkeeping table `_sqlx_migrations` is left out: it is a leftover from
 the earlier Rust backend and no application code reads it.
 
-The same diagram includes listing ownership and private chat from migrations 0003, 0008 and 0009. Migration [0010_social_media.sql](../../backend/migrations/0010_social_media.sql) defines `activity_groups`, `group_members`, `posts` and `post_comments`. The deletion and nullability notes below describe the original snapshot.
+The same diagram includes listing ownership and private chat from migrations 0003, 0008 and 0009. Migration [0010_social_media.sql](../../backend/migrations/0010_social_media.sql) defines `activity_groups`, `group_members`, `posts` and `post_comments`. The deletion and nullability notes below describe the original snapshot; the community tables are covered under [social_media v1](#social_media-v1-migration-0010).
 
 ```mermaid
 erDiagram
@@ -121,7 +121,7 @@ erDiagram
         timestamptz created_at
     }
 
-    %% social_media: listing conversations and community tables from migration 0010
+    %% listing ownership, private chat (0008, 0009) and community tables (0010)
     users |o..o{ housing_options : manages
     users ||..o{ message_conversations : participant_one
     users ||..o{ message_conversations : participant_two
@@ -129,7 +129,7 @@ erDiagram
     message_conversations ||..o{ private_messages : contains
     users ||..o{ private_messages : sends
 
-    users ||..o{ activity_groups : creates
+    users |o..o{ activity_groups : creates
     activity_groups ||--|{ group_members : has
     users ||--o{ group_members : joins
     users ||..o{ posts : writes
@@ -161,22 +161,22 @@ erDiagram
     }
     activity_groups {
         uuid id PK
-        uuid created_by FK
+        uuid created_by FK "nullable, ON DELETE SET NULL"
         text name
         text description "nullable"
         timestamptz created_at
         timestamptz updated_at
     }
     group_members {
-        uuid group_id PK, FK
-        uuid user_id PK, FK
+        uuid group_id PK, FK "ON DELETE CASCADE"
+        uuid user_id PK, FK "ON DELETE CASCADE"
         text role "CHECK owner, admin, member; at most one owner per group"
         timestamptz joined_at
         timestamptz updated_at "membership last changed"
     }
     posts {
         uuid id PK
-        uuid author_id FK
+        uuid author_id FK "ON DELETE CASCADE"
         uuid group_id FK "NULL for general feed, ON DELETE CASCADE"
         text title "nullable"
         text body
@@ -186,7 +186,7 @@ erDiagram
     post_comments {
         uuid id PK
         uuid post_id FK "ON DELETE CASCADE"
-        uuid author_id FK
+        uuid author_id FK "ON DELETE CASCADE"
         text body
         timestamptz created_at
         timestamptz updated_at
@@ -219,6 +219,7 @@ erDiagram
 ## social_media v1 (migration 0010)
 
 - **Private chat.** The ordered pair of participants and `context_key` identify a thread. Contacting a listing owner uses the listing context, so the same pair can discuss different listings separately.
-- **Groups.** Creating a group also creates its owner's membership in the same transaction. The composite primary key allows one membership per user per group. The migration enforces `CHECK (role IN ('owner', 'admin', 'member'))` and a partial unique index on `group_members (group_id) WHERE role = 'owner'`. A deferred trigger requires a successor by commit when an owner leaves. Demote the current owner and promote the successor in the same transaction. The creator reference is retained after transfers and prevents deleting the creator account while the group exists.
-- **Posts.** A user can publish an original blog post to the general feed or to one group they belong to. A group discussion starts with a post and continues in its comments.
-- **Comments.** Deleting a group cascades to its memberships, posts and their comments. The four tables use row-level security with backend-only access. The future read API must apply the parent post’s visibility to comments.
+- **Groups.** Creating a group also creates its owner's membership in the same transaction. The composite primary key allows one membership per user per group. The migration enforces `CHECK (role IN ('owner', 'admin', 'member'))` and a partial unique index on `group_members (group_id) WHERE role = 'owner'`. A deferred trigger requires a successor by commit when an owner leaves. Demote the current owner and promote the successor in the same transaction. `created_by` is kept after transfers and becomes `NULL` when the creator account is deleted. A current owner's account cannot be deleted: its membership cascades and the deferred trigger rejects the commit until ownership is transferred or the group is deleted.
+- **Posts.** A user can publish an original blog post to the general feed or to one group they belong to. A trigger checks that membership when the post is written; leaving the group later keeps the post. A group discussion starts with a post and continues in its comments.
+- **Comments.** Deleting a group cascades to its memberships, posts and their comments. The four tables use row-level security with backend-only access. Deleting a user also deletes their memberships, posts (with every comment on them) and comments. Triggers set `updated_at` on every update of the four tables.
+- **Indexes.** `posts (group_id, created_at DESC, id DESC)`, `posts (author_id, created_at DESC, id DESC)`, `post_comments (post_id, created_at, id)`, `post_comments (author_id)`, `group_members (user_id)` and the partial unique owner index.

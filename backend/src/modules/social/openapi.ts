@@ -7,7 +7,7 @@ export function registerSocialOpenApi(registry: OpenAPIRegistry) {
   const timestamp = z.string().datetime({ offset: true });
   const role = z.enum(['owner', 'admin', 'member']);
   const group = registry.register('SocialGroup', z.object({
-    id: uuid, created_by: uuid, name: z.string(), description: z.string().nullable(),
+    id: uuid, created_by: uuid.nullable(), name: z.string(), description: z.string().nullable(),
     created_at: timestamp, updated_at: timestamp, member_count: z.number().int().nonnegative(), my_role: role.nullable(),
   }));
   const membership = registry.register('SocialMembership', z.object({
@@ -46,7 +46,8 @@ export function registerSocialOpenApi(registry: OpenAPIRegistry) {
   registry.registerPath({ method: 'get', path: '/api/groups', tags, security, description: 'Browse open groups ordered by creation time descending.', request: { query: groupQuery }, responses: { ...common, 200: response('Group page', page(group)) } });
   registry.registerPath({ method: 'get', path: '/api/me/groups', tags, security, description: 'List groups joined by the caller.', request: { query: groupQuery }, responses: { ...common, 200: response('Group page', page(group)) } });
   registry.registerPath({ method: 'post', path: '/api/groups', tags, security, description: 'Create a group; the caller becomes its owner.', request: { body: body(createGroup) }, responses: { ...common, 201: response('Created group', group) } });
-  registry.registerPath({ method: 'get', path: '/api/groups/{groupId}', tags, security, request: { params: groupParams }, responses: { ...common, ...missing, 200: response('Group details', group) } });
+  const etag = { headers: z.object({ ETag: z.string().describe('Validator for this viewer’s representation of the group.') }) };
+  registry.registerPath({ method: 'get', path: '/api/groups/{groupId}', tags, security, request: { params: groupParams, headers: z.object({ 'If-None-Match': z.string().optional().describe('ETag from an earlier response.') }) }, responses: { ...common, ...missing, 200: { ...response('Group details', group), ...etag }, 304: { description: 'The group is unchanged for this viewer', ...etag } } });
   registry.registerPath({ method: 'patch', path: '/api/groups/{groupId}', tags, security, description: 'Only a group owner or admin may edit.', request: { params: groupParams, body: body(editGroup) }, responses: { ...common, ...forbidden, ...missing, 200: response('Updated group', group) } });
   registry.registerPath({ method: 'delete', path: '/api/groups/{groupId}', tags, security, description: 'Only the owner may delete; memberships, posts and comments are also deleted.', request: { params: groupParams }, responses: { ...common, ...forbidden, ...missing, 204: { description: 'Group deleted' } } });
   registry.registerPath({ method: 'get', path: '/api/groups/{groupId}/members', tags, security, description: 'List members in join order.', request: { params: groupParams, query: z.object(pagination) }, responses: { ...common, ...missing, 200: response('Member page', page(member)) } });

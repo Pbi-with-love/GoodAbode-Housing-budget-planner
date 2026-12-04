@@ -3,7 +3,7 @@ BEGIN;
 
 CREATE TABLE IF NOT EXISTS activity_groups (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  created_by uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  created_by uuid REFERENCES users(id) ON DELETE SET NULL,
   name text NOT NULL CHECK (btrim(name) <> ''),
   description text,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS group_members (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS group_members_one_owner_idx
   ON group_members(group_id) WHERE role = 'owner';
+CREATE INDEX IF NOT EXISTS group_members_user_idx ON group_members(user_id);
 
 CREATE TABLE IF NOT EXISTS posts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS posts (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS posts_group_feed_idx ON posts(group_id, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS posts_author_feed_idx ON posts(author_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS post_comments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -41,6 +43,7 @@ CREATE TABLE IF NOT EXISTS post_comments (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS post_comments_post_idx ON post_comments(post_id, created_at, id);
+CREATE INDEX IF NOT EXISTS post_comments_author_idx ON post_comments(author_id);
 
 CREATE OR REPLACE FUNCTION social_create_owner() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
