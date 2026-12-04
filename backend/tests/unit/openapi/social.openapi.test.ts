@@ -17,4 +17,50 @@ describe('community OpenAPI contract', () => {
     expect(operation.security).toContainEqual({ bearer_auth: [] });
     expect(operation.responses['401']).toBeDefined();
   });
+  it('documents all success responses and JSON errors', () => {
+    const success = ['200', '200', '201', '200', '200', '204', '200', '201', '204', '200', '204', '200', '200', '200', '200', '201', '200', '200', '204', '200', '201', '200', '204'];
+    operations.forEach(([path, method], index) => {
+      const op = (openApiDocument.paths as Record<string, Record<string, any>>)[path]![method];
+      expect(op.responses[success[index]!], `${method} ${path}`).toBeDefined();
+      expect(op.responses['400'].content['application/json'].schema).toBeDefined();
+      expect(op.responses['401'].content['application/json'].schema).toBeDefined();
+      if (success[index] !== '204') expect(op.responses[success[index]!].content['application/json'].schema).toBeDefined();
+    });
+    const join = (openApiDocument.paths['/api/groups/{groupId}/members/me'] as any).put;
+    expect(join.responses['200'].content['application/json'].schema).toBeDefined();
+    expect((openApiDocument.paths['/api/groups/{groupId}/members/me'] as any).delete.responses['409']).toBeDefined();
+  });
+  it('describes strict write bodies and path parameters', () => {
+    const paths = openApiDocument.paths as Record<string, Record<string, any>>;
+    const writes = [ ['/api/groups', 'post'], ['/api/groups/{groupId}', 'patch'], ['/api/groups/{groupId}/members/{userId}', 'patch'], ['/api/groups/{groupId}/owner', 'put'], ['/api/posts', 'post'], ['/api/posts/{postId}', 'patch'], ['/api/posts/{postId}/comments', 'post'], ['/api/comments/{commentId}', 'patch'] ];
+    for (const [path, method] of writes) {
+      const op = paths[path!]![method!];
+      expect(op.requestBody.required).toBe(true);
+      expect(op.requestBody.content['application/json'].schema.additionalProperties).toBe(false);
+    }
+    for (const [path, method] of operations) {
+      const op = paths[path]![method];
+      for (const [, param] of path.matchAll(/\{([^}]+)\}/g)) expect(op.parameters).toContainEqual(expect.objectContaining({ name: param, in: 'path', required: true, schema: expect.objectContaining({ format: 'uuid' }) }));
+    }
+  });
+  it('describes paging and resource fields', () => {
+    const paths = openApiDocument.paths as Record<string, Record<string, any>>;
+    expect(paths['/api/posts']!.get.parameters.map((p: any) => p.name)).toEqual(expect.arrayContaining(['before', 'limit']));
+    expect(paths['/api/posts/{postId}/comments']!.get.parameters.map((p: any) => p.name)).toEqual(expect.arrayContaining(['after', 'limit']));
+    expect(paths['/api/groups']!.get.parameters.map((p: any) => p.name)).toEqual(expect.arrayContaining(['page', 'page_size', 'q']));
+    const schemas = openApiDocument.components!.schemas as Record<string, any>;
+    expect(schemas.SocialGroup.required).toEqual(expect.arrayContaining(['id', 'created_by', 'name', 'description', 'created_at', 'updated_at', 'member_count', 'my_role']));
+    expect(schemas.SocialPost.required).toEqual(expect.arrayContaining(['id', 'group_id', 'author', 'title', 'body', 'comment_count', 'created_at', 'updated_at']));
+    expect(schemas.SocialComment.required).toEqual(expect.arrayContaining(['id', 'post_id', 'author', 'body', 'created_at', 'updated_at']));
+  });
+  it('describes listing-only, legacy and direct messaging forms and errors', () => {
+    const op = (openApiDocument.paths['/api/messages/conversations'] as any).post;
+    const variants = op.requestBody.content['application/json'].schema.anyOf;
+    expect(variants.map((v: any) => v.required.sort().join(','))).toEqual(expect.arrayContaining(['listing_id', 'listing_id,recipient_id', 'listing_id,recipient_email', 'recipient_id', 'recipient_email']));
+    expect(variants.every((v: any) => v.additionalProperties === false)).toBe(true);
+    expect(op.responses['400'].description).toContain('recipient_mismatch');
+    expect(op.responses['404']).toBeDefined();
+    expect(op.responses['409'].description).toContain('listing_owner_missing');
+    expect(op.security).toContainEqual({ bearer_auth: [] });
+  });
 });
