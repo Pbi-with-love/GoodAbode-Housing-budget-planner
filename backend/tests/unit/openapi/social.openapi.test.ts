@@ -102,6 +102,18 @@ describe('community OpenAPI contract', () => {
     expect(schemas.SocialReactionKey.enum).toEqual(['like', 'love', 'haha', 'wow', 'sad']);
     expect(schemas.SocialPostImage.required).toEqual(expect.arrayContaining(['id', 'urls', 'width', 'height', 'display_order']));
   });
+  it('adds preview_comments to list posts only', () => {
+    const paths = openApiDocument.paths as Record<string, Record<string, any>>;
+    const schemas = openApiDocument.components!.schemas as Record<string, any>;
+    const ok = (path: string) => paths[path]!.get.responses['200'].content['application/json'].schema;
+    for (const path of ['/api/posts', '/api/groups/{groupId}/posts', '/api/me/posts']) expect(ok(path).properties.items.items.$ref).toBe('#/components/schemas/SocialListPost');
+    expect(ok('/api/posts/{postId}').$ref).toBe('#/components/schemas/SocialPost');
+    expect(schemas.SocialPost.properties).not.toHaveProperty('preview_comments');
+    const list = JSON.stringify(schemas.SocialListPost);
+    expect(list).toContain('"preview_comments"');
+    expect(list).toContain('"maxItems":2');
+    expect(list).toContain('#/components/schemas/SocialComment');
+  });
   it('describes listing-only, legacy and direct messaging forms and errors', () => {
     const op = (openApiDocument.paths['/api/messages/conversations'] as any).post;
     const variants = op.requestBody.content['application/json'].schema.anyOf;
