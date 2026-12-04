@@ -110,3 +110,25 @@ it('hides a conversation for the authenticated participant only', async () => {
   await withToken(request(t.app).delete(`/api/messages/conversations/${ID}`)).expect(404);
   await withToken(request(t.app).delete('/api/messages/conversations/invalid')).expect(400);
 });
+
+describe('listing-only inquiry contract', () => {
+  it('resolves the visible listing owner without a recipient in the request', async () => {
+    const t = setup();
+    await withToken(request(t.app).post('/api/messages/conversations')).send({ listing_id: CLIENT }).expect(201);
+    expect(t.housing.getVisible).toHaveBeenCalledWith(CLIENT, actor);
+    expect(t.repository.start).toHaveBeenCalledWith(A, B, expect.objectContaining({ id: CLIENT }));
+  });
+  it('reports a visible listing with no owner', async () => {
+    const t = setup(); t.housing.getVisible.mockResolvedValueOnce({ id: CLIENT, name: 'Home', owner: null } as never);
+    const res = await withToken(request(t.app).post('/api/messages/conversations')).send({ listing_id: CLIENT }).expect(409);
+    expect(res.body.code).toBe('listing_owner_missing');
+  });
+  it('reports self inquiry and legacy recipient mismatch distinctly', async () => {
+    const t = setup(); t.housing.getVisible.mockResolvedValueOnce({ id: CLIENT, name: 'Home', owner: { id: A } });
+    const self = await withToken(request(t.app).post('/api/messages/conversations')).send({ listing_id: CLIENT }).expect(400);
+    expect(self.body.code).toBe('self_inquiry');
+    t.repository.recipient.mockResolvedValueOnce({ id: A, name: 'Tenant' });
+    const mismatch = await withToken(request(t.app).post('/api/messages/conversations')).send({ listing_id: CLIENT, recipient_id: A }).expect(400);
+    expect(mismatch.body.code).toBe('recipient_mismatch');
+  });
+});
