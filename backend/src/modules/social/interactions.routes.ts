@@ -8,13 +8,17 @@ import { requiredUuid } from '../../shared/query.js';
 import { toListingImage, type ImageRecord } from '../housing/housing.model.js';
 import { processImage, saveVariants, type StorageDriver } from '../media/index.js';
 import type { SocialPublish } from './events.js';
-import { MAX_IMAGES_PER_POST, REACTION_KEYS, removePostImageFiles } from './post-media.js';
+import { MAX_IMAGES_PER_POST, removePostImageFiles } from './post-media.js';
 import { actor, comment, lockGroup, membership, post, rooms, type Db, type Row } from './posts.routes.js';
+import { REACTION_KEYS, removeReaction, setReaction } from './reactions.js';
 
 const reactionInput = z.object({ reaction: z.enum(REACTION_KEYS) }).strict();
 const orderInput = z.object({ image_ids: z.array(z.string().uuid()).max(MAX_IMAGES_PER_POST) }).strict();
 const postId = (req: Request) => requiredUuid(req.params.postId, 'Post ID');
 const commentId = (req: Request) => requiredUuid(req.params.commentId, 'Comment ID');
+function reactionBody(req: Request) {
+  const input = reactionInput.safeParse(req.body); if (!input.success) throw AppError.badRequest('Invalid request body.'); return input.data.reaction;
+}
 const noPost = () => AppError.notFound('Post was not found.');
 const noComment = () => AppError.notFound('Comment was not found.');
 
@@ -57,54 +61,49 @@ export function createInteractionsRouter(sql: postgres.Sql, authenticate: Reques
   const router = Router();
   // Notifications are best-effort hints; a transport failure cannot undo a commit.
   const emit: SocialPublish = (targets, event) => { try { publish(targets, event); } catch { /* committed write remains successful */ } };
-  const likeChanged = (id: string, group: string | null) => emit([`post:${id}`], { resource: 'post', action: 'updated', id, group_id: group });
-  const reactionChanged = (id: string, parent: string, group: string | null) => emit([`post:${parent}`], { resource: 'comment', action: 'updated', id, post_id: parent, group_id: group });
+  const postReactionChanged = (id: string, group: string | null) => emit([`post:${id}`], { resource: 'post', action: 'updated', id, group_id: group });
+  const commentReactionChanged = (id: string, parent: string, group: string | null) => emit([`post:${parent}`], { resource: 'comment', action: 'updated', id, post_id: parent, group_id: group });
   const imagesChanged = (id: string, p: { group: string | null; author: string }) => emit(rooms(p.group, id, p.author), { resource: 'post', action: 'updated', id, group_id: p.group });
 
-  router.put('/api/posts/:postId/like', authenticate, async (req, res) => {
-    const id = postId(req), user = actor(req);
+  router.put('/api/posts/:postId/reaction', authenticate, async (req, res) => {
+    const id = postId(req), user = actor(req), reaction = reactionBody(req);
     const result = await sql.begin(async db => {
       const p = await holdPost(db, id, user);
       if (!p.member) throw AppError.forbidden('Group membership is required.');
-      const added = await db`INSERT INTO post_likes (post_id, user_id) VALUES (${id}, ${user}) ON CONFLICT DO NOTHING RETURNING 1`;
-      return { item: await post(db, storage, id, user), group: p.group, changed: added.length > 0 };
+      const changed = await setReaction(db, 'post', id, user, reaction);
+      return { item: await post(db, storage, id, user), group: p.group, changed };
     });
-    if (result.changed) likeChanged(id, result.group);
+    if (result.changed) postReactionChanged(id, result.group);
     res.json(result.item);
   });
-  router.delete('/api/posts/:postId/like', authenticate, async (req, res) => {
+  router.delete('/api/posts/:postId/reaction', authenticate, async (req, res) => {
     const id = postId(req), user = actor(req);
     const result = await sql.begin(async db => {
       const p = await holdPost(db, id, user);
-      const removed = await db`DELETE FROM post_likes WHERE post_id = ${id} AND user_id = ${user} RETURNING 1`;
-      return { group: p.group, changed: removed.length > 0 };
+      return { group: p.group, changed: await removeReaction(db, 'post', id, user) };
     });
-    if (result.changed) likeChanged(id, result.group);
+    if (result.changed) postReactionChanged(id, result.group);
     res.status(204).send();
   });
 
   router.put('/api/comments/:commentId/reaction', authenticate, async (req, res) => {
-    const id = commentId(req), user = actor(req), input = reactionInput.safeParse(req.body);
-    if (!input.success) throw AppError.badRequest('Invalid request body.');
+    const id = commentId(req), user = actor(req), reaction = reactionBody(req);
     const result = await sql.begin(async db => {
       const c = await holdComment(db, id, user);
       if (!c.member) throw AppError.forbidden('Group membership is required.');
-      const written = await db`INSERT INTO comment_reactions (comment_id, user_id, reaction) VALUES (${id}, ${user}, ${input.data.reaction})
-        ON CONFLICT (comment_id, user_id) DO UPDATE SET reaction = EXCLUDED.reaction
-        WHERE comment_reactions.reaction IS DISTINCT FROM EXCLUDED.reaction RETURNING 1`;
-      return { item: await comment(db, id, user), parent: c, changed: written.length > 0 };
+      const changed = await setReaction(db, 'comment', id, user, reaction);
+      return { item: await comment(db, id, user), parent: c, changed };
     });
-    if (result.changed) reactionChanged(id, result.parent.post, result.parent.group);
+    if (result.changed) commentReactionChanged(id, result.parent.post, result.parent.group);
     res.json(result.item);
   });
   router.delete('/api/comments/:commentId/reaction', authenticate, async (req, res) => {
     const id = commentId(req), user = actor(req);
     const result = await sql.begin(async db => {
       const c = await holdComment(db, id, user);
-      const removed = await db`DELETE FROM comment_reactions WHERE comment_id = ${id} AND user_id = ${user} RETURNING 1`;
-      return { parent: c, changed: removed.length > 0 };
+      return { parent: c, changed: await removeReaction(db, 'comment', id, user) };
     });
-    if (result.changed) reactionChanged(id, result.parent.post, result.parent.group);
+    if (result.changed) commentReactionChanged(id, result.parent.post, result.parent.group);
     res.status(204).send();
   });
 

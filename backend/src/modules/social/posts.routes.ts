@@ -8,6 +8,7 @@ import { toListingImage, type ImageRecord } from '../housing/housing.model.js';
 import type { StorageDriver } from '../media/index.js';
 import type { SocialPublish } from './events.js';
 import { removePostImageFiles } from './post-media.js';
+import { reactionFields } from './reactions.js';
 
 export type Db = postgres.Sql | postgres.TransactionSql;
 export type Row = Record<string, any>;
@@ -41,15 +42,12 @@ const time = (db: Db) => db`to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD
 // Viewer-dependent fields use subqueries, so every list stays one query per page.
 const postFields = (db: Db, viewer: string) => db`p.id, p.group_id, json_build_object('id', u.id, 'name', u.name) author, p.title, p.body,
   (SELECT count(*)::int FROM post_comments c WHERE c.post_id = p.id) comment_count, p.created_at, p.updated_at,
-  (SELECT count(*)::int FROM post_likes l WHERE l.post_id = p.id) like_count,
-  EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ${viewer}) liked_by_me,
+  ${reactionFields(db, 'post', viewer)},
   COALESCE((SELECT json_agg(json_build_object('id', i.id, 'storage_key', i.storage_key, 'width', i.width,
     'height', i.height, 'display_order', i.display_order) ORDER BY i.display_order)
     FROM post_images i WHERE i.post_id = p.id), '[]') images`;
 const commentFields = (db: Db, viewer: string) => db`c.id, c.post_id, json_build_object('id', u.id, 'name', u.name) author, c.body, c.created_at, c.updated_at,
-  COALESCE((SELECT json_object_agg(s.reaction, s.n) FROM (SELECT reaction, count(*)::int n FROM comment_reactions r
-    WHERE r.comment_id = c.id GROUP BY reaction) s), '{}') reactions,
-  (SELECT reaction FROM comment_reactions r WHERE r.comment_id = c.id AND r.user_id = ${viewer}) my_reaction`;
+  ${reactionFields(db, 'comment', viewer)}`;
 const withImages = (storage: StorageDriver) => (row: Row): Row => ({ ...row, images: (row.images as ImageRecord[]).map(i => toListingImage(storage, i)) });
 export async function post(db: Db, storage: StorageDriver, id: string, viewer: string): Promise<Row> {
   const [row] = await db<Row[]>`SELECT ${postFields(db, viewer)} FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ${id}`;
