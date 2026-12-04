@@ -1,0 +1,90 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import express from 'express';
+import postgres from 'postgres';
+import request from 'supertest';
+import { createGroupsRouter } from '../../src/modules/social/groups.js';
+import { AppError } from '../../src/shared/errors.js';
+
+const url = process.env.SOCIAL_TEST_DATABASE_URL;
+describe.skipIf(!url)('groups against disposable PostgreSQL', () => {
+  const schema = `social_groups_${randomUUID().replaceAll('-', '')}`;
+  const sql = postgres(url ?? 'postgres://unused', { max: 8, connection: { search_path: schema } });
+  const users = [randomUUID(), randomUUID(), randomUUID()];
+  const events: unknown[] = [];
+  const app = express();
+  app.use(express.json());
+  app.use(createGroupsRouter(sql, (req, res, next) => {
+    const id = req.header('x-user');
+    if (!id) return res.status(401).end();
+    (req as any).user = { id }; next();
+  }, (rooms, event) => { events.push({ rooms, event }); }));
+  app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (err instanceof AppError) return res.status(err.statusCode).json(err.toJSON());
+    res.status(500).json({ error: err.message });
+  });
+  const call = (user: string) => ({ get: (path: string) => request(app).get(path).set('x-user', user), post: (path: string) => request(app).post(path).set('x-user', user), put: (path: string) => request(app).put(path).set('x-user', user), patch: (path: string) => request(app).patch(path).set('x-user', user), delete: (path: string) => request(app).delete(path).set('x-user', user) });
+  beforeAll(async () => {
+    await sql.unsafe(`CREATE SCHEMA ${schema}`);
+    await sql`CREATE TABLE users (id uuid PRIMARY KEY, name text NOT NULL)`;
+    const setup = postgres(url!, { max: 1, connection: { search_path: schema } });
+    try { await setup.unsafe(await readFile(new URL('../../migrations/0010_social_media.sql', import.meta.url), 'utf8')); }
+    finally { await setup.end(); }
+    for (const id of users) await sql`INSERT INTO users VALUES (${id}, ${id})`;
+  });
+  afterAll(async () => { await sql.unsafe(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await sql.end(); });
+  it('covers membership permissions, retries, transfer and deletion', async () => {
+    const [a,b,c] = users as [string,string,string];
+    expect((await request(app).get('/api/groups')).status).toBe(401);
+    expect((await call(a).post('/api/groups').send({ name: '  ' })).status).toBe(400);
+    expect((await call(a).post('/api/groups').send({ name: 'x', unknown: true })).status).toBe(400);
+    const created = await call(a).post('/api/groups').send({ name: 'Group', description: 'Hello' });
+    expect(created.status).toBe(201); expect(created.body).toMatchObject({ name: 'Group', member_count: 1, my_role: 'owner' });
+    const id = created.body.id, base = `/api/groups/${id}`;
+    expect((await call(b).get(base)).body.my_role).toBeNull();
+    expect((await call(b).get('/api/groups?q=rou')).body.total).toBe(1);
+    expect((await call(a).get('/api/me/groups')).body.items[0].my_role).toBe('owner');
+    expect((await call(b).patch(base).send({ name: 'No' })).status).toBe(403);
+    expect((await call(a).patch(base).send({})).status).toBe(400);
+    expect((await call(a).patch(base).send({ name: 'New' })).body.name).toBe('New');
+    expect((await call(b).put(`${base}/members/me`)).status).toBe(201);
+    expect((await call(b).put(`${base}/members/me`)).status).toBe(200);
+    expect((await call(c).put(`${base}/members/me`)).status).toBe(201);
+    expect((await call(a).get(`${base}/members`)).body.total).toBe(3);
+    expect((await call(a).delete(`${base}/members/me`)).status).toBe(409);
+    expect((await call(a).patch(`${base}/members/${a}`).send({ role: 'member' })).status).toBe(409);
+    expect((await call(a).patch(`${base}/members/${b}`).send({ role: 'admin' })).status).toBe(200);
+    expect((await call(b).delete(`${base}/members/${a}`)).status).toBe(403);
+    expect((await call(b).delete(`${base}/members/${c}`)).status).toBe(204);
+    expect((await call(a).put(`${base}/owner`).send({ user_id: b })).status).toBe(200);
+    const count = events.length;
+    expect((await call(a).put(`${base}/owner`).send({ user_id: b })).status).toBe(200);
+    expect(events).toHaveLength(count);
+    expect((await call(a).delete(base)).status).toBe(403);
+    expect((await call(b).delete(base)).status).toBe(204);
+    expect((await call(a).get(base)).status).toBe(404);
+  });
+  it('serializes competing transfers and preserves one owner', async () => {
+    const [a,b,c] = users as [string,string,string];
+    const id = (await call(a).post('/api/groups').send({ name: 'Race' })).body.id;
+    const base = `/api/groups/${id}`;
+    await Promise.all([call(b).put(`${base}/members/me`), call(c).put(`${base}/members/me`)]);
+    const results = await Promise.all([call(a).put(`${base}/owner`).send({ user_id: b }), call(a).put(`${base}/owner`).send({ user_id: c })]);
+    expect(results.map(r => r.status).sort()).toEqual([200,403]);
+    const owners = await sql`SELECT user_id FROM group_members WHERE group_id = ${id} AND role = 'owner'`;
+    expect(owners).toHaveLength(1);
+  });
+  it('serializes join against removal and never publishes rejected changes', async () => {
+    const [a,b,c] = users as [string,string,string];
+    const id = (await call(a).post('/api/groups').send({ name: 'Membership race' })).body.id;
+    const base = `/api/groups/${id}`;
+    await call(b).put(`${base}/members/me`);
+    const results = await Promise.all([call(b).put(`${base}/members/me`), call(a).delete(`${base}/members/${b}`)]);
+    expect([200, 201]).toContain(results[0]!.status);
+    expect(results[1]!.status).toBe(204);
+    const count = events.length;
+    expect((await call(c).patch(base).send({ name: 'Forbidden' })).status).toBe(403);
+    expect((await call(c).delete(`${base}/members/me`)).status).toBe(404);
+    expect(events).toHaveLength(count);
+  });
+});
