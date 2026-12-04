@@ -2,7 +2,7 @@
 
 Implementation spec for review. It extends the [community contract](../API-PLAN-02.md#10-community-api-contract-social_media-v1) and the [image pipeline](../API-PLAN-02.md#7-images-stored-on-the-vm). It follows the realtime contract in [social-media-backend.md](social-media-backend.md). All storage goes into one new migration, `backend/migrations/0011_social_interactions.sql`. Migration 0010 stays unchanged.
 
-Out of scope: likes or images on comments, "who liked" lists, image drafts uploaded before the post exists, image-only posts (see open questions), and media backups (VM ops).
+Out of scope: likes or images on comments, "who liked" lists, image drafts uploaded before the post exists, image-only posts (see Decisions), and media backups (VM ops).
 
 ## Decisions and reasoning
 
@@ -31,7 +31,7 @@ CREATE INDEX IF NOT EXISTS post_likes_user_idx ON post_likes(user_id);   -- user
 CREATE TABLE IF NOT EXISTS comment_reactions (
   comment_id uuid NOT NULL REFERENCES post_comments(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  reaction text NOT NULL CHECK (reaction IN ('like','love','haha','wow','sad','angry')), -- final set: open question 1
+  reaction text NOT NULL CHECK (reaction IN ('like','love','haha','wow','sad')), -- user decision 1
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (comment_id, user_id)
 );
@@ -90,7 +90,7 @@ Every route requires a bearer session (missing or expired → `401`). A malforme
 | `PUT /api/posts/:postId/images/order` | `{image_ids: uuid[]}`, each image exactly once, at most `MAX_IMAGES_PER_POST` | `200` PostImage[] | `400 invalid_image_order` · `403` · `404` |
 
 - The like PUT returns `200` both when it creates a like and when the like already existed. The response is the post, not a like resource. The DELETEs keep the "deletes return 204" convention, and the client already knows the resulting state.
-- `MAX_IMAGES_PER_POST = 4` (open question 3) and the 10 MB size limit come from `MAX_IMAGE_BYTES`. Image routes run `authenticate`, then a cheap pre-check (post exists, caller is author, member if a group post), then `multipartBody`. Non-authors never upload 10 MB. The insert transaction rechecks everything under the lock.
+- `MAX_IMAGES_PER_POST = 4` (user decision 3) and the 10 MB size limit come from `MAX_IMAGE_BYTES`. Image routes run `authenticate`, then a cheap pre-check (post exists, caller is author, member if a group post), then `multipartBody`. Non-authors never upload 10 MB. The insert transaction rechecks everything under the lock.
 - The upload flow copies `HousingService.uploadImage`: `processImage`, generate `imageId`, `saveVariants`, then the insert transaction. On `404`, `409` or any error it calls `deleteVariants` before rethrowing.
 
 ## Authorization matrix
@@ -125,7 +125,7 @@ Feed cards are not notified of likes from other users, as already decided. Their
 
 ## OpenAPI (`social/openapi.ts`)
 
-- Add `like_count`, `liked_by_me` and `images` to `SocialPost`. Register `SocialPostImage`. Register `SocialReactionKey` as `z.enum([...])` and add `reactions` (`z.record(key, int)`) and `my_reaction` (nullable key) to `SocialComment`.
+- Add `like_count`, `liked_by_me` and `images` to `SocialPost`. Register `SocialPostImage`. Register `SocialReactionKey` as `z.enum(['like','love','haha','wow','sad'])` and add `reactions` (`z.record(key, int)`) and `my_reaction` (nullable key) to `SocialComment`.
 - Register the 7 paths in the table above with their 400, 401, 403, 404, 409, 413 and 415 responses. The upload body is `multipart/form-data` with `file: binary`, as in API-PLAN §7. Add `409`, `413` and `415` error helpers next to `conflict`.
 
 ## Changes to existing code (needs this approval; everything else is new files)
@@ -143,7 +143,7 @@ Production is live, so every edit to existing code is listed here. All are addit
 
 - **`lib/social.ts`**: add `ReactionKey`, `PostImage` and the new fields. `isSocialPost` and `isSocialComment` require them; frontend and backend deploy together through compose. **`socialService.ts`**: add `likePost`, `unlikePost`, `setCommentReaction`, `removeCommentReaction`, `uploadPostImage` (FormData with field `file`, as in `uploadListingPhoto`), `deletePostImage` and `reorderPostImages`.
 - **`PostLikeButton`** (feed card and detail): `aria-pressed`, a count, optimistic ±1 and the serialization rule above. On error, revert and show an inline `role="alert"` message. Replace post state with the PUT response.
-- **`CommentReactions`** (detail, per comment): a summary showing the top 3 emoji and the total, plus a "React" button. The button opens a picker menu with keyboard and Escape support, where each emoji has an `aria-label` such as "Love". Choosing the current reaction removes it, choosing another replaces it. Updates are optimistic: adjust the summary, then replace the comment with the PUT response, or keep the optimistic state after a 204.
+- **`CommentReactions`** (detail, per comment): a summary showing the top 3 emoji and the total, plus a "React" button. The button opens a picker menu with keyboard and Escape support, with exactly five options (👍 like, ❤️ love, 😆 haha, 😮 wow, 😢 sad), each with an `aria-label` such as "Love". Choosing the current reaction removes it, choosing another replaces it. Updates are optimistic: adjust the summary, then replace the comment with the PUT response, or keep the optimistic state after a 204.
 - **Composer (create post)**: pick up to 4 files (`accept="image/jpeg,image/png,image/webp,image/heic"`). Reject files over 10 MB and any extra file on the client. Show previews from `URL.createObjectURL` and revoke them on unmount. On submit, `createPost`, then upload the files one after another. If some fail, keep the post and show "Post published; N photo(s) failed to upload" with a link to edit the post.
 - **Edit post**: a `PostImagesEditor` modelled on `ListingPhotos`, with add, delete (via `CommunityConfirmDialog`) and "Move first" (reorder).
 - **`PostImageGallery`**: the feed shows up to 4 `thumb`/`medium` images in a grid, using `srcset` thumb/medium/large, `width`/`height` to avoid layout shift, `loading="lazy"` and alt text "Photo n of m". The detail view shows `medium` images, each linking to `large`.
@@ -184,9 +184,9 @@ Production is live, so every edit to existing code is listed here. All are addit
 6. **Migration 0011** is additive, so the old backend ignores it. Apply it before the new backend starts. Applying it to the shared Supabase DB is the user's decision and the user's action.
 7. **Backups**: nightly off-VM `restic`/`rsync` of the `media` volume's mountpoint is VM ops work and is not part of this feature.
 
-## Open questions (user's choice)
+## Decisions (user, 2026-12-05)
 
-1. **Reaction set.** Recommendation: `like 👍, love ❤️, haha 😆, wow 😮, sad 😢, angry 😡`. These are the familiar Facebook six, which fits "thả react". The set lives in the 0011 `CHECK` constraint, so changing it later needs a migration.
-2. **Should post likes become reactions too, for consistency?** Recommendation: no. Keep the single like as decided. The tables are separate, so converting later is a contained migration.
-3. **Maximum images per post.** Recommendation: 4. That fits a 2×2 feed grid and keeps the disk cost per post at about 4 × 3 variants.
-4. **Image-only posts (empty body).** Recommendation: not now. It would require changing 0010's `body` CHECK and the validation of the live POST /api/posts.
+1. **Reaction set: five kinds**: `like 👍, love ❤️, haha 😆, wow 😮, sad 😢`. There is no `angry`. The same five keys appear in the 0011 `CHECK` constraint, the OpenAPI `SocialReactionKey` enum, the frontend `ReactionKey` type and the picker. Changing the set later needs a new migration.
+2. **Post likes stay a plain like.** Reactions exist only on comments: `post_likes` for posts, `comment_reactions` for comments.
+3. **At most 4 images per post** (`MAX_IMAGES_PER_POST = 4`). The 5th upload returns `409 image_limit`.
+4. **No image-only posts for now.** `body` stays required, and 0010's `CHECK` and the POST /api/posts validation stay unchanged.
