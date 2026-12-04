@@ -42,6 +42,11 @@ async function group(db: DB, id: string, user: string) {
 
 export function createGroupsRouter(sql: postgres.Sql, authenticate: RequestHandler, publish: SocialPublish): Router {
   const router = Router();
+  // Default all reads, including authentication and lookup errors, to no-store.
+  router.use(['/api/groups', '/api/me/groups'], (req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD') res.set('Cache-Control', 'private, no-store');
+    next();
+  });
   router.use(['/api/groups', '/api/me/groups'], authenticate);
   // Notifications are best-effort hints; a transport failure cannot undo a commit.
   const emit = (rooms: string[], event: Parameters<SocialPublish>[1]) => { try { publish([...new Set(rooms)], event); } catch { /* committed write remains successful */ } };
@@ -72,7 +77,13 @@ export function createGroupsRouter(sql: postgres.Sql, authenticate: RequestHandl
     emit(room(result!.id, [user]), { resource: 'group', action: 'created', id: result!.id });
     res.status(201).json(result);
   });
-  router.get('/api/groups/:groupId', async (req, res) => { res.json(await group(sql, groupId(req), actor(req))); });
+  router.get('/api/groups/:groupId', async (req, res) => {
+    const result = await group(sql, groupId(req), actor(req));
+    // Express generates an ETag from the complete viewer-specific body and handles
+    // If-None-Match after authentication and a fresh database read.
+    res.vary('Authorization').set('Cache-Control', 'private, no-cache');
+    res.json(result);
+  });
   router.patch('/api/groups/:groupId', async (req, res) => {
     const id = groupId(req), user = actor(req), body = parse(editBody, req.body);
     const result = await transact(async db => {

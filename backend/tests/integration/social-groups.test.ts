@@ -12,13 +12,14 @@ describe.skipIf(!url)('groups against disposable PostgreSQL', () => {
   const sql = postgres(url ?? 'postgres://unused', { max: 8, connection: { search_path: schema } });
   const users = [randomUUID(), randomUUID(), randomUUID()];
   const events: unknown[] = [];
+  let transportDown = false;
   const app = express();
   app.use(express.json());
   app.use(createGroupsRouter(sql, (req, res, next) => {
     const id = req.header('x-user');
     if (!id) return res.status(401).end();
     (req as any).user = { id }; next();
-  }, (rooms, event) => { events.push({ rooms, event }); }));
+  }, (rooms, event) => { if (transportDown) throw new Error('fan-out unavailable'); events.push({ rooms, event }); }));
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (err instanceof AppError) return res.status(err.statusCode).json(err.toJSON());
     res.status(500).json({ error: err.message });
@@ -86,5 +87,39 @@ describe.skipIf(!url)('groups against disposable PostgreSQL', () => {
     expect((await call(c).patch(base).send({ name: 'Forbidden' })).status).toBe(403);
     expect((await call(c).delete(`${base}/members/me`)).status).toBe(404);
     expect(events).toHaveLength(count);
+  });
+  it('Express conditionally returns a fresh group representation', async () => {
+    const [a,b] = users as [string,string,string];
+    const id = (await call(a).post('/api/groups').send({ name: 'Conditional' })).body.id;
+    const path = `/api/groups/${id}`;
+    const first = await call(a).get(path);
+    expect(first.headers.etag).toBeTruthy();
+    expect(first.headers['cache-control']).toBe('private, no-cache');
+    expect(first.headers.vary).toContain('Authorization');
+    const unchanged = await call(a).get(path).set('If-None-Match', first.headers.etag);
+    expect(unchanged.status).toBe(304);
+    expect(unchanged.text).toBe('');
+    expect(Buffer.byteLength(first.text)).toBeGreaterThan(0);
+    const denied = await request(app).get(path).set('If-None-Match', first.headers.etag);
+    expect(denied.status).toBe(401);
+    expect(denied.headers['cache-control']).toBe('private, no-store');
+    const other = await call(b).get(path).set('If-None-Match', first.headers.etag);
+    expect(other.status).toBe(200); expect(other.body.my_role).toBeNull();
+    expect((await call(a).get('/api/groups')).headers['cache-control']).toBe('private, no-store');
+    expect((await call(a).get('/api/me/groups')).headers['cache-control']).toBe('private, no-store');
+    expect((await call(a).get(`${path}/members`)).headers['cache-control']).toBe('private, no-store');
+    transportDown = true;
+    try {
+      expect((await call(a).patch(path).send({ name: 'Changed' })).status).toBe(200);
+      const changed = await call(a).get(path).set('If-None-Match', first.headers.etag);
+      expect(changed.status).toBe(200); expect(changed.body.name).toBe('Changed');
+      expect((await call(b).put(`${path}/members/me`)).status).toBe(201);
+      const counted = await call(a).get(path).set('If-None-Match', changed.headers.etag);
+      expect(counted.status).toBe(200); expect(counted.body.member_count).toBe(2);
+      expect((await call(a).delete(path)).status).toBe(204);
+      const deleted = await call(a).get(path).set('If-None-Match', counted.headers.etag);
+      expect(deleted.status).toBe(404);
+      expect(deleted.headers['cache-control']).toBe('private, no-store');
+    } finally { transportDown = false; }
   });
 });
