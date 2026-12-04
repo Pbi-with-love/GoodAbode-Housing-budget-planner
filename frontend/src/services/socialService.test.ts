@@ -68,8 +68,8 @@ const samplePost = {
   title: "Hello",
   body: "First post",
   comment_count: 1,
-  like_count: 2,
-  liked_by_me: false,
+  reactions: { like: 2 },
+  my_reaction: null as "like" | "love" | "haha" | "wow" | "sad" | null,
   images: [sampleImage],
   created_at: "2026-06-01T11:00:00Z",
   updated_at: "2026-06-01T11:00:00Z",
@@ -289,19 +289,23 @@ describe("socialService", () => {
     });
   });
 
-  it("handles post likes and unlikes", async () => {
-    const likedPost = { ...samplePost, like_count: 3, liked_by_me: true };
-    let fetchMock = mockJson(likedPost);
-    const res = await social.likePost(session, samplePost.id);
-    expect(res).toEqual(likedPost);
+  it("handles setting and removing post reactions", async () => {
+    const reactedPost = {
+      ...samplePost,
+      reactions: { like: 2, love: 1 },
+      my_reaction: "love" as const,
+    };
+    let fetchMock = mockJson(reactedPost);
+    const res = await social.setPostReaction(session, samplePost.id, "love");
+    expect(res).toEqual(reactedPost);
     const [url, init] = callOf(fetchMock);
-    expect(url).toBe(`/api/posts/${samplePost.id}/like`);
+    expect(url).toBe(`/api/posts/${samplePost.id}/reaction`);
     expect(init.method).toBe("PUT");
-    expect(init.body).toBeUndefined();
+    expect(jsonBodyOf(fetchMock)).toEqual({ reaction: "love" });
 
     fetchMock = mockJson(null, 204);
-    await social.unlikePost(session, samplePost.id);
-    expect(callOf(fetchMock)[0]).toBe(`/api/posts/${samplePost.id}/like`);
+    await social.removePostReaction(session, samplePost.id);
+    expect(callOf(fetchMock)[0]).toBe(`/api/posts/${samplePost.id}/reaction`);
     expect(callOf(fetchMock)[1].method).toBe("DELETE");
   });
 
@@ -352,9 +356,13 @@ describe("socialService", () => {
       return copy;
     };
     expect(isSocialPost(samplePost)).toBe(true);
-    expect(isSocialPost(omit(samplePost, "like_count"))).toBe(false);
-    expect(isSocialPost(omit(samplePost, "liked_by_me"))).toBe(false);
+    expect(isSocialPost({ ...samplePost, reactions: {}, my_reaction: null })).toBe(true);
+    expect(isSocialPost(omit(samplePost, "reactions"))).toBe(false);
+    expect(isSocialPost(omit(samplePost, "my_reaction"))).toBe(false);
     expect(isSocialPost(omit(samplePost, "images"))).toBe(false);
+    expect(isSocialPost({ ...samplePost, reactions: { angry: 1 } })).toBe(false);
+    expect(isSocialPost({ ...samplePost, reactions: { like: 0 } })).toBe(false);
+    expect(isSocialPost({ ...samplePost, my_reaction: "angry" })).toBe(false);
 
     expect(isSocialComment(sampleComment)).toBe(true);
     expect(isSocialComment({ ...sampleComment, reactions: {}, my_reaction: null })).toBe(true);
@@ -373,10 +381,11 @@ describe("socialService", () => {
     expect(socialErrorText(new SocialApiError("raw", 415, "unsupported_image_type"))).toMatch(/JPEG, PNG, WebP, or HEIC/i);
     expect(socialErrorText(new SocialApiError("raw", 404, "image_not_found"))).toMatch(/photo was not found/i);
     expect(socialErrorText(new SocialApiError("raw", 400, "invalid_image_order"))).toMatch(/reorder/i);
-    expect(socialInteractionErrorText(new SocialApiError("Forbidden", 403, "forbidden"), "like")).toMatch(/Join this group/i);
-    expect(socialInteractionErrorText(new SocialApiError("Forbidden", 403, "forbidden"), "reaction")).toMatch(/Join this group/i);
-    expect(socialInteractionErrorText(new SocialApiError("Not found", 404, "not_found"), "like")).toMatch(/post could not be found/i);
-    expect(socialInteractionErrorText(new SocialApiError("Not found", 404, "not_found"), "reaction")).toMatch(/comment could not be found/i);
+    expect(socialInteractionErrorText(new SocialApiError("Forbidden", 403, "forbidden"), "post_reaction")).toMatch(/Join this group to react to posts/i);
+    expect(socialInteractionErrorText(new SocialApiError("Forbidden", 403, "forbidden"), "comment_reaction")).toMatch(/Join this group to react to comments/i);
+    expect(socialInteractionErrorText(new SocialApiError("Not found", 404, "not_found"), "post_reaction")).toMatch(/post could not be found/i);
+    expect(socialInteractionErrorText(new SocialApiError("Not found", 404, "not_found"), "comment_reaction")).toMatch(/comment could not be found/i);
+    expect(socialInteractionErrorText(new SocialApiError("Bad request", 400, "bad_request"), "post_reaction")).toMatch(/reaction is not supported/i);
 
     const ok1 = new File(["a"], "a.jpg", { type: "image/jpeg" });
     const badType = new File(["a"], "doc.txt", { type: "text/plain" });

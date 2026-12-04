@@ -17,7 +17,8 @@ export const REACTION_META: Record<
   sad: { emoji: "😢", label: "Sad" },
 };
 
-export type CommentReactionCounts = Partial<Record<ReactionKey, number>>;
+export type ReactionCounts = Partial<Record<ReactionKey, number>>;
+export type CommentReactionCounts = ReactionCounts;
 
 export const MAX_IMAGES_PER_POST = 4;
 export const MAX_POST_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -81,8 +82,8 @@ export type SocialPost = {
   title: string | null;
   body: string;
   comment_count: number;
-  like_count: number;
-  liked_by_me: boolean;
+  reactions: ReactionCounts;
+  my_reaction: ReactionKey | null;
   images: PostImage[];
   created_at: string;
   updated_at: string;
@@ -93,7 +94,7 @@ export type SocialComment = {
   post_id: string;
   author: SocialAuthor;
   body: string;
-  reactions: CommentReactionCounts;
+  reactions: ReactionCounts;
   my_reaction: ReactionKey | null;
   created_at: string;
   updated_at: string;
@@ -165,7 +166,7 @@ export function socialErrorText(
   return fallback;
 }
 
-export type SocialInteractionKind = "like" | "reaction" | "image";
+export type SocialInteractionKind = "post_reaction" | "comment_reaction" | "image";
 
 export function socialInteractionErrorText(
   error: unknown,
@@ -181,17 +182,19 @@ export function socialInteractionErrorText(
     return "Your session has expired. Please sign in again.";
   }
   if (status === 403) {
-    if (kind === "like") return "Join this group to like this post.";
-    if (kind === "reaction") return "Join this group to react to comments.";
+    if (kind === "post_reaction") return "Join this group to react to posts.";
+    if (kind === "comment_reaction") return "Join this group to react to comments.";
     return "Only the post author can manage photos on this post while a member of the group.";
   }
   if (status === 404) {
-    if (kind === "like") return "This post could not be found.";
-    if (kind === "reaction") return "This comment could not be found.";
+    if (kind === "post_reaction") return "This post could not be found.";
+    if (kind === "comment_reaction") return "This comment could not be found.";
     return "This post or photo could not be found.";
   }
   if (status === 400) {
-    if (kind === "reaction") return "That reaction is not supported.";
+    if (kind === "post_reaction" || kind === "comment_reaction") {
+      return "That reaction is not supported.";
+    }
     if (kind === "image") return "Invalid image upload request. Please try again.";
   }
   if (status === 409 && kind === "image") {
@@ -257,12 +260,12 @@ export function validatePostImageFiles(
 }
 
 export function applyOptimisticReaction(
-  reactions: CommentReactionCounts,
+  reactions: ReactionCounts,
   previous: ReactionKey | null,
   next: ReactionKey | null,
-): CommentReactionCounts {
+): ReactionCounts {
   if (previous === next) return { ...reactions };
-  const updated: CommentReactionCounts = { ...reactions };
+  const updated: ReactionCounts = { ...reactions };
   if (previous !== null) {
     const currentCount = updated[previous] ?? 0;
     if (currentCount <= 1) {
@@ -300,14 +303,14 @@ export function isReactionKey(value: unknown): value is ReactionKey {
   );
 }
 
-export function isCommentReactionCounts(
-  value: unknown,
-): value is CommentReactionCounts {
+export function isReactionCounts(value: unknown): value is ReactionCounts {
   if (!isRecord(value) || Array.isArray(value)) return false;
   return Object.entries(value).every(
     ([key, count]) => isReactionKey(key) && isPositiveInt(count),
   );
 }
+
+export const isCommentReactionCounts = isReactionCounts;
 
 export function isPostImage(value: unknown): value is PostImage {
   return (
@@ -378,8 +381,8 @@ export function isSocialPost(value: unknown): value is SocialPost {
     isNullableString(value.title) &&
     typeof value.body === "string" &&
     isNonNegativeInt(value.comment_count) &&
-    isNonNegativeInt(value.like_count) &&
-    typeof value.liked_by_me === "boolean" &&
+    isReactionCounts(value.reactions) &&
+    (value.my_reaction === null || isReactionKey(value.my_reaction)) &&
     Array.isArray(value.images) &&
     value.images.every(isPostImage) &&
     typeof value.created_at === "string" &&
@@ -394,7 +397,7 @@ export function isSocialComment(value: unknown): value is SocialComment {
     typeof value.post_id === "string" &&
     isSocialAuthor(value.author) &&
     typeof value.body === "string" &&
-    isCommentReactionCounts(value.reactions) &&
+    isReactionCounts(value.reactions) &&
     (value.my_reaction === null || isReactionKey(value.my_reaction)) &&
     typeof value.created_at === "string" &&
     typeof value.updated_at === "string"

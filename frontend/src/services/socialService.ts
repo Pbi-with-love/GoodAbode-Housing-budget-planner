@@ -470,25 +470,26 @@ export async function deleteComment(
   });
 }
 
-export async function likePost(
+export async function setPostReaction(
   session: AuthSession,
   postId: string,
+  reaction: ReactionKey,
 ): Promise<SocialPost> {
   const body = await requestJson(
     session,
-    `/api/posts/${encodeURIComponent(postId)}/like`,
-    { method: "PUT" },
+    `/api/posts/${encodeURIComponent(postId)}/reaction`,
+    jsonInit("PUT", { reaction }),
   );
   return isSocialPost(body) ? body : invalidResponse("post");
 }
 
-export async function unlikePost(
+export async function removePostReaction(
   session: AuthSession,
   postId: string,
 ): Promise<void> {
   await requestJson(
     session,
-    `/api/posts/${encodeURIComponent(postId)}/like`,
+    `/api/posts/${encodeURIComponent(postId)}/reaction`,
     { method: "DELETE" },
   );
 }
