@@ -63,7 +63,7 @@ export async function createSocialRealtime(http: HttpServer, options: { origins:
       if (closing) return;
       const rooms = [...io.sockets.sockets.values()].map(socket => [socket, [...socket.rooms]] as const);
       io.adapter(createAdapter(publisher, subscriber, { key: options.redisPrefix ?? 'social' }));
-      for (const [socket, names] of rooms) void socket.join(names);
+      for (const [socket, names] of rooms) void socket.join([...names]);
       adapterInstalled = true; update();
     }).catch(() => { degraded = true; });
   }
@@ -134,7 +134,7 @@ export async function createSocialRealtime(http: HttpServer, options: { origins:
       // The Redis adapter queues unsubscribe commands while disconnected and
       // does not observe their rejections. Closing the dedicated connections
       // already removes those subscriptions on the Redis side.
-      if (degraded && adapterInstalled) io.of('/').adapter.close = () => {};
+      if (adapterInstalled) io.of('/').adapter.close = () => {};
       await new Promise<void>(resolve => io.close(() => resolve()));
       for (const client of [pub, sub]) if (client?.isOpen) client.disconnect();
     },

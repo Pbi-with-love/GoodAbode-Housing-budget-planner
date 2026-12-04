@@ -44,7 +44,8 @@ describe('social realtime', () => {
     const address = probe.address(); if (!address || typeof address === 'string') throw Error('address');
     const port = address.port;
     await new Promise<void>(resolve => probe.close(() => resolve()));
-    const redis = spawn('redis-server', ['--port', String(port), '--save', '', '--appendonly', 'no'], { stdio: 'ignore' });
+    const startRedis = () => spawn('redis-server', ['--port', String(port), '--save', '', '--appendonly', 'no'], { stdio: 'ignore' });
+    let redis = startRedis();
     try {
       const a = await setup(`redis://127.0.0.1:${port}`); const b = await setup(`redis://127.0.0.1:${port}`);
       const deadline = Date.now() + 5000;
@@ -54,12 +55,16 @@ describe('social realtime', () => {
       const event = new Promise<any>(resolve => c.once('social.changed', resolve));
       a.rt.publish(['feed'], { resource: 'post', action: 'created', id: post });
       expect((await event).id).toBe(post);
-      redis.kill('SIGTERM');
+      const exited = new Promise<void>(resolve => redis.once('exit', () => resolve()));
+      redis.kill('SIGTERM'); await exited;
       const outage = Date.now() + 5000;
       while (!b.rt.degraded) { if (Date.now() > outage) throw Error('Redis outage not detected'); await new Promise(resolve => setTimeout(resolve, 50)); }
       const local = new Promise<any>(resolve => c.once('social.changed', resolve));
       b.rt.publish(['feed'], { resource: 'post', action: 'updated', id: post });
       expect((await local).action).toBe('updated');
+      const resync = new Promise<void>(resolve => c.once('social.resync', () => resolve()));
+      redis = startRedis();
+      await Promise.race([resync, new Promise<never>((_, reject) => setTimeout(() => reject(Error('resync timed out')), 5000))]);
     } finally { redis.kill('SIGTERM'); }
   }, 15000);
 });
