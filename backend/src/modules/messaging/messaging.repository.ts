@@ -29,7 +29,7 @@ export class MessagingRepository {
     const [one, two] = [actor, recipient].sort() as [string, string];
     return this.sql.begin(async tx => {
     if (listing && role) {
-      const [current] = await tx<{ owner_id: string | null; status: string }[]>`SELECT owner_id, status FROM housing_options WHERE id = ${listing.id} FOR UPDATE`;
+      const [current] = await tx<{ owner_id: string | null; status: string }[]>`SELECT owner_id, status FROM housing_options WHERE id = ${listing.id} FOR SHARE`;
       if (!current || (current.status !== 'published' && role !== 'admin' && current.owner_id !== actor)) throw AppError.notFound('Housing option was not found.');
       if (!current.owner_id) throw AppError.conflict('This listing has no owner.', 'listing_owner_missing');
       if (current.owner_id !== recipient) throw AppError.badRequest('The listing owner has changed. Please retry.', 'recipient_mismatch');

@@ -75,7 +75,7 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
       (SELECT count(*)::int FROM post_comments c WHERE c.post_id = p.id) comment_count, p.created_at, p.updated_at, ${time(sql)} cursor_time
       FROM posts p JOIN users u ON u.id = p.author_id
       WHERE ${mode === 'feed' ? sql`p.group_id IS NULL` : mode === 'group' ? sql`p.group_id = ${group}` : sql`p.author_id = ${user}`}
-      AND (${before}::text::timestamptz IS NULL OR (p.created_at, p.id) < (${before}::text::timestamptz, ${id}::uuid))
+      ${before === null ? sql`` : sql`AND (p.created_at, p.id) < (${before}::text::timestamptz, ${id}::uuid)`}
       ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit + 1}`;
     return page(rows, limit);
   }
@@ -111,7 +111,7 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
     const id = requiredUuid(req.params.postId, 'Post ID'); const { limit, time: after, id: cursorId } = paging(req.query, 'after'); await post(sql, id);
     const rows = await sql<Row[]>`SELECT c.id, c.post_id, json_build_object('id', u.id, 'name', u.name) author, c.body, c.created_at, c.updated_at,
       to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') cursor_time FROM post_comments c JOIN users u ON u.id = c.author_id
-      WHERE c.post_id = ${id} AND (${after}::text::timestamptz IS NULL OR (c.created_at, c.id) > (${after}::text::timestamptz, ${cursorId}::uuid)) ORDER BY c.created_at, c.id LIMIT ${limit + 1}`;
+      WHERE c.post_id = ${id} ${after === null ? sql`` : sql`AND (c.created_at, c.id) > (${after}::text::timestamptz, ${cursorId}::uuid)`} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`;
     res.json(page(rows, limit));
   });
   router.post('/api/posts/:postId/comments', authenticate, async (req, res) => {
