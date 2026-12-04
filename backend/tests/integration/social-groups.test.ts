@@ -4,9 +4,11 @@ import express from 'express';
 import postgres from 'postgres';
 import request from 'supertest';
 import { createGroupsRouter } from '../../src/modules/social/groups.js';
+import { LocalDiskStorage } from '../../src/modules/media/index.js';
 import { AppError } from '../../src/shared/errors.js';
 
 const url = process.env.SOCIAL_TEST_DATABASE_URL;
+const storage = new LocalDiskStorage('/nonexistent-media', '/media');
 describe.skipIf(!url)('groups against disposable PostgreSQL', () => {
   const schema = `social_groups_${randomUUID().replaceAll('-', '')}`;
   const sql = postgres(url ?? 'postgres://unused', { max: 8, connection: { search_path: schema } });
@@ -19,7 +21,7 @@ describe.skipIf(!url)('groups against disposable PostgreSQL', () => {
     const id = req.header('x-user');
     if (!id) return res.status(401).end();
     (req as any).user = { id }; next();
-  }, (rooms, event) => { if (transportDown) throw new Error('fan-out unavailable'); events.push({ rooms, event }); }));
+  }, (rooms, event) => { if (transportDown) throw new Error('fan-out unavailable'); events.push({ rooms, event }); }, storage));
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (err instanceof AppError) return res.status(err.statusCode).json(err.toJSON());
     res.status(500).json({ error: err.message });
@@ -29,7 +31,7 @@ describe.skipIf(!url)('groups against disposable PostgreSQL', () => {
     await sql.unsafe(`CREATE SCHEMA ${schema}`);
     await sql`CREATE TABLE users (id uuid PRIMARY KEY, name text NOT NULL)`;
     const setup = postgres(url!, { max: 1, connection: { search_path: schema } });
-    try { await setup.unsafe(await readFile(new URL('../../migrations/0010_social_media.sql', import.meta.url), 'utf8')); }
+    try { for (const m of ['0010_social_media', '0011_social_interactions']) await setup.unsafe(await readFile(new URL(`../../migrations/${m}.sql`, import.meta.url), 'utf8')); }
     finally { await setup.end(); }
     for (const id of users) await sql`INSERT INTO users VALUES (${id}, ${id})`;
   });

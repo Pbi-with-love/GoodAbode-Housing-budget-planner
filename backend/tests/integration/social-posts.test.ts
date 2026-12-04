@@ -5,9 +5,11 @@ import postgres from 'postgres';
 import request from 'supertest';
 import { createGroupsRouter } from '../../src/modules/social/groups.js';
 import { createPostsRouter } from '../../src/modules/social/posts.routes.js';
+import { LocalDiskStorage } from '../../src/modules/media/index.js';
 import { AppError } from '../../src/shared/errors.js';
 
 const url = process.env.SOCIAL_TEST_DATABASE_URL;
+const storage = new LocalDiskStorage('/nonexistent-media', '/media');
 describe.skipIf(!url)('posts and comments against disposable PostgreSQL', () => {
   const schema = `social_posts_${randomUUID().replaceAll('-', '')}`;
   const sql = postgres(url ?? 'postgres://unused', { max: 5, connection: { search_path: schema, application_name: schema } });
@@ -17,15 +19,15 @@ describe.skipIf(!url)('posts and comments against disposable PostgreSQL', () => 
   const app = express(); app.use(express.json());
   const authenticate: express.RequestHandler = (req, _res, next) => { (req as any).user = { id: req.header('x-user') || owner }; next(); };
   const publish = (rooms: string[], event: object) => { if (transportDown) throw new Error('fan-out unavailable'); events.push({ rooms, event }); };
-  app.use(createPostsRouter(sql, authenticate, publish));
-  app.use(createGroupsRouter(sql, authenticate, publish));
+  app.use(createPostsRouter(sql, authenticate, publish, storage));
+  app.use(createGroupsRouter(sql, authenticate, publish, storage));
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => { res.status(err instanceof AppError ? err.statusCode : 500).json({ error: err.message }); });
   let group: string;
   beforeAll(async () => {
     await sql.unsafe(`CREATE SCHEMA ${schema}`);
     await sql`CREATE TABLE users (id uuid PRIMARY KEY, name text NOT NULL, role text NOT NULL DEFAULT 'user')`;
     const setup = postgres(url!, { max: 1, connection: { search_path: schema } });
-    try { await setup.unsafe(await readFile(new URL('../../migrations/0010_social_media.sql', import.meta.url), 'utf8')); }
+    try { for (const m of ['0010_social_media', '0011_social_interactions']) await setup.unsafe(await readFile(new URL(`../../migrations/${m}.sql`, import.meta.url), 'utf8')); }
     finally { await setup.end(); }
     await sql`INSERT INTO users (id, name, role) VALUES (${owner}, 'Owner', 'user'), (${member}, 'Member', 'user'), (${outsider}, 'Outsider', 'user'), (${admin}, 'Admin', 'admin')`;
     const [row] = await sql`INSERT INTO activity_groups (created_by, name) VALUES (${owner}, 'Group') RETURNING id`; group = row!.id;
@@ -65,7 +67,7 @@ describe.skipIf(!url)('posts and comments against disposable PostgreSQL', () => 
       expect([path, response.status, response.headers['cache-control']]).toEqual([path, status, 'private, no-store']);
     }
     const denied = express();
-    denied.use(createPostsRouter(sql, (_req, _res, next) => next(AppError.unauthorized('No')), publish));
+    denied.use(createPostsRouter(sql, (_req, _res, next) => next(AppError.unauthorized('No')), publish, storage));
     denied.use((err: AppError, _req: express.Request, res: express.Response, _next: express.NextFunction) => { res.status(err.statusCode).end(); });
     for (const path of ['/api/posts', '/api/me/posts', `/api/groups/${group}/posts`, `/api/posts/${id}`, `/api/posts/${id}/comments`])
       expect((await request(denied).get(path)).headers['cache-control']).toBe('private, no-store');
