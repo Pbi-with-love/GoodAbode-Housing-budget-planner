@@ -32,6 +32,7 @@ export type PostImagePickerProps = {
 export type PostImageUploadResult = {
   uploaded: PostImage[];
   failedCount: number;
+  remainingFailedCount: number;
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -124,6 +125,19 @@ export function usePostImageComposer() {
     commitFailedPostId(null);
   }, [commitFailedPostId, commitItems]);
 
+  const discardFailed = useCallback(() => {
+    const remaining: QueuedPostImage[] = [];
+    for (const item of itemsRef.current) {
+      if (item.status === "error") {
+        URL.revokeObjectURL(item.previewUrl);
+      } else {
+        remaining.push(item);
+      }
+    }
+    commitItems(remaining);
+    commitFailedPostId(null);
+  }, [commitFailedPostId, commitItems]);
+
   const runSequentialUpload = useCallback(
     async (
       session: AuthSession,
@@ -132,7 +146,10 @@ export function usePostImageComposer() {
       onImageUploaded?: (image: PostImage) => void,
     ): Promise<PostImageUploadResult> => {
       if (targets.length === 0) {
-        return { uploaded: [], failedCount: 0 };
+        const remainingFailedCount = itemsRef.current.filter(
+          (item) => item.status === "error",
+        ).length;
+        return { uploaded: [], failedCount: 0, remainingFailedCount };
       }
 
       setUploading(true);
@@ -173,16 +190,17 @@ export function usePostImageComposer() {
         );
         commitItems(remaining);
 
-        if (
-          failedCount === 0 &&
-          !remaining.some((item) => item.status === "error")
-        ) {
+        const remainingFailedCount = remaining.filter(
+          (item) => item.status === "error",
+        ).length;
+
+        if (failedCount === 0 && remainingFailedCount === 0) {
           commitFailedPostId(null);
         } else {
           commitFailedPostId(postId);
         }
 
-        return { uploaded, failedCount };
+        return { uploaded, failedCount, remainingFailedCount };
       } finally {
         setUploading(false);
       }
@@ -197,7 +215,7 @@ export function usePostImageComposer() {
       onImageUploaded?: (image: PostImage) => void,
     ): Promise<PostImageUploadResult> => {
       const queue = itemsRef.current.filter(
-        (item) => item.status !== "uploaded",
+        (item) => item.status === "pending",
       );
       return runSequentialUpload(session, postId, queue, onImageUploaded);
     },
@@ -212,7 +230,7 @@ export function usePostImageComposer() {
     ): Promise<PostImageUploadResult> => {
       const postId = failedPostIdRef.current;
       if (!postId) {
-        return { uploaded: [], failedCount: 0 };
+        return { uploaded: [], failedCount: 0, remainingFailedCount: 0 };
       }
       const targets = itemsRef.current.filter(
         (item) =>
@@ -232,6 +250,7 @@ export function usePostImageComposer() {
     addFiles,
     removeItem,
     clearAll,
+    discardFailed,
     uploadForPost,
     retryFailed,
   };

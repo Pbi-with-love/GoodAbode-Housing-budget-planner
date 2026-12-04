@@ -98,6 +98,7 @@ export default function CommentReactions({
   }
 
   const mountedRef = useRef(true);
+  const epochRef = useRef(0);
   const commentIdRef = useRef(comment.id);
   const latestCommentRef = useRef(comment);
   const latestSessionRef = useRef(session);
@@ -116,6 +117,7 @@ export default function CommentReactions({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      epochRef.current += 1;
     };
   }, []);
 
@@ -131,6 +133,7 @@ export default function CommentReactions({
   useEffect(() => {
     const nextCounts = parseReactionCounts(reactionsKey);
     if (commentIdRef.current !== comment.id) {
+      epochRef.current += 1;
       commentIdRef.current = comment.id;
       inFlightRef.current = false;
       serverReactionRef.current = comment.my_reaction;
@@ -172,6 +175,7 @@ export default function CommentReactions({
     if (inFlightRef.current) return;
 
     const requestCommentId = commentIdRef.current;
+    const requestEpoch = epochRef.current;
     inFlightRef.current = true;
     setInFlight(true);
     let serverChanged = false;
@@ -186,7 +190,11 @@ export default function CommentReactions({
             requestCommentId,
             targetReaction,
           );
-          if (!mountedRef.current || commentIdRef.current !== requestCommentId) {
+          if (
+            !mountedRef.current ||
+            epochRef.current !== requestEpoch ||
+            commentIdRef.current !== requestCommentId
+          ) {
             return;
           }
           latestCommentRef.current = updated;
@@ -198,7 +206,11 @@ export default function CommentReactions({
             latestSessionRef.current,
             requestCommentId,
           );
-          if (!mountedRef.current || commentIdRef.current !== requestCommentId) {
+          if (
+            !mountedRef.current ||
+            epochRef.current !== requestEpoch ||
+            commentIdRef.current !== requestCommentId
+          ) {
             return;
           }
           const nextServerReactions = applyOptimisticReaction(
@@ -230,7 +242,11 @@ export default function CommentReactions({
         );
       }
 
-      if (!mountedRef.current || commentIdRef.current !== requestCommentId) {
+      if (
+        !mountedRef.current ||
+        epochRef.current !== requestEpoch ||
+        commentIdRef.current !== requestCommentId
+      ) {
         return;
       }
 
@@ -242,7 +258,11 @@ export default function CommentReactions({
         onCommentChangeRef.current?.(latestCommentRef.current);
       }
     } catch (err) {
-      if (!mountedRef.current || commentIdRef.current !== requestCommentId) {
+      if (
+        !mountedRef.current ||
+        epochRef.current !== requestEpoch ||
+        commentIdRef.current !== requestCommentId
+      ) {
         return;
       }
       desiredReactionRef.current = serverReactionRef.current;
@@ -342,7 +362,12 @@ export default function CommentReactions({
       case "Enter":
       case " ": {
         event.preventDefault();
-        const key = REACTION_KEYS[focusedIndex];
+        const activeOptionIndex = optionRefs.current.findIndex(
+          (el) => el === document.activeElement,
+        );
+        const resolvedIndex =
+          activeOptionIndex >= 0 ? activeOptionIndex : focusedIndex;
+        const key = REACTION_KEYS[resolvedIndex];
         if (key) {
           handleSelectFromMenu(key);
         }

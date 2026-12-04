@@ -8,7 +8,17 @@ export type PostImageGalleryProps = {
 };
 
 function buildSrcSet(image: PostImage): string {
-  return `${image.urls.thumb} 320w, ${image.urls.medium} 1024w, ${image.urls.large} 1920w`;
+  const thumbW = Math.min(320, image.width);
+  const mediumW = Math.min(1024, image.width);
+  const largeW = image.width;
+  const candidates: string[] = [`${image.urls.thumb} ${thumbW}w`];
+  if (mediumW > thumbW) {
+    candidates.push(`${image.urls.medium} ${mediumW}w`);
+  }
+  if (largeW > mediumW) {
+    candidates.push(`${image.urls.large} ${largeW}w`);
+  }
+  return candidates.join(", ");
 }
 
 type LightboxProps = {
@@ -148,13 +158,22 @@ export default function PostImageGallery({
   images,
   variant,
 }: PostImageGalleryProps) {
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [activeImageId, setActiveImageId] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const sorted = useMemo(
     () => [...images].sort((a, b) => a.display_order - b.display_order),
     [images],
   );
+
+  const activeIndex = useMemo(() => {
+    if (activeImageId === null) return -1;
+    return sorted.findIndex((image) => image.id === activeImageId);
+  }, [activeImageId, sorted]);
+
+  if (activeImageId !== null && activeIndex === -1) {
+    setActiveImageId(null);
+  }
 
   if (sorted.length === 0) {
     return null;
@@ -165,9 +184,6 @@ export default function PostImageGallery({
     variant === "detail"
       ? "(max-width: 720px) 100vw, 960px"
       : "(max-width: 720px) 100vw, 480px";
-
-  const clampedActiveIndex =
-    activeIndex !== null && activeIndex < sorted.length ? activeIndex : null;
 
   function handleRestoreFocus() {
     const trigger = triggerRef.current;
@@ -199,7 +215,7 @@ export default function PostImageGallery({
               aria-label={`View photo ${index + 1} of ${sorted.length} full size`}
               onClick={(event) => {
                 triggerRef.current = event.currentTarget;
-                setActiveIndex(index);
+                setActiveImageId(image.id);
               }}
             >
               <img
@@ -217,12 +233,15 @@ export default function PostImageGallery({
         })}
       </div>
 
-      {clampedActiveIndex !== null && (
+      {activeIndex >= 0 && (
         <PostImageLightbox
           images={sorted}
-          activeIndex={clampedActiveIndex}
-          onSelectIndex={setActiveIndex}
-          onClose={() => setActiveIndex(null)}
+          activeIndex={activeIndex}
+          onSelectIndex={(nextIdx) => {
+            const next = sorted[nextIdx];
+            setActiveImageId(next ? next.id : null);
+          }}
+          onClose={() => setActiveImageId(null)}
           restoreFocus={handleRestoreFocus}
         />
       )}

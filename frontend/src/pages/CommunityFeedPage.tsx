@@ -265,7 +265,15 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
       if (prev.mode !== mine) return prev;
       return {
         ...prev,
-        posts: prev.posts.map((item) => (item.id === updated.id ? updated : item)),
+        posts: prev.posts.map((item) =>
+          item.id === updated.id
+            ? {
+                ...item,
+                like_count: updated.like_count,
+                liked_by_me: updated.liked_by_me,
+              }
+            : item,
+        ),
       };
     });
   }
@@ -302,12 +310,12 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
   async function handleRetryComposerImages(itemId?: string) {
     if (!session || !imageComposer.failedPostId) return;
     const targetPostId = imageComposer.failedPostId;
-    const { failedCount } = await imageComposer.retryFailed(
+    const { remainingFailedCount } = await imageComposer.retryFailed(
       session,
       itemId,
       (uploaded) => appendImageToPostInFeed(targetPostId, uploaded),
     );
-    if (failedCount === 0) {
+    if (remainingFailedCount === 0) {
       setStatusNotice("All photos uploaded.");
     }
   }
@@ -322,11 +330,12 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
       return;
     }
 
-    const hadFailedPrevious = imageComposer.failedPostId !== null;
-    if (hadFailedPrevious) {
-      imageComposer.clearAll();
+    if (imageComposer.failedPostId !== null) {
+      imageComposer.discardFailed();
     }
-    const shouldUploadQueued = !hadFailedPrevious && imageComposer.items.length > 0;
+    const shouldUploadQueued = imageComposer.items.some(
+      (item) => item.status === "pending",
+    );
 
     setPublishing(true);
     setComposerError(null);

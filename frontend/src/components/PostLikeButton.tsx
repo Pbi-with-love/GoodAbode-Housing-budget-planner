@@ -79,6 +79,7 @@ export default function PostLikeButton({
   }
 
   const mountedRef = useRef(true);
+  const epochRef = useRef(0);
   const postIdRef = useRef(post.id);
   const latestPostRef = useRef(post);
   const latestSessionRef = useRef(session);
@@ -93,6 +94,7 @@ export default function PostLikeButton({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      epochRef.current += 1;
     };
   }, []);
 
@@ -107,6 +109,7 @@ export default function PostLikeButton({
 
   useEffect(() => {
     if (postIdRef.current !== post.id) {
+      epochRef.current += 1;
       postIdRef.current = post.id;
       inFlightRef.current = false;
       serverLikedRef.current = post.liked_by_me;
@@ -125,6 +128,7 @@ export default function PostLikeButton({
     if (inFlightRef.current) return;
 
     const requestPostId = postIdRef.current;
+    const requestEpoch = epochRef.current;
     inFlightRef.current = true;
     setInFlight(true);
     let serverChanged = false;
@@ -138,7 +142,11 @@ export default function PostLikeButton({
             latestSessionRef.current,
             requestPostId,
           );
-          if (!mountedRef.current || postIdRef.current !== requestPostId) {
+          if (
+            !mountedRef.current ||
+            epochRef.current !== requestEpoch ||
+            postIdRef.current !== requestPostId
+          ) {
             return;
           }
           latestPostRef.current = updated;
@@ -147,7 +155,11 @@ export default function PostLikeButton({
           serverChanged = true;
         } else {
           await unlikePost(latestSessionRef.current, requestPostId);
-          if (!mountedRef.current || postIdRef.current !== requestPostId) {
+          if (
+            !mountedRef.current ||
+            epochRef.current !== requestEpoch ||
+            postIdRef.current !== requestPostId
+          ) {
             return;
           }
           const nextServerCount = serverLikedRef.current
@@ -177,7 +189,11 @@ export default function PostLikeButton({
         );
       }
 
-      if (!mountedRef.current || postIdRef.current !== requestPostId) {
+      if (
+        !mountedRef.current ||
+        epochRef.current !== requestEpoch ||
+        postIdRef.current !== requestPostId
+      ) {
         return;
       }
 
@@ -189,7 +205,11 @@ export default function PostLikeButton({
         onPostChangeRef.current?.(latestPostRef.current);
       }
     } catch (err) {
-      if (!mountedRef.current || postIdRef.current !== requestPostId) {
+      if (
+        !mountedRef.current ||
+        epochRef.current !== requestEpoch ||
+        postIdRef.current !== requestPostId
+      ) {
         return;
       }
       desiredLikedRef.current = serverLikedRef.current;

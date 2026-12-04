@@ -663,4 +663,90 @@ describe("CommunityFeedPage", () => {
       revokeObjectUrl.mockRestore();
     }
   });
+
+  it("preserves newly selected photos when publishing a second post after a prior upload failure", async () => {
+    const createObjectUrl = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:preview");
+    const revokeObjectUrl = vi
+      .spyOn(URL, "revokeObjectURL")
+      .mockImplementation(() => {});
+
+    const imgNext: PostImage = {
+      id: "img-next",
+      urls: {
+        thumb: "/media/posts/p-second/img-next-thumb.webp",
+        medium: "/media/posts/p-second/img-next-medium.webp",
+        large: "/media/posts/p-second/img-next-large.webp",
+      },
+      width: 800,
+      height: 600,
+      display_order: 0,
+    };
+
+    vi.mocked(socialApi.createPost)
+      .mockResolvedValueOnce({
+        id: "p-first",
+        group_id: null,
+        author: { id: "u1", name: "Alice Tenant" },
+        title: null,
+        body: "First post with failed photo.",
+        comment_count: 0,
+        like_count: 0,
+        liked_by_me: false,
+        images: [],
+        created_at: "2026-12-01T10:00:00Z",
+        updated_at: "2026-12-01T10:00:00Z",
+      })
+      .mockResolvedValueOnce({
+        id: "p-second",
+        group_id: null,
+        author: { id: "u1", name: "Alice Tenant" },
+        title: null,
+        body: "Second post with fresh photo.",
+        comment_count: 0,
+        like_count: 0,
+        liked_by_me: false,
+        images: [],
+        created_at: "2026-12-01T10:05:00Z",
+        updated_at: "2026-12-01T10:05:00Z",
+      });
+
+    vi.mocked(socialApi.uploadPostImage)
+      .mockRejectedValueOnce(new SocialApiError("Too large", 413, "image_too_large"))
+      .mockResolvedValueOnce(imgNext);
+
+    try {
+      const user = userEvent.setup();
+      const { session } = renderFeed();
+      await screen.findByText(post1.body);
+
+      const fileInput = screen.getByLabelText(/photos/i) as HTMLInputElement;
+      const failFile = new File(["fail"], "fail.jpg", { type: "image/jpeg" });
+      await user.type(screen.getByLabelText("Post body"), "First post with failed photo.");
+      await user.upload(fileInput, failFile);
+      await user.click(screen.getByRole("button", { name: "Publish post" }));
+
+      expect(
+        await screen.findByText(/Post published; 1 photo failed to upload\./i),
+      ).toBeInTheDocument();
+
+      const freshFile = new File(["fresh"], "fresh.png", { type: "image/png" });
+      await user.upload(fileInput, freshFile);
+      await user.type(screen.getByLabelText("Post body"), "Second post with fresh photo.");
+      await user.click(screen.getByRole("button", { name: "Publish post" }));
+
+      await waitFor(() =>
+        expect(socialApi.uploadPostImage).toHaveBeenLastCalledWith(
+          session,
+          "p-second",
+          freshFile,
+        ),
+      );
+      expect(await screen.findByText("Post published.")).toBeInTheDocument();
+    } finally {
+      createObjectUrl.mockRestore();
+      revokeObjectUrl.mockRestore();
+    }
+  });
 });

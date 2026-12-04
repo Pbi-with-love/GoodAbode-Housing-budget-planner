@@ -47,7 +47,7 @@ describe("PostImageGallery", () => {
     expect(rendered[0]).toHaveAttribute("loading", "lazy");
     expect(rendered[0]).toHaveAttribute(
       "srcset",
-      "/media/posts/p1/img-1-thumb.webp 320w, /media/posts/p1/img-1-medium.webp 1024w, /media/posts/p1/img-1-large.webp 1920w",
+      "/media/posts/p1/img-1-thumb.webp 320w, /media/posts/p1/img-1-medium.webp 1024w, /media/posts/p1/img-1-large.webp 1210w",
     );
     expect(rendered[0]).toHaveAttribute(
       "sizes",
@@ -73,6 +73,12 @@ describe("PostImageGallery", () => {
     expect(screen.getByRole("img")).toHaveAttribute(
       "src",
       "/media/posts/p1/img-1-medium.webp",
+    );
+    const smallImage: PostImage = { ...makeImage(0), width: 800, height: 600 };
+    rerender(<PostImageGallery images={[smallImage]} variant="feed" />);
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "srcset",
+      "/media/posts/p1/img-1-thumb.webp 320w, /media/posts/p1/img-1-medium.webp 800w",
     );
 
     rerender(
@@ -124,7 +130,7 @@ describe("PostImageGallery", () => {
       expect(img).toHaveAttribute("alt", `Photo ${idx + 1} of 2`);
       expect(img).toHaveAttribute(
         "srcset",
-        `/media/posts/p1/img-${idx + 1}-thumb.webp 320w, /media/posts/p1/img-${idx + 1}-medium.webp 1024w, /media/posts/p1/img-${idx + 1}-large.webp 1920w`,
+        `/media/posts/p1/img-${idx + 1}-thumb.webp 320w, /media/posts/p1/img-${idx + 1}-medium.webp 1024w, /media/posts/p1/img-${idx + 1}-large.webp ${1200 + (idx + 1) * 10}w`,
       );
     }
 

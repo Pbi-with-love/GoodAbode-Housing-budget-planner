@@ -79,7 +79,7 @@ describe("PostImagePicker and usePostImageComposer", () => {
   let revokeObjectURLMock: ReturnType<typeof vi.fn<(url: string) => void>>;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     blobCounter = 0;
     createObjectURLMock = vi.fn(() => {
       blobCounter += 1;
@@ -218,6 +218,7 @@ describe("PostImagePicker and usePostImageComposer", () => {
     expect(summary).toEqual({
       uploaded: [makeUploadedImage("img-1", 0)],
       failedCount: 1,
+      remainingFailedCount: 1,
     });
     expect(onImageUploaded).toHaveBeenCalledWith(makeUploadedImage("img-1", 0));
 
@@ -245,6 +246,7 @@ describe("PostImagePicker and usePostImageComposer", () => {
     expect(retrySummary).toEqual({
       uploaded: [makeUploadedImage("img-2", 1)],
       failedCount: 0,
+      remainingFailedCount: 0,
     });
     expect(revokeObjectURLMock).toHaveBeenCalledWith("blob:preview-2");
     expect(result.current.items).toHaveLength(0);

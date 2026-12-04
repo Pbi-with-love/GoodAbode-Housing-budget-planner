@@ -519,7 +519,16 @@ export default function CommunityPostDetailPage() {
 
   function handlePostUpdated(updated: SocialPost) {
     setDetail((prev) =>
-      prev.loadedPostId === postId ? { ...prev, post: updated } : prev,
+      prev.loadedPostId === postId && prev.post
+        ? {
+            ...prev,
+            post: {
+              ...prev.post,
+              like_count: updated.like_count,
+              liked_by_me: updated.liked_by_me,
+            },
+          }
+        : prev,
     );
   }
 
@@ -537,7 +546,13 @@ export default function CommunityPostDetailPage() {
         ? {
             ...prev,
             comments: prev.comments.map((item) =>
-              item.id === updated.id ? updated : item,
+              item.id === updated.id
+                ? {
+                    ...item,
+                    reactions: updated.reactions,
+                    my_reaction: updated.my_reaction,
+                  }
+                : item,
             ),
           }
         : prev,

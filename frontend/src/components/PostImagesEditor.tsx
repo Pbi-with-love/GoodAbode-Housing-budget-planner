@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AuthSession } from "../lib/auth";
 import {
   ACCEPTED_POST_IMAGE_ACCEPT,
@@ -47,6 +47,19 @@ export default function PostImagesEditor({
     () => [...images].sort((a, b) => a.display_order - b.display_order),
     [images],
   );
+  const latestSortedRef = useRef<PostImage[]>(sorted);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    latestSortedRef.current = sorted;
+  }, [sorted]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const busy = busyAction !== null;
   const atLimit = sorted.length >= MAX_IMAGES_PER_POST;
@@ -57,8 +70,10 @@ export default function PostImagesEditor({
     setErrors([]);
     try {
       const reordered = await reorderPostImages(session, postId, nextIds);
+      if (!mountedRef.current) return;
       onImagesChange(reordered);
     } catch (err) {
+      if (!mountedRef.current) return;
       setErrors([
         socialInteractionErrorText(
           err,
@@ -67,7 +82,9 @@ export default function PostImagesEditor({
         ),
       ]);
     } finally {
-      setBusyAction(null);
+      if (mountedRef.current) {
+        setBusyAction(null);
+      }
     }
   }
 
@@ -109,16 +126,19 @@ export default function PostImagesEditor({
     const nextErrors = [...validationErrors];
     setErrors(nextErrors);
 
-    let current = [...sorted];
     try {
       for (const file of accepted) {
         try {
           const uploaded = await uploadPostImage(session, postId, file);
-          current = [...current, uploaded].sort(
-            (a, b) => a.display_order - b.display_order,
-          );
-          onImagesChange(current);
+          const next = [
+            ...latestSortedRef.current.filter((img) => img.id !== uploaded.id),
+            uploaded,
+          ].sort((a, b) => a.display_order - b.display_order);
+          latestSortedRef.current = next;
+          if (!mountedRef.current) return;
+          onImagesChange(next);
         } catch (err) {
+          if (!mountedRef.current) return;
           const message = socialInteractionErrorText(
             err,
             "image",
@@ -129,7 +149,9 @@ export default function PostImagesEditor({
         }
       }
     } finally {
-      setBusyAction(null);
+      if (mountedRef.current) {
+        setBusyAction(null);
+      }
     }
   }
 
@@ -140,10 +162,13 @@ export default function PostImagesEditor({
     setErrors([]);
     try {
       await deletePostImage(session, postId, targetId);
-      const remaining = sorted
+      const remaining = latestSortedRef.current
         .filter((image) => image.id !== targetId)
         .map((image, index) => ({ ...image, display_order: index }));
-      onImagesChange(remaining);
+      latestSortedRef.current = remaining;
+      if (mountedRef.current) {
+        onImagesChange(remaining);
+      }
     } catch (err) {
       const message = socialInteractionErrorText(
         err,
@@ -152,7 +177,9 @@ export default function PostImagesEditor({
       );
       throw new Error(message, { cause: err });
     } finally {
-      setBusyAction(null);
+      if (mountedRef.current) {
+        setBusyAction(null);
+      }
     }
   }
 

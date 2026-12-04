@@ -486,7 +486,15 @@ function GroupDetailWorkspace({
 
   function handlePostUpdated(updated: SocialPost) {
     setPosts((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item)),
+      prev.map((item) =>
+        item.id === updated.id
+          ? {
+              ...item,
+              like_count: updated.like_count,
+              liked_by_me: updated.liked_by_me,
+            }
+          : item,
+      ),
     );
   }
 
@@ -528,11 +536,12 @@ function GroupDetailWorkspace({
       setPostCreateErrorStatus(null);
       return;
     }
-    const hadFailedPrevious = imageComposer.failedPostId !== null;
-    if (hadFailedPrevious) {
-      imageComposer.clearAll();
+    if (imageComposer.failedPostId !== null) {
+      imageComposer.discardFailed();
     }
-    const shouldUploadQueued = !hadFailedPrevious && imageComposer.items.length > 0;
+    const shouldUploadQueued = imageComposer.items.some(
+      (item) => item.status === "pending",
+    );
 
     setPublishingPost(true);
     setPostCreateError("");
