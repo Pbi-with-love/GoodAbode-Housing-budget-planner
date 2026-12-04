@@ -4,7 +4,7 @@ import { AppError } from '../../shared/errors.js';
 import { PageQuery } from '../../shared/pagination.js';
 import { requiredUuid } from '../../shared/query.js';
 import type { MessagingRepository } from './messaging.repository.js';
-import type { SocialPublish } from './events.js';
+import type { SocialPublish } from '../social/events.js';
 import { parse, StartConversation, SendMessage, MessageCursor, ReadMessage } from './messaging.schema.js';
 
 const missing = () => AppError.notFound('Conversation was not found.', 'conversation_not_found');

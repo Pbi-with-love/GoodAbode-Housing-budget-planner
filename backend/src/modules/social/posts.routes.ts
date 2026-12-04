@@ -45,8 +45,8 @@ async function comment(db: Db, id: string) {
   const [row] = await db<Row[]>`SELECT c.id, c.post_id, json_build_object('id', u.id, 'name', u.name) author, c.body, c.created_at, c.updated_at FROM post_comments c JOIN users u ON u.id = c.author_id WHERE c.id = ${id}`;
   if (!row) throw AppError.notFound('Comment was not found.'); return row;
 }
-async function lockGroup(db: Db, group: string | null) {
-  if (group) { const rows = await db`SELECT id FROM activity_groups WHERE id = ${group} FOR UPDATE`; if (!rows.length) throw AppError.notFound('Group was not found.'); }
+async function lockGroup(db: Db, group: string | null, missing = 'Group was not found.') {
+  if (group) { const rows = await db`SELECT id FROM activity_groups WHERE id = ${group} FOR UPDATE`; if (!rows.length) throw AppError.notFound(missing); }
 }
 async function role(db: Db, group: string | null, user: string) {
   if (!group) return null;
@@ -61,6 +61,7 @@ async function canDelete(db: Db, group: string | null, user: string, author: str
   if (u?.role === 'admin' || ['owner', 'admin'].includes(await role(db, group, user))) return;
   throw AppError.forbidden('You do not have permission to do this.');
 }
+const noStore: RequestHandler = (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); };
 function rooms(group: string | null, postId: string, author: string) { return [group ? `group:${group}` : 'feed', `post:${postId}`, `user:${author}`]; }
 export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandler, publish: SocialPublish): Router {
   const router = Router();
@@ -79,9 +80,9 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
       ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit + 1}`;
     return page(rows, limit);
   }
-  router.get('/api/posts', authenticate, async (req, res) => { res.json(await list(req, 'feed')); });
-  router.get('/api/groups/:groupId/posts', authenticate, async (req, res) => { res.json(await list(req, 'group')); });
-  router.get('/api/me/posts', authenticate, async (req, res) => { res.json(await list(req, 'mine')); });
+  router.get('/api/posts', noStore, authenticate, async (req, res) => { res.json(await list(req, 'feed')); });
+  router.get('/api/groups/:groupId/posts', noStore, authenticate, async (req, res) => { res.json(await list(req, 'group')); });
+  router.get('/api/me/posts', noStore, authenticate, async (req, res) => { res.json(await list(req, 'mine')); });
   router.post('/api/posts', authenticate, async (req, res) => {
     const input = parse(postInput, req.body); const user = actor(req); const group = input.group_id ?? null;
     const result = await sql.begin(async db => { await lockGroup(db, group); await membership(db, group, user);
@@ -89,12 +90,12 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
       return post(db, r!.id); });
     emit(rooms(group, result.id, user), { resource: 'post', action: 'created', id: result.id, group_id: group }); res.status(201).json(result);
   });
-  router.get('/api/posts/:postId', authenticate, async (req, res) => { res.json(await post(sql, requiredUuid(req.params.postId, 'Post ID'))); });
+  router.get('/api/posts/:postId', noStore, authenticate, async (req, res) => { res.json(await post(sql, requiredUuid(req.params.postId, 'Post ID'))); });
   router.patch('/api/posts/:postId', authenticate, async (req, res) => {
     const id = requiredUuid(req.params.postId, 'Post ID'); const input = parse(postPatch, req.body); const user = actor(req);
     const result = await sql.begin(async db => {
       const [initial] = await db<Row[]>`SELECT group_id FROM posts WHERE id = ${id}`; if (!initial) throw AppError.notFound('Post was not found.');
-      await lockGroup(db, initial.group_id); const [p] = await db<Row[]>`SELECT * FROM posts WHERE id = ${id} FOR UPDATE`; if (!p) throw AppError.notFound('Post was not found.');
+      await lockGroup(db, initial.group_id, 'Post was not found.'); const [p] = await db<Row[]>`SELECT * FROM posts WHERE id = ${id} FOR UPDATE`; if (!p) throw AppError.notFound('Post was not found.');
       if (p.author_id !== user) throw AppError.forbidden('Only the author can edit this post.'); await membership(db, p.group_id, user);
       await db`UPDATE posts SET body = ${input.body ?? p.body}, title = ${input.title === undefined ? p.title : input.title} WHERE id = ${id}`; return post(db, id);
     });
@@ -103,11 +104,11 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
   router.delete('/api/posts/:postId', authenticate, async (req, res) => {
     const id = requiredUuid(req.params.postId, 'Post ID'); const user = actor(req);
     const p = await sql.begin(async db => { const [initial] = await db<Row[]>`SELECT group_id FROM posts WHERE id = ${id}`; if (!initial) throw AppError.notFound('Post was not found.');
-      await lockGroup(db, initial.group_id); const [row] = await db<Row[]>`SELECT * FROM posts WHERE id = ${id} FOR UPDATE`; if (!row) throw AppError.notFound('Post was not found.');
+      await lockGroup(db, initial.group_id, 'Post was not found.'); const [row] = await db<Row[]>`SELECT * FROM posts WHERE id = ${id} FOR UPDATE`; if (!row) throw AppError.notFound('Post was not found.');
       await canDelete(db, row.group_id, user, row.author_id); await db`DELETE FROM posts WHERE id = ${id}`; return row; });
     emit(rooms(p.group_id, id, p.author_id), { resource: 'post', action: 'deleted', id, group_id: p.group_id }); res.status(204).send();
   });
-  router.get('/api/posts/:postId/comments', authenticate, async (req, res) => {
+  router.get('/api/posts/:postId/comments', noStore, authenticate, async (req, res) => {
     const id = requiredUuid(req.params.postId, 'Post ID'); const { limit, time: after, id: cursorId } = paging(req.query, 'after'); await post(sql, id);
     const rows = await sql<Row[]>`SELECT c.id, c.post_id, json_build_object('id', u.id, 'name', u.name) author, c.body, c.created_at, c.updated_at,
       to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') cursor_time FROM post_comments c JOIN users u ON u.id = c.author_id
@@ -117,7 +118,7 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
   router.post('/api/posts/:postId/comments', authenticate, async (req, res) => {
     const id = requiredUuid(req.params.postId, 'Post ID'); const input = parse(commentInput, req.body); const user = actor(req);
     const result = await sql.begin(async db => { const [initial] = await db<Row[]>`SELECT group_id FROM posts WHERE id = ${id}`; if (!initial) throw AppError.notFound('Post was not found.');
-      await lockGroup(db, initial.group_id); const [p] = await db<Row[]>`SELECT * FROM posts WHERE id = ${id} FOR UPDATE`; if (!p) throw AppError.notFound('Post was not found.');
+      await lockGroup(db, initial.group_id, 'Post was not found.'); const [p] = await db<Row[]>`SELECT * FROM posts WHERE id = ${id} FOR UPDATE`; if (!p) throw AppError.notFound('Post was not found.');
       await membership(db, p.group_id, user); const [c] = await db<Row[]>`INSERT INTO post_comments (post_id, author_id, body) VALUES (${id}, ${user}, ${input.body}) RETURNING id`;
       return { item: await comment(db, c!.id), group: p.group_id, author: p.author_id }; });
     emit(rooms(result.group, id, result.author), { resource: 'comment', action: 'created', id: result.item.id, post_id: id, group_id: result.group }); res.status(201).json(result.item);
@@ -125,7 +126,7 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
   router.patch('/api/comments/:commentId', authenticate, async (req, res) => {
     const id = requiredUuid(req.params.commentId, 'Comment ID'); const input = parse(commentInput, req.body); const user = actor(req);
     const result = await sql.begin(async db => { const [initial] = await db<Row[]>`SELECT p.group_id FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ${id}`; if (!initial) throw AppError.notFound('Comment was not found.');
-      await lockGroup(db, initial.group_id); const [c] = await db<Row[]>`SELECT c.author_id, c.post_id, p.author_id post_author, p.group_id FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ${id} FOR UPDATE OF p, c`; if (!c) throw AppError.notFound('Comment was not found.');
+      await lockGroup(db, initial.group_id, 'Comment was not found.'); const [c] = await db<Row[]>`SELECT c.author_id, c.post_id, p.author_id post_author, p.group_id FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ${id} FOR UPDATE OF p, c`; if (!c) throw AppError.notFound('Comment was not found.');
       if (c.author_id !== user) throw AppError.forbidden('Only the author can edit this comment.'); await membership(db, c.group_id, user);
       await db`UPDATE post_comments SET body = ${input.body} WHERE id = ${id}`; return { item: await comment(db, id), parent: c }; });
     emit(rooms(result.parent.group_id, result.parent.post_id, result.parent.post_author), { resource: 'comment', action: 'updated', id, post_id: result.parent.post_id, group_id: result.parent.group_id }); res.json(result.item);
@@ -133,7 +134,7 @@ export function createPostsRouter(sql: postgres.Sql, authenticate: RequestHandle
   router.delete('/api/comments/:commentId', authenticate, async (req, res) => {
     const id = requiredUuid(req.params.commentId, 'Comment ID'); const user = actor(req);
     const c = await sql.begin(async db => { const [initial] = await db<Row[]>`SELECT p.group_id FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ${id}`; if (!initial) throw AppError.notFound('Comment was not found.');
-      await lockGroup(db, initial.group_id); const [row] = await db<Row[]>`SELECT c.author_id, c.post_id, p.author_id post_author, p.group_id FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ${id} FOR UPDATE OF p, c`; if (!row) throw AppError.notFound('Comment was not found.');
+      await lockGroup(db, initial.group_id, 'Comment was not found.'); const [row] = await db<Row[]>`SELECT c.author_id, c.post_id, p.author_id post_author, p.group_id FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ${id} FOR UPDATE OF p, c`; if (!row) throw AppError.notFound('Comment was not found.');
       await canDelete(db, row.group_id, user, row.author_id); await db`DELETE FROM post_comments WHERE id = ${id}`; return row; });
     emit(rooms(c.group_id, c.post_id, c.post_author), { resource: 'comment', action: 'deleted', id, post_id: c.post_id, group_id: c.group_id }); res.status(204).send();
   });

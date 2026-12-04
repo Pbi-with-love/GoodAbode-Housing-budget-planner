@@ -21,10 +21,6 @@ export class MessagingRepository {
     return rows[0];
   }
 
-  async start(actor: string, recipient: string, listing?: { id: string; name: string }): Promise<string> {
-    return (await this.startDetailed(actor, recipient, listing)).id;
-  }
-
   async startDetailed(actor: string, recipient: string, listing?: { id: string; name: string }, role?: string): Promise<{ id: string; created: boolean }> {
     const [one, two] = [actor, recipient].sort() as [string, string];
     return this.sql.begin(async tx => {

@@ -56,6 +56,21 @@ describe.skipIf(!url)('posts and comments against disposable PostgreSQL', () => 
     const commentEvent = (action: string) => ({ rooms, event: { resource: 'comment', action, id: cid, post_id: id, group_id: group } });
     expect(events).toEqual([postEvent('created'), commentEvent('created'), commentEvent('updated'), postEvent('updated'), commentEvent('deleted'), postEvent('deleted')]);
   });
+  it('marks every post read private and uncacheable, errors included', async () => {
+    const id = (await request(app).post('/api/posts').send({ body: 'Cache' })).body.id;
+    for (const [path, status] of [['/api/posts', 200], ['/api/me/posts', 200], [`/api/groups/${group}/posts`, 200],
+      [`/api/posts/${id}`, 200], [`/api/posts/${id}/comments`, 200], [`/api/posts/${randomUUID()}`, 404],
+      [`/api/posts/${randomUUID()}/comments`, 404], [`/api/groups/${randomUUID()}/posts`, 404], ['/api/posts?limit=0', 400]] as const) {
+      const response = await request(app).get(path);
+      expect([path, response.status, response.headers['cache-control']]).toEqual([path, status, 'private, no-store']);
+    }
+    const denied = express();
+    denied.use(createPostsRouter(sql, (_req, _res, next) => next(AppError.unauthorized('No')), publish));
+    denied.use((err: AppError, _req: express.Request, res: express.Response, _next: express.NextFunction) => { res.status(err.statusCode).end(); });
+    for (const path of ['/api/posts', '/api/me/posts', `/api/groups/${group}/posts`, `/api/posts/${id}`, `/api/posts/${id}/comments`])
+      expect((await request(denied).get(path)).headers['cache-control']).toBe('private, no-store');
+    await sql`DELETE FROM posts WHERE id = ${id}`;
+  });
   it('validates writes and paginates equal timestamps without loss', async () => {
     expect((await request(app).post('/api/posts').send({ body: ' ', extra: true })).status).toBe(400);
     expect((await request(app).get('/api/posts?limit=0')).status).toBe(400);
@@ -169,5 +184,23 @@ describe.skipIf(!url)('posts and comments against disposable PostgreSQL', () => 
       rooms: [`group:${group}`, `post:${postId}`, `user:${parent ? owner : member}`],
       event: { resource: kind, action: 'created', id, group_id: group, ...(parent ? { post_id: parent } : {}) },
     });
+  });
+
+  it.each([
+    ['patch', 'post'], ['delete', 'post'], ['post', 'comments'], ['patch', 'comment'], ['delete', 'comment'],
+  ] as const)('answers its own 404 when the group is deleted mid-%s of a %s', async (method, kind) => {
+    const [doomed] = await sql`INSERT INTO activity_groups (created_by, name) VALUES (${owner}, 'Doomed') RETURNING id`;
+    const [p] = await sql`INSERT INTO posts (author_id, group_id, body) VALUES (${owner}, ${doomed!.id}, 'Doomed') RETURNING id`;
+    const [c] = await sql`INSERT INTO post_comments (post_id, author_id, body) VALUES (${p!.id}, ${owner}, 'Doomed') RETURNING id`;
+    const path = kind === 'comment' ? `/api/comments/${c!.id}` : `/api/posts/${p!.id}${kind === 'comments' ? '/comments' : ''}`;
+    let pending!: Promise<request.Response>;
+    await sql.begin(async tx => {
+      await tx`DELETE FROM activity_groups WHERE id = ${doomed!.id}`;
+      pending = request(app)[method](path).send(method === 'delete' ? undefined : { body: 'Late' }).then(r => r);
+      await queued(1);
+    });
+    const response = await pending;
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe(kind === 'comment' ? 'Comment was not found.' : 'Post was not found.');
   });
 });

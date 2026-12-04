@@ -23,7 +23,7 @@ describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
     await sql.unsafe(visibility); await sql.unsafe(visibility);
     await sql`INSERT INTO users VALUES (${a}, 'Tenant', 'tenant@example.com'), (${b}, 'Landlord', 'landlord@example.com'), (${outsider}, 'Other', 'other@example.com')`;
     await sql`INSERT INTO housing_options VALUES (${listing}, 'Test home', ${b}, 'published')`;
-    id = await repo.start(a, b);
+    id = (await repo.startDetailed(a, b, undefined, 'tenant')).id;
   });
   afterAll(async () => { await otherSql.end(); await sql.unsafe(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await sql.end(); });
   it('rechecks listing owner under a row lock before writing', async () => {
@@ -58,7 +58,7 @@ describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
     await sql`DELETE FROM message_conversations WHERE id = ${created.id}`;
   });
   it('reuses a conversation independent of participant order', async () => {
-    expect(await repo.start(b, a)).toBe(id);
+    expect((await repo.startDetailed(b, a, undefined, 'tenant')).id).toBe(id);
   });
   it('persists a message once across retries and tracks unread messages', async () => {
     const client = randomUUID();
@@ -109,7 +109,7 @@ describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
     expect(await repo.unreadCount(a)).toBe(0);
   });
   it('preserves listing context when the listing is deleted', async () => {
-    const linked = await repo.start(a, b, { id: listing, name: 'Test home' });
+    const { id: linked } = await repo.startDetailed(a, b, { id: listing, name: 'Test home' }, 'tenant');
     await repo.send(b, linked, 'About this home', randomUUID());
     await sql`DELETE FROM housing_options WHERE id = ${listing}`;
     expect(await repo.get(a, linked)).toMatchObject({ listing_id: null, listing_name: 'Test home' });
