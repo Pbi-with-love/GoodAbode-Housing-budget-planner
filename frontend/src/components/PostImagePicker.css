@@ -3,17 +3,6 @@
   gap: 10px;
 }
 
-.post-image-picker__header {
-  display: grid;
-  gap: 2px;
-}
-
-.post-image-picker__label {
-  font-weight: 600;
-  color: var(--text-h);
-  font-size: 14px;
-}
-
 .post-image-picker__hint {
   font-size: 13px;
   color: var(--text);
@@ -23,23 +12,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 10px 12px;
 }
 
-.post-image-picker__input {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text-h);
-  font: inherit;
+.post-image-picker__upload-btn {
+  position: relative;
   font-size: 14px;
-  max-width: 100%;
+  padding: 8px 14px;
 }
 
-.post-image-picker__input:disabled {
-  opacity: 0.6;
+.post-image-picker__upload-btn:has(.post-image-picker__input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.post-image-picker__upload-btn--disabled {
+  opacity: 0.55;
   cursor: not-allowed;
+  pointer-events: none;
 }
 
 .post-image-picker__alerts {

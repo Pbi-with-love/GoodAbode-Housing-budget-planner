@@ -252,33 +252,37 @@ export default function PostImagePicker({
   const atLimit = items.length >= MAX_IMAGES_PER_POST;
   const hasErrors = items.some((item) => item.status === "error");
 
+  const inputDisabled = disabled || atLimit;
+
   return (
     <div className="post-image-picker">
-      <div className="post-image-picker__header">
-        <label htmlFor={resolvedInputId} className="post-image-picker__label">
-          Photos ({items.length}/{MAX_IMAGES_PER_POST})
+      <div className="post-image-picker__controls">
+        <label
+          htmlFor={resolvedInputId}
+          className={`community-btn post-image-picker__upload-btn${inputDisabled ? " post-image-picker__upload-btn--disabled" : ""}`}
+        >
+          <input
+            id={resolvedInputId}
+            type="file"
+            className="post-image-picker__input visually-hidden"
+            accept={ACCEPTED_POST_IMAGE_ACCEPT}
+            multiple
+            disabled={inputDisabled}
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              if (files.length > 0) {
+                onAddFiles(files);
+              }
+            }}
+          />
+          <span>
+            Add photos ({items.length}/{MAX_IMAGES_PER_POST})
+          </span>
         </label>
         <p className="post-image-picker__hint">
           JPEG, PNG, WebP, or HEIC, up to 10 MB each.
         </p>
-      </div>
-
-      <div className="post-image-picker__controls">
-        <input
-          id={resolvedInputId}
-          type="file"
-          className="post-image-picker__input"
-          accept={ACCEPTED_POST_IMAGE_ACCEPT}
-          multiple
-          disabled={disabled || atLimit}
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            if (files.length > 0) {
-              onAddFiles(files);
-            }
-          }}
-        />
         {hasErrors && onRetryAll && (
           <button
             type="button"

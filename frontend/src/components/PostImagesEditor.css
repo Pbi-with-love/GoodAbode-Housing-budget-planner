@@ -89,30 +89,27 @@
 }
 
 .post-images-editor__upload {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
-.post-images-editor__upload-label {
-  font-weight: 600;
+.post-images-editor__upload-btn {
+  position: relative;
   font-size: 14px;
-  color: var(--text-h);
+  padding: 8px 14px;
 }
 
-.post-images-editor__input {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text-h);
-  font: inherit;
-  font-size: 14px;
-  max-width: 100%;
+.post-images-editor__upload-btn:has(.post-images-editor__input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-.post-images-editor__input:disabled {
-  opacity: 0.6;
+.post-images-editor__upload-btn--disabled {
+  opacity: 0.55;
   cursor: not-allowed;
+  pointer-events: none;
 }
 
 .post-images-editor__status {

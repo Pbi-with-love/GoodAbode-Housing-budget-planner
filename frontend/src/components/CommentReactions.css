@@ -90,8 +90,9 @@
 
 .comment-reactions__menu {
   position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
+  top: 50%;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
   z-index: 20;
   display: inline-flex;
   align-items: center;
@@ -101,6 +102,14 @@
   border-radius: 999px;
   background: var(--panel);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+@media (max-width: 560px) {
+  .comment-reactions__menu {
+    top: calc(100% + 6px);
+    left: 0;
+    transform: none;
+  }
 }
 
 .comment-reactions__option {

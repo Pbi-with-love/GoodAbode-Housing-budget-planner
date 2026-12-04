@@ -238,24 +238,27 @@ export default function PostImagesEditor({
       )}
 
       <div className="post-images-editor__upload">
-        <label htmlFor={inputId} className="post-images-editor__upload-label">
-          Add photos
+        <label
+          htmlFor={inputId}
+          className={`community-btn post-images-editor__upload-btn${busy || disabled || atLimit ? " post-images-editor__upload-btn--disabled" : ""}`}
+        >
+          <input
+            id={inputId}
+            type="file"
+            className="post-images-editor__input visually-hidden"
+            accept={ACCEPTED_POST_IMAGE_ACCEPT}
+            multiple
+            disabled={busy || disabled || atLimit}
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              if (files.length > 0) {
+                void handleAddFiles(files);
+              }
+            }}
+          />
+          <span>Add photos</span>
         </label>
-        <input
-          id={inputId}
-          type="file"
-          className="post-images-editor__input"
-          accept={ACCEPTED_POST_IMAGE_ACCEPT}
-          multiple
-          disabled={busy || disabled || atLimit}
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            if (files.length > 0) {
-              void handleAddFiles(files);
-            }
-          }}
-        />
       </div>
 
       {busyAction !== null && (
