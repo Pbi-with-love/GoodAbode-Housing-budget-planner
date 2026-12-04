@@ -14,7 +14,22 @@ export type Conversation = {
 export type PrivateMessage = { id: string; conversation_id: string; sender_id: string; content: string; created_at: string };
 export type ConversationPage = { items: Conversation[]; total: number; page: number; page_size: number };
 export type MessagePage = { items: PrivateMessage[]; has_more: boolean };
-export type Recipient = { recipient_id: string; listing_id?: string } | { recipient_email: string };
+export type Recipient =
+  | { listing_id: string }
+  | { recipient_id: string; listing_id?: string }
+  | { recipient_email: string; listing_id?: string };
+
+export class MessagingError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "MessagingError";
+    this.status = status;
+    if (code !== undefined) this.code = code;
+  }
+}
 const API = "/api/messages/conversations";
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const nullableText = (v: unknown) => v === null || typeof v === "string";
@@ -28,7 +43,10 @@ async function request(session: AuthSession, url: string, init: RequestInit = {}
   const response = await authenticatedFetch(session, url, init);
   if (response.status === 204) return null;
   const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(readErrorMessage(body));
+  if (!response.ok) {
+    const code = record(body) && typeof body.code === "string" ? body.code : undefined;
+    throw new MessagingError(readErrorMessage(body), response.status, code);
+  }
   return body;
 }
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

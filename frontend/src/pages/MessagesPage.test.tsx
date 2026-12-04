@@ -1,9 +1,15 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/AuthContext";
 import type { AuthSession } from "../lib/auth";
+import {
+  SocialRealtimeContext,
+  type SocialChangedEvent,
+  type SocialRealtimeClient,
+  type SocialResyncReason,
+} from "../realtime/SocialRealtimeContext";
 import * as api from "../services/messagingService";
 import MessagesPage from "./MessagesPage";
 vi.mock("../services/messagingService", () => ({
@@ -15,11 +21,54 @@ vi.mock("../services/messagingService", () => ({
 const session: AuthSession = { user: { id: "u1", name: "Tenant", email: "tenant@example.com", created_at: "2026-01-01" }, access_token: "token", token_type: "Bearer", expires_at: "2027-01-01" };
 const conversation: api.Conversation = { id: "c1", recipient: { id: "u2", name: "Landlord" }, listing_id: null, listing_name: null, last_message: null, updated_at: "2026-11-30T12:00:00Z", unread_count: 0 };
 const message: api.PrivateMessage = { id: "m1", conversation_id: "c1", sender_id: "u1", content: "Is this home available?", created_at: "2026-11-30T12:00:00Z" };
-function setup(path = "/messages/c1", signedIn = true) {
+function setup(
+  path = "/messages/c1",
+  signedIn = true,
+  realtime: SocialRealtimeClient | null = null,
+) {
   const auth = { session: signedIn ? session : null, user: signedIn ? session.user : null, logout: vi.fn() } as unknown as AuthContextValue;
-  return render(<AuthContext.Provider value={auth}><MemoryRouter initialEntries={[path]}><Routes>
-    <Route path="/messages" element={<MessagesPage />} /><Route path="/messages/:conversationId" element={<MessagesPage />} />
-  </Routes></MemoryRouter></AuthContext.Provider>);
+  return render(
+    <AuthContext.Provider value={auth}>
+      <SocialRealtimeContext.Provider value={realtime}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/messages" element={<MessagesPage />} />
+            <Route path="/messages/:conversationId" element={<MessagesPage />} />
+          </Routes>
+        </MemoryRouter>
+      </SocialRealtimeContext.Provider>
+    </AuthContext.Provider>,
+  );
+}
+
+function createRealtimeStub() {
+  const eventListeners = new Set<(event: SocialChangedEvent) => void>();
+  const resyncListeners = new Set<(reason: SocialResyncReason) => void>();
+  const client: SocialRealtimeClient = {
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    subscribe: vi.fn(async () => true),
+    unsubscribe: vi.fn(async () => {}),
+    onEvent: vi.fn((cb) => {
+      eventListeners.add(cb);
+      return () => eventListeners.delete(cb);
+    }),
+    onResync: vi.fn((cb) => {
+      resyncListeners.add(cb);
+      return () => resyncListeners.delete(cb);
+    }),
+    getStatus: vi.fn(() => "connected" as const),
+    onStatusChange: vi.fn(() => () => {}),
+  };
+  return {
+    client,
+    emitEvent(event: SocialChangedEvent) {
+      for (const cb of [...eventListeners]) cb(event);
+    },
+    emitResync(reason: SocialResyncReason) {
+      for (const cb of [...resyncListeners]) cb(reason);
+    },
+  };
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -117,4 +166,120 @@ it("keeps a failed private deletion visible with a retry option", async () => {
   const dialog = screen.getByRole("dialog"); await user.click(within(dialog).getByRole("button", { name: "Delete conversation" }));
   expect(await within(dialog).findByRole("alert")).toHaveTextContent("Offline");
   expect(screen.getByRole("heading", { name: "Landlord" })).toBeInTheDocument();
+});
+
+describe("Private Messages realtime & listing-only inquiry", () => {
+  it("refetches inbox and active thread on incoming message event and marks latest message read without subscribing", async () => {
+    const rt = createRealtimeStub();
+    const reply: api.PrivateMessage = {
+      id: "m2",
+      conversation_id: "c1",
+      sender_id: "u2",
+      content: "Yes, still available!",
+      created_at: "2026-11-30T12:05:00Z",
+    };
+    const updatedConv: api.Conversation = {
+      ...conversation,
+      last_message: reply.content,
+      updated_at: reply.created_at,
+    };
+
+    vi.mocked(api.listMessages)
+      .mockResolvedValueOnce({ items: [], has_more: false })
+      .mockResolvedValueOnce({ items: [reply], has_more: false });
+    vi.mocked(api.listConversations)
+      .mockResolvedValueOnce({ items: [conversation], page: 1, page_size: 30, total: 1 })
+      .mockResolvedValue({ items: [updatedConv], page: 1, page_size: 30, total: 1 });
+
+    setup("/messages/c1", true, rt.client);
+    await screen.findByRole("heading", { name: "Landlord" });
+    expect(rt.client.subscribe).not.toHaveBeenCalled();
+
+    act(() => {
+      rt.emitEvent({
+        v: 1,
+        event_id: "e-msg",
+        resource: "message",
+        action: "created",
+        id: "m2",
+        conversation_id: "c1",
+      });
+    });
+
+    const inbox = screen.getByRole("complementary", { name: "Conversations" });
+    const history = screen.getByRole("log", { name: "Message history" });
+    expect(await within(inbox).findByText("Yes, still available!")).toBeInTheDocument();
+    expect(await within(history).findByText("Yes, still available!")).toBeInTheDocument();
+    await waitFor(() => expect(api.markConversationRead).toHaveBeenCalledWith(session, "c1", "m2"));
+    expect(api.getConversation).toHaveBeenCalledTimes(2);
+    expect(rt.client.subscribe).not.toHaveBeenCalled();
+  });
+
+  it("refreshes inbox and active thread on conversation update and social.resync", async () => {
+    const rt = createRealtimeStub();
+    const renamedConv: api.Conversation = {
+      ...conversation,
+      listing_id: "h1",
+      listing_name: "Updated Flat Name",
+    };
+
+    vi.mocked(api.getConversation)
+      .mockResolvedValueOnce(conversation)
+      .mockResolvedValueOnce(renamedConv)
+      .mockResolvedValueOnce(renamedConv);
+
+    setup("/messages/c1", true, rt.client);
+    await screen.findByRole("heading", { name: "Landlord" });
+
+    act(() => {
+      rt.emitEvent({
+        v: 1,
+        event_id: "e-conv",
+        resource: "conversation",
+        action: "updated",
+        id: "c1",
+      });
+    });
+
+    expect(await screen.findByText("Updated Flat Name")).toBeInTheDocument();
+
+    const listCallsBefore = vi.mocked(api.listConversations).mock.calls.length;
+    const msgCallsBefore = vi.mocked(api.listMessages).mock.calls.length;
+
+    act(() => {
+      rt.emitResync("resync");
+    });
+
+    await waitFor(() => {
+      expect(vi.mocked(api.listConversations).mock.calls.length).toBeGreaterThan(listCallsBefore);
+      expect(vi.mocked(api.listMessages).mock.calls.length).toBeGreaterThan(msgCallsBefore);
+    });
+  });
+
+  it("supports listing-only inquiry (/messages/new?listing=<id>) and surfaces backend error messages", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.startConversation)
+      .mockRejectedValueOnce(new Error("Choose another user to message."))
+      .mockResolvedValueOnce({ ...conversation, listing_id: "h1", listing_name: "Studio" });
+
+    setup("/messages/new?listing=h1");
+    expect(screen.getByRole("heading", { name: "Message landlord" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Recipient email")).not.toBeInTheDocument();
+    expect(api.recipientName).not.toHaveBeenCalled();
+
+    const input = screen.getByLabelText("Message", { exact: true });
+    await user.type(input, "Can I view this flat?");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose another user to message.");
+    expect(input).toHaveValue("Can I view this flat?");
+
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() =>
+      expect(api.startConversation).toHaveBeenCalledWith(session, { listing_id: "h1" }),
+    );
+    await waitFor(() =>
+      expect(api.sendMessage).toHaveBeenCalledWith(session, "c1", "Can I view this flat?", expect.any(String)),
+    );
+  });
 });
