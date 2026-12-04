@@ -37,8 +37,8 @@ vi.mock("../services/socialService", () => ({
   createPost: vi.fn(),
   updatePost: vi.fn(),
   deletePost: vi.fn(),
-  likePost: vi.fn(),
-  unlikePost: vi.fn(),
+  setPostReaction: vi.fn(),
+  removePostReaction: vi.fn(),
   uploadPostImage: vi.fn(),
   deletePostImage: vi.fn(),
   reorderPostImages: vi.fn(),
@@ -95,8 +95,8 @@ const ownPost: SocialPost = {
   title: "Trail meetup",
   body: "Meet at 8am at the north gate.",
   comment_count: 2,
-  like_count: 1,
-  liked_by_me: false,
+  reactions: { like: 1 },
+  my_reaction: null,
   images: [],
   created_at: "2026-10-05T10:00:00Z",
   updated_at: "2026-10-05T10:00:00Z",
@@ -109,8 +109,8 @@ const otherPost: SocialPost = {
   title: null,
   body: "Bringing extra water bottles.",
   comment_count: 1,
-  like_count: 0,
-  liked_by_me: false,
+  reactions: {},
+  my_reaction: null,
   images: [],
   created_at: "2026-10-04T10:00:00Z",
   updated_at: "2026-10-04T10:00:00Z",
@@ -217,8 +217,8 @@ beforeEach(() => {
     title: "New trail",
     body: "Let us try Pine Ridge.",
     comment_count: 0,
-    like_count: 0,
-    liked_by_me: false,
+    reactions: {},
+    my_reaction: null,
     images: [],
     created_at: "2026-10-06T10:00:00Z",
     updated_at: "2026-10-06T10:00:00Z",
@@ -373,8 +373,8 @@ describe("CommunityGroupDetailPage", () => {
             title: "Older hike",
             body: "<script>alert(1)</script>",
             comment_count: 0,
-            like_count: 0,
-            liked_by_me: false,
+            reactions: {},
+            my_reaction: null,
             images: [],
             created_at: "2026-10-01T09:00:00Z",
             updated_at: "2026-10-01T09:00:00Z",
@@ -704,9 +704,13 @@ describe("CommunityGroupDetailPage", () => {
     );
   });
 
-  it("allows liking group posts and shows a clear 403 error for non-members", async () => {
-    vi.mocked(socialService.likePost)
-      .mockResolvedValueOnce({ ...ownPost, like_count: 2, liked_by_me: true })
+  it("allows reacting to group posts and shows a clear 403 error for non-members", async () => {
+    vi.mocked(socialService.setPostReaction)
+      .mockResolvedValueOnce({
+        ...ownPost,
+        reactions: { like: 2 },
+        my_reaction: "like",
+      })
       .mockRejectedValueOnce(
         new SocialApiError("Group membership is required.", 403, "forbidden"),
       );
@@ -715,18 +719,33 @@ describe("CommunityGroupDetailPage", () => {
     renderDetailPage();
     await screen.findByText("Meet at 8am at the north gate.");
 
-    const firstLike = screen.getByRole("button", { name: "Like post (1 like)" });
-    await user.click(firstLike);
+    const firstLikePill = screen.getByRole("button", {
+      name: "Like: 1 reaction",
+    });
+    await user.click(firstLikePill);
     await waitFor(() =>
-      expect(socialService.likePost).toHaveBeenCalledWith(session, "p1"),
+      expect(socialService.setPostReaction).toHaveBeenCalledWith(
+        session,
+        "p1",
+        "like",
+      ),
     );
-    expect(firstLike).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: "Like: 2 reactions, selected" }),
+    ).toHaveAttribute("aria-pressed", "true");
 
-    const secondLike = screen.getByRole("button", { name: "Like post (0 likes)" });
-    await user.click(secondLike);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Join this group to like this post.",
+    const secondPostCard = screen
+      .getByText("Bringing extra water bottles.")
+      .closest("article")!;
+    await user.click(
+      within(secondPostCard).getByRole("button", { name: "Add reaction" }),
     );
-    expect(secondLike).toHaveAttribute("aria-pressed", "false");
+    await user.click(screen.getByRole("menuitemradio", { name: "Love" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Join this group to react to posts.",
+    );
+    expect(
+      within(secondPostCard).getByRole("button", { name: "Add reaction" }),
+    ).toBeInTheDocument();
   });
 });

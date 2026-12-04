@@ -18,7 +18,7 @@ import Navigation from "../components/Navigation";
 import PostImageGallery from "../components/PostImageGallery";
 import PostImagePicker, { usePostImageComposer } from "../components/PostImagePicker";
 import PostImagesEditor from "../components/PostImagesEditor";
-import PostLikeButton from "../components/PostLikeButton";
+import ReactionBar, { type ReactionUpdate } from "../components/ReactionBar";
 import type { AuthSession } from "../lib/auth";
 import {
   canDeleteGroup,
@@ -484,14 +484,14 @@ function GroupDetailWorkspace({
     }
   }
 
-  function handlePostUpdated(updated: SocialPost) {
+  function handlePostReactionsUpdated(postId: string, next: ReactionUpdate) {
     setPosts((prev) =>
       prev.map((item) =>
-        item.id === updated.id
+        item.id === postId
           ? {
               ...item,
-              like_count: updated.like_count,
-              liked_by_me: updated.liked_by_me,
+              reactions: next.reactions,
+              my_reaction: next.my_reaction,
             }
           : item,
       ),
@@ -1214,10 +1214,15 @@ function GroupDetailWorkspace({
 
                                 <div className="group-post-card__footer">
                                   <div className="group-post-card__engagement">
-                                    <PostLikeButton
+                                    <ReactionBar
                                       session={session}
-                                      post={post}
-                                      onPostChange={handlePostUpdated}
+                                      targetKind="post"
+                                      targetId={post.id}
+                                      reactions={post.reactions}
+                                      myReaction={post.my_reaction}
+                                      onReactionsChange={(next) =>
+                                        handlePostReactionsUpdated(post.id, next)
+                                      }
                                     />
                                     <Link to={`/community/posts/${post.id}`}>
                                       {commentCountLabel(post.comment_count)}

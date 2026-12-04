@@ -1,13 +1,12 @@
 import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import CommentReactions from "../components/CommentReactions";
 import CommunityConfirmDialog from "../components/CommunityConfirmDialog";
 import { CommunitySignedOutView, CommunitySubNav } from "../components/CommunityNav";
 import Navigation from "../components/Navigation";
 import PostImageGallery from "../components/PostImageGallery";
 import PostImagesEditor from "../components/PostImagesEditor";
-import PostLikeButton from "../components/PostLikeButton";
+import ReactionBar, { type ReactionUpdate } from "../components/ReactionBar";
 import {
   canCommentOnPost,
   canDeleteComment,
@@ -517,15 +516,15 @@ export default function CommunityPostDetailPage() {
     }
   }
 
-  function handlePostUpdated(updated: SocialPost) {
+  function handlePostReactionsUpdated(next: ReactionUpdate) {
     setDetail((prev) =>
       prev.loadedPostId === postId && prev.post
         ? {
             ...prev,
             post: {
               ...prev.post,
-              like_count: updated.like_count,
-              liked_by_me: updated.liked_by_me,
+              reactions: next.reactions,
+              my_reaction: next.my_reaction,
             },
           }
         : prev,
@@ -540,17 +539,17 @@ export default function CommunityPostDetailPage() {
     );
   }
 
-  function handleCommentUpdated(updated: SocialComment) {
+  function handleCommentReactionsUpdated(commentId: string, next: ReactionUpdate) {
     setDetail((prev) =>
       prev.loadedPostId === postId
         ? {
             ...prev,
             comments: prev.comments.map((item) =>
-              item.id === updated.id
+              item.id === commentId
                 ? {
                     ...item,
-                    reactions: updated.reactions,
-                    my_reaction: updated.my_reaction,
+                    reactions: next.reactions,
+                    my_reaction: next.my_reaction,
                   }
                 : item,
             ),
@@ -950,10 +949,13 @@ export default function CommunityPostDetailPage() {
                       <p className="community-post-detail__body">{currentPost.body}</p>
                       <PostImageGallery images={currentPost.images} variant="detail" />
                       <div className="community-post-detail__footer">
-                        <PostLikeButton
+                        <ReactionBar
                           session={session}
-                          post={currentPost}
-                          onPostChange={handlePostUpdated}
+                          targetKind="post"
+                          targetId={currentPost.id}
+                          reactions={currentPost.reactions}
+                          myReaction={currentPost.my_reaction}
+                          onReactionsChange={handlePostReactionsUpdated}
                         />
                         {(canEditCurrentPost || canDeleteCurrentPost) && (
                           <div className="community-post-detail__actions">
@@ -1122,10 +1124,15 @@ export default function CommunityPostDetailPage() {
                                     {comment.body}
                                   </p>
                                   <div className="community-comment-card__footer">
-                                    <CommentReactions
+                                    <ReactionBar
                                       session={session}
-                                      comment={comment}
-                                      onCommentChange={handleCommentUpdated}
+                                      targetKind="comment"
+                                      targetId={comment.id}
+                                      reactions={comment.reactions}
+                                      myReaction={comment.my_reaction}
+                                      onReactionsChange={(next) =>
+                                        handleCommentReactionsUpdated(comment.id, next)
+                                      }
                                     />
                                     {(editable || deletable) && (
                                       <div className="community-comment-card__actions">

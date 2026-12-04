@@ -7,7 +7,7 @@ import Navigation from "../components/Navigation";
 import PostImageGallery from "../components/PostImageGallery";
 import PostImagePicker, { usePostImageComposer } from "../components/PostImagePicker";
 import PostImagesEditor from "../components/PostImagesEditor";
-import PostLikeButton from "../components/PostLikeButton";
+import ReactionBar, { type ReactionUpdate } from "../components/ReactionBar";
 import {
   canDeletePost,
   canEditPost,
@@ -260,17 +260,17 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     }
   }
 
-  function updatePostInFeed(updated: SocialPost) {
+  function updatePostReactionsInFeed(postId: string, next: ReactionUpdate) {
     setFeed((prev) => {
       if (prev.mode !== mine) return prev;
       return {
         ...prev,
         posts: prev.posts.map((item) =>
-          item.id === updated.id
+          item.id === postId
             ? {
                 ...item,
-                like_count: updated.like_count,
-                liked_by_me: updated.liked_by_me,
+                reactions: next.reactions,
+                my_reaction: next.my_reaction,
               }
             : item,
         ),
@@ -779,10 +779,15 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
 
                     <footer className="community-post-card__footer">
                       <div className="community-post-card__engagement">
-                        <PostLikeButton
+                        <ReactionBar
                           session={session}
-                          post={post}
-                          onPostChange={updatePostInFeed}
+                          targetKind="post"
+                          targetId={post.id}
+                          reactions={post.reactions}
+                          myReaction={post.my_reaction}
+                          onReactionsChange={(next) =>
+                            updatePostReactionsInFeed(post.id, next)
+                          }
                         />
                         <Link
                           className="community-post-card__comments-link"

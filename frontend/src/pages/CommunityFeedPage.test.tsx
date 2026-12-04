@@ -29,8 +29,8 @@ vi.mock("../services/socialService", () => ({
   createPost: vi.fn(),
   updatePost: vi.fn(),
   deletePost: vi.fn(),
-  likePost: vi.fn(),
-  unlikePost: vi.fn(),
+  setPostReaction: vi.fn(),
+  removePostReaction: vi.fn(),
   uploadPostImage: vi.fn(),
   deletePostImage: vi.fn(),
   reorderPostImages: vi.fn(),
@@ -68,8 +68,8 @@ const post1: SocialPost = {
   title: "Neighborhood Coffee Meetup",
   body: "Anyone up for coffee this Saturday?",
   comment_count: 1,
-  like_count: 2,
-  liked_by_me: false,
+  reactions: { like: 2 },
+  my_reaction: null,
   images: [],
   created_at: "2026-11-30T10:00:00Z",
   updated_at: "2026-11-30T10:00:00Z",
@@ -82,8 +82,8 @@ const post2: SocialPost = {
   title: null,
   body: "Found keys near Oak Street.",
   comment_count: 3,
-  like_count: 0,
-  liked_by_me: false,
+  reactions: {},
+  my_reaction: null,
   images: [],
   created_at: "2026-11-29T09:00:00Z",
   updated_at: "2026-11-29T11:00:00Z",
@@ -96,8 +96,8 @@ const groupPost: SocialPost = {
   title: "Sunday Run Route",
   body: "Meeting at the park fountain at 8am.",
   comment_count: 0,
-  like_count: 1,
-  liked_by_me: true,
+  reactions: { love: 1 },
+  my_reaction: "love",
   images: [],
   created_at: "2026-11-28T08:00:00Z",
   updated_at: "2026-11-28T08:00:00Z",
@@ -200,8 +200,8 @@ beforeEach(() => {
     title: "New Tip",
     body: "Recycling pickup moved to Friday.",
     comment_count: 0,
-    like_count: 0,
-    liked_by_me: false,
+    reactions: {},
+    my_reaction: null,
     images: [],
     created_at: "2026-12-01T10:00:00Z",
     updated_at: "2026-12-01T10:00:00Z",
@@ -213,12 +213,12 @@ beforeEach(() => {
     updated_at: "2026-12-01T11:00:00Z",
   });
   vi.mocked(socialApi.deletePost).mockResolvedValue();
-  vi.mocked(socialApi.likePost).mockResolvedValue({
+  vi.mocked(socialApi.setPostReaction).mockResolvedValue({
     ...post1,
-    like_count: post1.like_count + 1,
-    liked_by_me: true,
+    reactions: { like: 2, love: 1 },
+    my_reaction: "love",
   });
-  vi.mocked(socialApi.unlikePost).mockResolvedValue();
+  vi.mocked(socialApi.removePostReaction).mockResolvedValue();
 });
 
 describe("CommunityFeedPage", () => {
@@ -347,8 +347,8 @@ describe("CommunityFeedPage", () => {
       title: "Earlier Post",
       body: "Older neighborhood update.",
       comment_count: 0,
-      like_count: 0,
-      liked_by_me: false,
+      reactions: {},
+      my_reaction: null,
       images: [],
       created_at: "2026-11-25T10:00:00Z",
       updated_at: "2026-11-25T10:00:00Z",
@@ -435,8 +435,8 @@ describe("CommunityFeedPage", () => {
       title: "Older Post",
       body: "Older post body stays visible.",
       comment_count: 0,
-      like_count: 0,
-      liked_by_me: false,
+      reactions: {},
+      my_reaction: null,
       images: [],
       created_at: "2026-11-20T10:00:00Z",
       updated_at: "2026-11-20T10:00:00Z",
@@ -448,8 +448,8 @@ describe("CommunityFeedPage", () => {
       title: "Brand New Post",
       body: "Just published live.",
       comment_count: 0,
-      like_count: 0,
-      liked_by_me: false,
+      reactions: {},
+      my_reaction: null,
       images: [],
       created_at: "2026-12-05T10:00:00Z",
       updated_at: "2026-12-05T10:00:00Z",
@@ -553,7 +553,7 @@ describe("CommunityFeedPage", () => {
     expect(socialApi.listMyPosts).toHaveBeenCalledTimes(2);
   });
 
-  it("likes a post on a feed card and creates a post with sequential image uploads and partial failure recovery", async () => {
+  it("reacts to a post on a feed card and creates a post with sequential image uploads and partial failure recovery", async () => {
     const createObjectUrl = vi
       .spyOn(URL, "createObjectURL")
       .mockReturnValue("blob:preview");
@@ -594,8 +594,8 @@ describe("CommunityFeedPage", () => {
         title: "Park photos",
         body: "Sunny afternoon walk.",
         comment_count: 0,
-        like_count: 0,
-        liked_by_me: false,
+        reactions: {},
+        my_reaction: null,
         images: [],
         created_at: "2026-12-01T10:00:00Z",
         updated_at: "2026-12-01T10:00:00Z",
@@ -620,14 +620,24 @@ describe("CommunityFeedPage", () => {
       const { session } = renderFeed();
       await screen.findByText(post1.body);
 
-      // Like first card
+      // React to first card
       const firstCard = screen.getAllByRole("article")[0];
-      const likeBtn = within(firstCard).getByRole("button", { name: /like post/i });
-      await user.click(likeBtn);
-      await waitFor(() =>
-        expect(socialApi.likePost).toHaveBeenCalledWith(session, "p1"),
+      await user.click(
+        within(firstCard).getByRole("button", { name: "Add reaction" }),
       );
-      expect(likeBtn).toHaveAttribute("aria-pressed", "true");
+      await user.click(screen.getByRole("menuitemradio", { name: "Love" }));
+      await waitFor(() =>
+        expect(socialApi.setPostReaction).toHaveBeenCalledWith(
+          session,
+          "p1",
+          "love",
+        ),
+      );
+      expect(
+        within(firstCard).getByRole("button", {
+          name: "Love: 1 reaction, selected",
+        }),
+      ).toHaveAttribute("aria-pressed", "true");
 
       // Compose with 2 images, 2nd fails then succeeds on retry
       await user.type(screen.getByLabelText("Post body"), "Sunny afternoon walk.");
@@ -692,8 +702,8 @@ describe("CommunityFeedPage", () => {
         title: null,
         body: "First post with failed photo.",
         comment_count: 0,
-        like_count: 0,
-        liked_by_me: false,
+        reactions: {},
+        my_reaction: null,
         images: [],
         created_at: "2026-12-01T10:00:00Z",
         updated_at: "2026-12-01T10:00:00Z",
@@ -705,8 +715,8 @@ describe("CommunityFeedPage", () => {
         title: null,
         body: "Second post with fresh photo.",
         comment_count: 0,
-        like_count: 0,
-        liked_by_me: false,
+        reactions: {},
+        my_reaction: null,
         images: [],
         created_at: "2026-12-01T10:05:00Z",
         updated_at: "2026-12-01T10:05:00Z",

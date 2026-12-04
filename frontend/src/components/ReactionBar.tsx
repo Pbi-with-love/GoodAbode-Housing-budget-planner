@@ -5,29 +5,40 @@ import {
   REACTION_KEYS,
   REACTION_META,
   socialInteractionErrorText,
-  type CommentReactionCounts,
+  type ReactionCounts,
   type ReactionKey,
-  type SocialComment,
 } from "../lib/social";
 import {
   removeCommentReaction,
+  removePostReaction,
   setCommentReaction,
+  setPostReaction,
 } from "../services/socialService";
-import "./CommentReactions.css";
+import "./ReactionBar.css";
 
-export type CommentReactionsProps = {
-  session: AuthSession;
-  comment: SocialComment;
-  onCommentChange?: (updated: SocialComment) => void;
+export type ReactionTargetKind = "post" | "comment";
+
+export type ReactionUpdate = {
+  reactions: ReactionCounts;
+  my_reaction: ReactionKey | null;
 };
 
-function serializeReactionCounts(counts: CommentReactionCounts): string {
+export type ReactionBarProps = {
+  session: AuthSession;
+  targetKind: ReactionTargetKind;
+  targetId: string;
+  reactions: ReactionCounts;
+  myReaction: ReactionKey | null;
+  onReactionsChange?: (next: ReactionUpdate) => void;
+};
+
+function serializeReactionCounts(counts: ReactionCounts): string {
   return REACTION_KEYS.map((key) => counts[key] ?? 0).join(",");
 }
 
-function parseReactionCounts(serialized: string): CommentReactionCounts {
+function parseReactionCounts(serialized: string): ReactionCounts {
   const parts = serialized.split(",");
-  const counts: CommentReactionCounts = {};
+  const counts: ReactionCounts = {};
   REACTION_KEYS.forEach((key, index) => {
     const value = Number(parts[index] ?? 0);
     if (value > 0) {
@@ -47,67 +58,95 @@ function reactionPillAriaLabel(
   return selected ? `${label}: ${countText}, selected` : `${label}: ${countText}`;
 }
 
-export default function CommentReactions({
+function NeutralReactIcon() {
+  return (
+    <svg
+      className="reaction-bar__neutral-icon"
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="11" cy="13" r="8" />
+      <path d="M8 14.5c.8 1.2 1.9 1.8 3 1.8s2.2-.6 3-1.8" />
+      <circle cx="8.5" cy="11" r="0.8" fill="currentColor" stroke="none" />
+      <circle cx="13.5" cy="11" r="0.8" fill="currentColor" stroke="none" />
+      <path d="M18 3v4" />
+      <path d="M16 5h4" />
+    </svg>
+  );
+}
+
+export default function ReactionBar({
   session,
-  comment,
-  onCommentChange,
-}: CommentReactionsProps) {
-  const reactionsKey = serializeReactionCounts(comment.reactions);
+  targetKind,
+  targetId,
+  reactions: reactionsProp,
+  myReaction: myReactionProp,
+  onReactionsChange,
+}: ReactionBarProps) {
+  const reactionsKey = serializeReactionCounts(reactionsProp);
+  const targetCompositeKey = `${targetKind}:${targetId}`;
 
   const [trackedProps, setTrackedProps] = useState({
-    id: comment.id,
-    myReaction: comment.my_reaction,
+    key: targetCompositeKey,
+    myReaction: myReactionProp,
     reactionsKey,
   });
   const [myReaction, setMyReaction] = useState<ReactionKey | null>(
-    comment.my_reaction,
+    myReactionProp,
   );
-  const [reactions, setReactions] = useState<CommentReactionCounts>(
-    comment.reactions,
-  );
+  const [reactions, setReactions] = useState<ReactionCounts>(reactionsProp);
   const [inFlight, setInFlight] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(0);
 
-  if (comment.id !== trackedProps.id) {
+  if (targetCompositeKey !== trackedProps.key) {
     setTrackedProps({
-      id: comment.id,
-      myReaction: comment.my_reaction,
+      key: targetCompositeKey,
+      myReaction: myReactionProp,
       reactionsKey,
     });
-    setMyReaction(comment.my_reaction);
-    setReactions(comment.reactions);
+    setMyReaction(myReactionProp);
+    setReactions(reactionsProp);
     setInFlight(false);
     setError(null);
     setOpen(false);
     setFocusedIndex(0);
   } else if (
-    comment.my_reaction !== trackedProps.myReaction ||
+    myReactionProp !== trackedProps.myReaction ||
     reactionsKey !== trackedProps.reactionsKey
   ) {
     setTrackedProps({
-      id: comment.id,
-      myReaction: comment.my_reaction,
+      key: targetCompositeKey,
+      myReaction: myReactionProp,
       reactionsKey,
     });
     if (!inFlight) {
-      setMyReaction(comment.my_reaction);
-      setReactions(comment.reactions);
+      setMyReaction(myReactionProp);
+      setReactions(reactionsProp);
     }
   }
 
   const mountedRef = useRef(true);
   const epochRef = useRef(0);
-  const commentIdRef = useRef(comment.id);
-  const latestCommentRef = useRef(comment);
+  const targetKeyRef = useRef(targetCompositeKey);
+  const targetKindRef = useRef(targetKind);
+  const targetIdRef = useRef(targetId);
   const latestSessionRef = useRef(session);
-  const onCommentChangeRef = useRef(onCommentChange);
+  const onReactionsChangeRef = useRef(onReactionsChange);
 
   const inFlightRef = useRef(false);
-  const serverReactionRef = useRef<ReactionKey | null>(comment.my_reaction);
-  const serverCountsRef = useRef<CommentReactionCounts>(comment.reactions);
-  const desiredReactionRef = useRef<ReactionKey | null>(comment.my_reaction);
+  const serverReactionRef = useRef<ReactionKey | null>(myReactionProp);
+  const serverCountsRef = useRef<ReactionCounts>(reactionsProp);
+  const desiredReactionRef = useRef<ReactionKey | null>(myReactionProp);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -123,30 +162,28 @@ export default function CommentReactions({
 
   useEffect(() => {
     latestSessionRef.current = session;
-    onCommentChangeRef.current = onCommentChange;
-  }, [session, onCommentChange]);
-
-  useEffect(() => {
-    latestCommentRef.current = comment;
-  }, [comment]);
+    onReactionsChangeRef.current = onReactionsChange;
+  }, [session, onReactionsChange]);
 
   useEffect(() => {
     const nextCounts = parseReactionCounts(reactionsKey);
-    if (commentIdRef.current !== comment.id) {
+    if (targetKeyRef.current !== targetCompositeKey) {
       epochRef.current += 1;
-      commentIdRef.current = comment.id;
+      targetKeyRef.current = targetCompositeKey;
+      targetKindRef.current = targetKind;
+      targetIdRef.current = targetId;
       inFlightRef.current = false;
-      serverReactionRef.current = comment.my_reaction;
+      serverReactionRef.current = myReactionProp;
       serverCountsRef.current = nextCounts;
-      desiredReactionRef.current = comment.my_reaction;
+      desiredReactionRef.current = myReactionProp;
       return;
     }
     if (!inFlightRef.current) {
-      serverReactionRef.current = comment.my_reaction;
+      serverReactionRef.current = myReactionProp;
       serverCountsRef.current = nextCounts;
-      desiredReactionRef.current = comment.my_reaction;
+      desiredReactionRef.current = myReactionProp;
     }
-  }, [comment.id, comment.my_reaction, reactionsKey]);
+  }, [targetCompositeKey, targetKind, targetId, myReactionProp, reactionsKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -174,7 +211,9 @@ export default function CommentReactions({
   async function flush() {
     if (inFlightRef.current) return;
 
-    const requestCommentId = commentIdRef.current;
+    const requestKind = targetKindRef.current;
+    const requestTargetId = targetIdRef.current;
+    const requestKey = targetKeyRef.current;
     const requestEpoch = epochRef.current;
     inFlightRef.current = true;
     setInFlight(true);
@@ -185,31 +224,41 @@ export default function CommentReactions({
         const targetReaction = desiredReactionRef.current;
 
         if (targetReaction !== null) {
-          const updated = await setCommentReaction(
-            latestSessionRef.current,
-            requestCommentId,
-            targetReaction,
-          );
+          const updated =
+            requestKind === "post"
+              ? await setPostReaction(
+                  latestSessionRef.current,
+                  requestTargetId,
+                  targetReaction,
+                )
+              : await setCommentReaction(
+                  latestSessionRef.current,
+                  requestTargetId,
+                  targetReaction,
+                );
           if (
             !mountedRef.current ||
             epochRef.current !== requestEpoch ||
-            commentIdRef.current !== requestCommentId
+            targetKeyRef.current !== requestKey
           ) {
             return;
           }
-          latestCommentRef.current = updated;
           serverReactionRef.current = updated.my_reaction;
           serverCountsRef.current = updated.reactions;
           serverChanged = true;
         } else {
-          await removeCommentReaction(
-            latestSessionRef.current,
-            requestCommentId,
-          );
+          if (requestKind === "post") {
+            await removePostReaction(latestSessionRef.current, requestTargetId);
+          } else {
+            await removeCommentReaction(
+              latestSessionRef.current,
+              requestTargetId,
+            );
+          }
           if (
             !mountedRef.current ||
             epochRef.current !== requestEpoch ||
-            commentIdRef.current !== requestCommentId
+            targetKeyRef.current !== requestKey
           ) {
             return;
           }
@@ -220,11 +269,6 @@ export default function CommentReactions({
           );
           serverReactionRef.current = null;
           serverCountsRef.current = nextServerReactions;
-          latestCommentRef.current = {
-            ...latestCommentRef.current,
-            reactions: nextServerReactions,
-            my_reaction: null,
-          };
           serverChanged = true;
         }
 
@@ -245,7 +289,7 @@ export default function CommentReactions({
       if (
         !mountedRef.current ||
         epochRef.current !== requestEpoch ||
-        commentIdRef.current !== requestCommentId
+        targetKeyRef.current !== requestKey
       ) {
         return;
       }
@@ -255,13 +299,16 @@ export default function CommentReactions({
       setMyReaction(serverReactionRef.current);
       setReactions(serverCountsRef.current);
       if (serverChanged) {
-        onCommentChangeRef.current?.(latestCommentRef.current);
+        onReactionsChangeRef.current?.({
+          reactions: serverCountsRef.current,
+          my_reaction: serverReactionRef.current,
+        });
       }
     } catch (err) {
       if (
         !mountedRef.current ||
         epochRef.current !== requestEpoch ||
-        commentIdRef.current !== requestCommentId
+        targetKeyRef.current !== requestKey
       ) {
         return;
       }
@@ -273,12 +320,15 @@ export default function CommentReactions({
       setError(
         socialInteractionErrorText(
           err,
-          "reaction",
+          requestKind === "post" ? "post_reaction" : "comment_reaction",
           "Could not update reaction.",
         ),
       );
       if (serverChanged) {
-        onCommentChangeRef.current?.(latestCommentRef.current);
+        onReactionsChangeRef.current?.({
+          reactions: serverCountsRef.current,
+          my_reaction: serverReactionRef.current,
+        });
       }
     }
   }
@@ -327,7 +377,11 @@ export default function CommentReactions({
       openMenu();
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      openMenu(myReaction ? REACTION_KEYS.indexOf(myReaction) : REACTION_KEYS.length - 1);
+      openMenu(
+        myReaction
+          ? REACTION_KEYS.indexOf(myReaction)
+          : REACTION_KEYS.length - 1,
+      );
     }
   }
 
@@ -393,53 +447,69 @@ export default function CommentReactions({
     .filter((entry) => entry.count > 0)
     .sort((a, b) => b.count - a.count || a.index - b.index);
 
+  const triggerAriaLabel = myReaction
+    ? `Change reaction (${REACTION_META[myReaction].label})`
+    : "Add reaction";
+
   return (
-    <div className="comment-reactions">
-      <div className="comment-reactions__bar">
+    <div className="reaction-bar">
+      <div className="reaction-bar__row">
         {activeReactions.length > 0 && (
-          <div className="comment-reactions__summary">
+          <div className="reaction-bar__summary">
             {activeReactions.map(({ key, count }) => {
               const selected = myReaction === key;
               return (
                 <button
                   key={key}
                   type="button"
-                  className={`comment-reactions__pill${selected ? " comment-reactions__pill--active" : ""}`}
+                  className={`reaction-bar__pill${selected ? " reaction-bar__pill--active" : ""}`}
                   aria-pressed={selected}
                   aria-label={reactionPillAriaLabel(key, count, selected)}
                   onClick={() => handleChooseReaction(key)}
                 >
-                  <span className="comment-reactions__emoji" aria-hidden="true">
+                  <span className="reaction-bar__emoji" aria-hidden="true">
                     {REACTION_META[key].emoji}
                   </span>
-                  <span className="comment-reactions__count">{count}</span>
+                  <span className="reaction-bar__count">{count}</span>
                 </button>
               );
             })}
           </div>
         )}
 
-        <div className="comment-reactions__picker-wrap" ref={containerRef}>
+        <div className="reaction-bar__picker-wrap" ref={containerRef}>
           <button
             ref={triggerRef}
             type="button"
-            className={`comment-reactions__trigger${myReaction ? " comment-reactions__trigger--active" : ""}`}
+            className={`reaction-bar__trigger${myReaction ? " reaction-bar__trigger--active" : ""}`}
             aria-haspopup="menu"
             aria-expanded={open}
+            aria-label={triggerAriaLabel}
+            title={
+              myReaction
+                ? `Your reaction: ${REACTION_META[myReaction].label}`
+                : "Add reaction"
+            }
             onClick={handleTriggerClick}
             onKeyDown={handleTriggerKeyDown}
           >
-            {myReaction && (
-              <span className="comment-reactions__emoji" aria-hidden="true">
-                {REACTION_META[myReaction].emoji}
-              </span>
+            {myReaction ? (
+              <>
+                <span className="reaction-bar__emoji" aria-hidden="true">
+                  {REACTION_META[myReaction].emoji}
+                </span>
+                <span className="reaction-bar__trigger-label">
+                  {REACTION_META[myReaction].label}
+                </span>
+              </>
+            ) : (
+              <NeutralReactIcon />
             )}
-            <span>React</span>
           </button>
 
           {open && (
             <div
-              className="comment-reactions__menu"
+              className="reaction-bar__menu"
               role="menu"
               aria-label="Choose a reaction"
               onKeyDown={handleMenuKeyDown}
@@ -458,7 +528,7 @@ export default function CommentReactions({
                     aria-label={REACTION_META[key].label}
                     title={REACTION_META[key].label}
                     tabIndex={focusedIndex === index ? 0 : -1}
-                    className={`comment-reactions__option${selected ? " comment-reactions__option--selected" : ""}`}
+                    className={`reaction-bar__option${selected ? " reaction-bar__option--selected" : ""}`}
                     onClick={() => handleSelectFromMenu(key)}
                   >
                     <span aria-hidden="true">{REACTION_META[key].emoji}</span>
@@ -471,7 +541,7 @@ export default function CommentReactions({
       </div>
 
       {error && (
-        <p className="comment-reactions__error" role="alert">
+        <p className="reaction-bar__error" role="alert">
           {error}
         </p>
       )}

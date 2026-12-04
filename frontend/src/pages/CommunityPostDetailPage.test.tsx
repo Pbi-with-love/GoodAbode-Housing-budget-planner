@@ -35,8 +35,8 @@ vi.mock("../services/socialService", () => ({
   createComment: vi.fn(),
   updateComment: vi.fn(),
   deleteComment: vi.fn(),
-  likePost: vi.fn(),
-  unlikePost: vi.fn(),
+  setPostReaction: vi.fn(),
+  removePostReaction: vi.fn(),
   setCommentReaction: vi.fn(),
   removeCommentReaction: vi.fn(),
   uploadPostImage: vi.fn(),
@@ -84,8 +84,8 @@ const generalPost: SocialPost = {
   title: "Welcome to the neighborhood",
   body: "Feel free to introduce yourself here.",
   comment_count: 2,
-  like_count: 3,
-  liked_by_me: false,
+  reactions: { like: 3 },
+  my_reaction: null,
   images: [],
   created_at: "2026-11-30T10:00:00Z",
   updated_at: "2026-11-30T10:00:00Z",
@@ -98,8 +98,8 @@ const groupPost: SocialPost = {
   title: "Weekend Trail Run",
   body: "Starting at 7:30am near the bridge.",
   comment_count: 2,
-  like_count: 1,
-  liked_by_me: false,
+  reactions: { like: 1 },
+  my_reaction: null,
   images: [],
   created_at: "2026-11-30T12:00:00Z",
   updated_at: "2026-11-30T12:30:00Z",
@@ -621,7 +621,7 @@ describe("CommunityPostDetailPage", () => {
     expect(screen.getByRole("heading", { name: "Comments (2)" })).toBeInTheDocument();
   });
 
-  it("refetches on live post/comment updated events to show updated likes, images, and reactions", async () => {
+  it("refetches on live post/comment updated events to show updated post reactions, images, and comment reactions", async () => {
     const sampleImg: PostImage = {
       id: "img-live",
       urls: {
@@ -638,12 +638,12 @@ describe("CommunityPostDetailPage", () => {
     renderDetail({ realtime: realtime.client });
 
     expect(
-      await screen.findByRole("button", { name: "Like post (3 likes)" }),
+      await screen.findByRole("button", { name: "Like: 3 reactions" }),
     ).toBeInTheDocument();
 
     vi.mocked(socialApi.getPost).mockResolvedValueOnce({
       ...generalPost,
-      like_count: 5,
+      reactions: { like: 5, haha: 2 },
       images: [sampleImg],
     });
     vi.mocked(socialApi.listPostComments).mockResolvedValueOnce({
@@ -666,7 +666,10 @@ describe("CommunityPostDetailPage", () => {
     });
 
     expect(
-      await screen.findByRole("button", { name: "Like post (5 likes)" }),
+      await screen.findByRole("button", { name: "Like: 5 reactions" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Haha: 2 reactions" }),
     ).toBeInTheDocument();
     expect(screen.getByAltText("Photo 1 of 1")).toBeInTheDocument();
     expect(
@@ -675,7 +678,7 @@ describe("CommunityPostDetailPage", () => {
 
     vi.mocked(socialApi.getPost).mockResolvedValueOnce({
       ...generalPost,
-      like_count: 5,
+      reactions: { like: 5, haha: 2 },
       images: [sampleImg],
     });
     vi.mocked(socialApi.listPostComments).mockResolvedValueOnce({
@@ -703,7 +706,7 @@ describe("CommunityPostDetailPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("supports liking post, reacting to comments, and managing post photos in edit mode", async () => {
+  it("supports reacting to post and comments, and managing post photos in edit mode", async () => {
     const img1: PostImage = {
       id: "img-1",
       urls: {
@@ -731,10 +734,10 @@ describe("CommunityPostDetailPage", () => {
       images: [img1, img2],
     };
     vi.mocked(socialApi.getPost).mockResolvedValue(postWithImages);
-    vi.mocked(socialApi.likePost).mockResolvedValue({
+    vi.mocked(socialApi.setPostReaction).mockResolvedValue({
       ...postWithImages,
-      like_count: 4,
-      liked_by_me: true,
+      reactions: { like: 3, haha: 1 },
+      my_reaction: "haha",
     });
     vi.mocked(socialApi.setCommentReaction).mockResolvedValue({
       ...comment1,
@@ -752,15 +755,32 @@ describe("CommunityPostDetailPage", () => {
     await screen.findByRole("heading", { name: generalPost.title! });
     expect(screen.getByAltText("Photo 1 of 2")).toBeInTheDocument();
 
-    // Like post
-    await user.click(screen.getByRole("button", { name: "Like post (3 likes)" }));
-    await waitFor(() =>
-      expect(socialApi.likePost).toHaveBeenCalledWith(session, "p1"),
+    // React to post via picker
+    const postArticle = screen
+      .getByRole("heading", { name: generalPost.title! })
+      .closest("article")!;
+    await user.click(
+      within(postArticle).getByRole("button", { name: "Add reaction" }),
     );
+    await user.click(screen.getByRole("menuitemradio", { name: "Haha" }));
+    await waitFor(() =>
+      expect(socialApi.setPostReaction).toHaveBeenCalledWith(
+        session,
+        "p1",
+        "haha",
+      ),
+    );
+    expect(
+      within(postArticle).getByRole("button", {
+        name: "Change reaction (Haha)",
+      }),
+    ).toBeInTheDocument();
 
     // React to first comment
     const firstComment = screen.getAllByRole("listitem")[0];
-    await user.click(within(firstComment).getByRole("button", { name: "React" }));
+    await user.click(
+      within(firstComment).getByRole("button", { name: "Add reaction" }),
+    );
     await user.click(screen.getByRole("menuitemradio", { name: "Love" }));
     await waitFor(() =>
       expect(socialApi.setCommentReaction).toHaveBeenCalledWith(
