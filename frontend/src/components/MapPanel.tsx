@@ -14,6 +14,8 @@ import {
 import type { ExpressionSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { money, placeCategoryStyle, type HousingOption, type NearbyPlace } from "../lib/housing";
+import { shortDestinationName } from "../lib/commute";
+import { isNearDestination, mapFocus } from "../lib/mapFocus";
 import type { Destination, RoutePoint } from "../types/transport";
 import { MAP_STYLE, POI_CATEGORIES, POI_MIN_ZOOM, TAMPERE_CENTER, TAMPERE_ZOOM } from "../data/mapConfig";
 
@@ -114,30 +116,16 @@ function MapPanel({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const housing = options.find((option) => option.id === selectedHousingId);
-    const destination = destinations.find((item) => item.id === selectedDestinationId);
-    if (housing && destination) {
-      map.fitBounds(
-        [
-          [housing.location.longitude, housing.location.latitude],
-          [destination.coordinates.lng, destination.coordinates.lat],
-        ],
-        { padding: 48 },
-      );
-    } else if (housing && nearbyPlaces.length > 0) {
-      // Keep the home and every matched service in view, so the spokes are readable.
-      const longitudes = [housing.location.longitude, ...nearbyPlaces.map((item) => item.place.longitude)];
-      const latitudes = [housing.location.latitude, ...nearbyPlaces.map((item) => item.place.latitude)];
-      map.fitBounds(
-        [
-          [Math.min(...longitudes), Math.min(...latitudes)],
-          [Math.max(...longitudes), Math.max(...latitudes)],
-        ],
-        { padding: 56 },
-      );
-    } else if (housing) {
-      map.flyTo({ center: [housing.location.longitude, housing.location.latitude], zoom: 14 });
-    }
+    const focus = mapFocus(
+      options,
+      options.find((option) => option.id === selectedHousingId),
+      destinations.find((item) => item.id === selectedDestinationId),
+      nearbyPlaces,
+    );
+    // maxZoom must be left out, not undefined: MapLibre lets undefined override its default and computes NaN.
+    if (focus?.kind === "fit")
+      map.fitBounds(focus.bounds, { padding: focus.padding, ...(focus.maxZoom !== undefined && { maxZoom: focus.maxZoom }) });
+    else if (focus?.kind === "fly") map.flyTo({ center: focus.center, zoom: focus.zoom });
   }, [options, destinations, selectedHousingId, selectedDestinationId, nearbyPlaces]);
 
   function handlePoiClick(event: MapLayerMouseEvent) {
@@ -153,6 +141,8 @@ function MapPanel({
       category: String(feature.properties?.subclass ?? feature.properties?.class ?? "").replaceAll("_", " "),
     });
   }
+
+  const selectedDestination = destinations.find((item) => item.id === selectedDestinationId);
 
   const popupHousing = popup?.kind === "housing" ? options.find((o) => o.id === popup.id) : undefined;
   const popupDestination =
@@ -225,6 +215,29 @@ function MapPanel({
             }}
           >
             <Layer type="line" paint={{ "line-color": accentColor(), "line-width": 4 }} />
+          </Source>
+        )}
+
+        {/* Straight home-to-destination link until a real route is drawn. */}
+        {selectedHousing && selectedDestination && isNearDestination(selectedHousing.location, selectedDestination) && !(routeGeometry && routeGeometry.length > 1) && (
+          <Source
+            type="geojson"
+            data={{
+              type: "Feature",
+              properties: {},
+              geometry: {
+                type: "LineString",
+                coordinates: [
+                  [selectedHousing.location.longitude, selectedHousing.location.latitude],
+                  [selectedDestination.coordinates.lng, selectedDestination.coordinates.lat],
+                ],
+              },
+            }}
+          >
+            <Layer
+              type="line"
+              paint={{ "line-color": accentColor(), "line-width": 3, "line-dasharray": [2, 1.5], "line-opacity": 0.9 }}
+            />
           </Source>
         )}
 
@@ -312,26 +325,37 @@ function MapPanel({
           );
         })}
 
-        {destinations.map((destination) => (
-          <Marker
-            key={destination.id}
-            longitude={destination.coordinates.lng}
-            latitude={destination.coordinates.lat}
-          >
-            <button
-              type="button"
-              className={`map-marker destination-marker${
-                destination.id === selectedDestinationId ? " destination-marker--selected" : ""
-              }`}
-              title={destination.displayName}
-              aria-label={destination.displayName}
-              onClick={(event) => {
-                event.stopPropagation();
-                setPopup({ kind: "destination", id: destination.id });
-              }}
-            />
-          </Marker>
-        ))}
+        {destinations.map((destination) => {
+          const selected = destination.id === selectedDestinationId;
+          return (
+            <Marker
+              key={destination.id}
+              longitude={destination.coordinates.lng}
+              latitude={destination.coordinates.lat}
+              style={{ zIndex: 3 }}
+            >
+              <button
+                type="button"
+                className={`map-marker destination-marker${selected ? " destination-marker--selected" : ""}`}
+                title={destination.displayName}
+                aria-label={`Destination: ${destination.displayName}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setPopup({ kind: "destination", id: destination.id });
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <path d="M6 21V4h10l-1.5 4L16 12H6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+                </svg>
+                {selected && (
+                  <span className="destination-marker__label" aria-hidden="true">
+                    {shortDestinationName(destination).split(",")[0]}
+                  </span>
+                )}
+              </button>
+            </Marker>
+          );
+        })}
 
         {popupHousing && (
           <Popup

@@ -485,17 +485,45 @@
     0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
+/* Ink-coloured flag pin: never confused with the accent-coloured home dots. */
 .destination-marker {
-  width: 10px;
-  height: 10px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
   border: 2px solid var(--panel);
   background: var(--text-h);
+  color: var(--panel);
 }
 
 .destination-marker--selected {
-  width: 14px;
-  height: 14px;
-  background: var(--accent);
+  width: 30px;
+  height: 30px;
+  border-width: 3px;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--text-h) 25%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.destination-marker__label {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 260px;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--text-h);
+  color: var(--panel);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* Matched services of the selected home; the colour comes from the category. */

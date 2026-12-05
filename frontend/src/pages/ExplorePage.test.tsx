@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HousingOption } from "../lib/housing";
 import {
@@ -27,8 +27,14 @@ const session: AuthSession = {
 };
 
 vi.mock("../components/TampereMap", () => ({
-  default: () => <div data-testid="map-panel">Map</div>,
+  default: ({ selectedDestinationId }: { selectedDestinationId?: string }) => (
+    <div data-testid="map-panel" data-destination={selectedDestinationId ?? ""}>Map</div>
+  ),
 }));
+
+function UrlProbe() {
+  return <output data-testid="url-search">{useLocation().search}</output>;
+}
 
 vi.mock("../services/housingService", () => ({
   listHousingOptions: vi.fn(),
@@ -96,6 +102,7 @@ function renderExplorePage(
         }}
       >
         <ExplorePage />
+        <UrlProbe />
       </AuthContext.Provider>
     </MemoryRouter>,
   );
@@ -149,6 +156,24 @@ describe("ExplorePage", () => {
     expect(
       screen.getByText(/km · ~.*min by transit.*to Tampere University Hervanta Campus/),
     ).toBeInTheDocument();
+  });
+
+  it("applies a chosen destination to the map, the cards and the URL without pressing Search", async () => {
+    const user = userEvent.setup();
+    renderExplorePage();
+    await screen.findByRole("heading", { name: "Hervanta apartment" });
+
+    await user.click(screen.getByRole("combobox", { name: "Commute to" }));
+    await user.click(screen.getByRole("option", { name: /TAMK — Main Campus/ }));
+
+    expect(screen.getByTestId("map-panel")).toHaveAttribute("data-destination", "tamk-main");
+    expect(screen.getAllByText(/min by transit.*to TAMK Main Campus/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("url-search")).toHaveTextContent("destination=tamk-main");
+
+    await user.click(screen.getByRole("button", { name: "Clear destination" }));
+    expect(screen.getByTestId("map-panel")).toHaveAttribute("data-destination", "");
+    expect(screen.queryByText(/min by transit/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("url-search")).not.toHaveTextContent("destination=");
   });
 
   it("filters housing by maximum utilities via More filters popover", async () => {
