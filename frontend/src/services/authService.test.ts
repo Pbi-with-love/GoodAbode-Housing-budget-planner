@@ -63,6 +63,40 @@ describe("authService API contract", () => {
       password: "password123",
     });
   });
+
+  it("sends the selected role on register and keeps the role from the response", async () => {
+    const landlordSession: AuthSession = {
+      ...session,
+      user: { ...session.user, role: "landlord" },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(landlordSession), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    await expect(
+      registerAccount({
+        name: "Landlord User",
+        email: "landlord@example.com",
+        password: "password123",
+        role: "landlord",
+      }),
+    ).resolves.toEqual(landlordSession);
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(url).toBe("/api/auth/register");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      name: "Landlord User",
+      email: "landlord@example.com",
+      password: "password123",
+      role: "landlord",
+    });
+  });
 });
 
 describe("authenticatedFetch", () => {

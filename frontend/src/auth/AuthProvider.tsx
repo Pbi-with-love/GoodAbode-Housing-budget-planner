@@ -33,8 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (details: RegisterDetails) => {
-      applySession(await registerAccount(details));
+    async (details: RegisterDetails): Promise<AuthSession> => {
+      const next = await registerAccount(details);
+      applySession(next);
+      return next;
     },
     [applySession],
   );

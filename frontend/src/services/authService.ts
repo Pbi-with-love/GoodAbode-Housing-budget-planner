@@ -1,4 +1,10 @@
-import { isAuthUser, readAuthSession, type AuthSession, type AuthUser } from "../lib/auth";
+import {
+  isAuthUser,
+  readAuthSession,
+  type AuthSession,
+  type AuthUser,
+  type RegisterRole,
+} from "../lib/auth";
 import { readErrorMessage } from "../lib/housing";
 
 const REGISTER_API = "/api/auth/register";
@@ -12,6 +18,7 @@ export type RegisterDetails = {
   name: string;
   email: string;
   password: string;
+  role?: RegisterRole;
 };
 
 export type LoginDetails = {

@@ -6,6 +6,10 @@ export const USER_ROLES = ["tenant", "landlord", "admin"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];
 
+export const REGISTER_ROLES = ["tenant", "landlord"] as const;
+
+export type RegisterRole = (typeof REGISTER_ROLES)[number];
+
 // The v2 identity fields are optional so a session stored before they existed
 // still parses; `userRole` supplies the tenant default for those sessions.
 export type AuthUser = {
@@ -31,6 +35,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isUserRole(value: unknown): value is UserRole {
   return USER_ROLES.some((role) => role === value);
+}
+
+export function isRegisterRole(value: unknown): value is RegisterRole {
+  return REGISTER_ROLES.some((role) => role === value);
+}
+
+/** Parses an optional `?role=` query parameter, defaulting to tenant. */
+export function parseRegisterRole(value: string | null | undefined): RegisterRole {
+  if (typeof value === "string" && value.trim().toLowerCase() === "landlord") {
+    return "landlord";
+  }
+  return "tenant";
 }
 
 function isOptionalString(value: unknown): boolean {
