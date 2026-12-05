@@ -3,7 +3,9 @@ import express from 'express';
 import request from 'supertest';
 import { createServer, request as httpRequest } from 'node:http';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+// CI's node:alpine image has no redis-server; these tests need a real one.
+const hasRedisServer = !spawnSync('redis-server', ['--version']).error;
 import { createServer as createNetServer } from 'node:net';
 import { createClient } from 'redis';
 import { io as connect, type Socket } from 'socket.io-client';
@@ -109,7 +111,7 @@ it('closes even while an HTTP request is still open', async () => {
   pending.destroy(); await done;
   expect(result).toBe('closed');
 }, 10000);
-it('survives Redis dying while a fan-out publish is in flight', async () => {
+it.skipIf(!hasRedisServer)('survives Redis dying while a fan-out publish is in flight', async () => {
   const probe = createNetServer();
   await new Promise<void>(resolve => probe.listen(0, '127.0.0.1', resolve));
   const address = probe.address(); if (!address || typeof address === 'string') throw Error('address');
