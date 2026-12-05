@@ -59,6 +59,7 @@ function Navigation({ transparent = false, scrolled = false }: NavigationProps =
           Home
         </NavLink>
         <NavLink to="/explore">Explore</NavLink>
+        <NavLink to="/homes">All homes</NavLink>
         {showHousingLink && <NavLink to="/housing">Housing</NavLink>}
         <NavLink to="/community">Community</NavLink>
         {user && <NavLink to="/messages" className="nav-messages-link"><span>Messages</span>{session && <MessageUnreadBadge key={session.access_token} session={session} />}</NavLink>}

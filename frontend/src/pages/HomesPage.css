@@ -1,0 +1,811 @@
+/*
+ * All homes (/homes) — "Bright Tampere morning" page-scoped theme layer.
+ * All custom properties are scoped to .homes-page so other pages keep their tokens untouched.
+ * Every text pair >= 4.5:1 and every control border/focus indicator >= 3:1 in light and dark modes.
+ */
+
+.homes-page {
+  --homes-bg: #FBF8F3;
+  --homes-band: linear-gradient(120deg, #FFE7D6, #FFF4D6 45%, #DDF1F7);
+  --homes-card: #FFFFFF;
+  --homes-sun: #F2B33D;
+  --homes-sun-fg: #2B2521;
+  --homes-price: #8F3826;
+
+  /* Meaningful housing-type chip hues (light: all >= 6.5:1) */
+  --homes-type-studio-bg: #E0F0FF;
+  --homes-type-studio-fg: #0B4F8A;
+  --homes-type-private-bg: #DDF4EC;
+  --homes-type-private-fg: #0E5E47;
+  --homes-type-shared-bg: #FFF0CC;
+  --homes-type-shared-fg: #7A4B00;
+  --homes-type-family-bg: #F1E4FA;
+  --homes-type-family-fg: #6A2D8C;
+
+  /* Status & highlight badges (light: all >= 5.7:1) */
+  --homes-available-bg: #DFF5E1;
+  --homes-available-fg: #1D6B2F;
+  --homes-nodeposit-bg: #FDE3EC;
+  --homes-nodeposit-fg: #9A1F4F;
+  --homes-sauna-bg: #FBE8DC;
+  --homes-sauna-fg: #8A3219;
+  --homes-own-bg: #FFF4D6;
+  --homes-own-fg: #5C3900;
+  --homes-scrim: rgba(43, 37, 33, 0.78);
+  --homes-heart-bg: rgba(43, 37, 33, 0.56);
+
+  /* Actions & surfaces */
+  --homes-cta-bg: var(--link);
+  --homes-cta-fg: #FFFFFF;
+  --homes-cta-hover-bg: var(--link-hover);
+  --homes-band-link: #0C4F49;
+  --homes-band-btn-bg: rgba(255, 255, 255, 0.78);
+  --homes-band-btn-hover: #FFFFFF;
+  --homes-toolbar-bg: rgba(255, 255, 255, 0.92);
+  --homes-card-border: rgba(140, 123, 110, 0.22);
+  --homes-card-shadow: 0 1px 2px rgba(43, 37, 33, 0.06), 0 4px 12px rgba(43, 37, 33, 0.04);
+  --homes-card-shadow-hover: 0 8px 24px rgba(43, 37, 33, 0.12), 0 2px 6px rgba(43, 37, 33, 0.06);
+  --homes-skeleton-base: #ECE4D9;
+  --homes-skeleton-shine: #F7F2EB;
+
+  min-height: 100svh;
+  background: var(--homes-bg);
+  color: var(--text);
+  scroll-padding-top: 88px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .homes-page {
+    --homes-bg: var(--bg);
+    --homes-band: linear-gradient(120deg, #3A2620, #3A3218 45%, #17323A);
+    --homes-card: var(--panel);
+    --homes-sun: #F2C66B;
+    --homes-sun-fg: #2B2521;
+    --homes-price: #F0B097;
+
+    --homes-type-studio-bg: #16324A;
+    --homes-type-studio-fg: #A9D4FF;
+    --homes-type-private-bg: #143A30;
+    --homes-type-private-fg: #8EE0C4;
+    --homes-type-shared-bg: #3D2E0A;
+    --homes-type-shared-fg: #FFD27A;
+    --homes-type-family-bg: #33203F;
+    --homes-type-family-fg: #DDB8F5;
+
+    --homes-available-bg: #173A20;
+    --homes-available-fg: #9EE2A9;
+    --homes-nodeposit-bg: #42192A;
+    --homes-nodeposit-fg: #FFB3CC;
+    --homes-sauna-bg: #452418;
+    --homes-sauna-fg: #FFC3AD;
+    --homes-own-bg: #3A3218;
+    --homes-own-fg: #FFE29A;
+    --homes-scrim: rgba(43, 37, 33, 0.78);
+    --homes-heart-bg: rgba(33, 27, 23, 0.68);
+
+    --homes-cta-bg: var(--link);
+    --homes-cta-fg: #11241F;
+    --homes-cta-hover-bg: var(--link-hover);
+    --homes-band-link: #97DDD4;
+    --homes-band-btn-bg: rgba(45, 36, 30, 0.74);
+    --homes-band-btn-hover: #2D241E;
+    --homes-toolbar-bg: rgba(45, 36, 30, 0.92);
+    --homes-card-border: var(--border);
+    --homes-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --homes-card-shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.44);
+    --homes-skeleton-base: #362B24;
+    --homes-skeleton-shine: #43362D;
+  }
+}
+
+.homes-main {
+  padding-bottom: 64px;
+}
+
+/* ── Bright Tampere morning hero band ── */
+
+.homes-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--homes-band);
+  border-bottom: 1px solid var(--border);
+}
+
+.homes-hero::before {
+  content: "";
+  position: absolute;
+  top: -72px;
+  right: 8%;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 179, 61, 0.24) 0%, rgba(242, 179, 61, 0) 70%);
+  pointer-events: none;
+}
+
+.homes-hero__inner {
+  position: relative;
+  width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: 32px 24px 36px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+}
+
+.homes-hero__copy {
+  min-width: 0;
+  max-width: 640px;
+}
+
+.homes-hero__title {
+  display: inline-block;
+  margin: 0;
+  font-size: clamp(1.85rem, 3vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+}
+
+.homes-hero__title::after {
+  content: "";
+  display: block;
+  width: 64px;
+  height: 4px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--homes-sun);
+}
+
+.homes-hero__subtitle {
+  margin-top: 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.homes-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.homes-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--homes-sun);
+  color: var(--homes-sun-fg);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(43, 37, 33, 0.1);
+}
+
+.homes-hero__map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--homes-band-btn-bg);
+  backdrop-filter: blur(8px);
+  color: var(--homes-band-link);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.homes-hero__map-link:hover {
+  background: var(--homes-band-btn-hover);
+  border-color: var(--link);
+  color: var(--homes-band-link);
+}
+
+.homes-hero__map-link:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.homes-hero__map-icon {
+  flex-shrink: 0;
+}
+
+/* ── Main content container ── */
+
+.homes-content {
+  width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: 20px 24px 0;
+}
+
+/* ── Quick filters & sort toolbar ── */
+
+.homes-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  border: 1px solid var(--homes-card-border);
+  border-radius: 16px;
+  background: var(--homes-toolbar-bg);
+  box-shadow: var(--homes-card-shadow);
+}
+
+.homes-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 480px;
+  min-width: 0;
+}
+
+.homes-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--homes-card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.homes-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+.homes-chip:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.homes-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(158, 67, 48, 0.22);
+}
+
+.homes-chip[aria-pressed="true"]:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.homes-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.homes-chip__dot--studio {
+  background: var(--homes-type-studio-fg);
+}
+
+.homes-chip__dot--private_apartment {
+  background: var(--homes-type-private-fg);
+}
+
+.homes-chip__dot--shared_apartment {
+  background: var(--homes-type-shared-fg);
+}
+
+.homes-chip__dot--family_apartment {
+  background: var(--homes-type-family-fg);
+}
+
+.homes-chip__dot--available {
+  background: var(--homes-available-fg);
+}
+
+.homes-chip__dot--budget {
+  background: var(--ok);
+}
+
+.homes-chip__check {
+  flex-shrink: 0;
+}
+
+.homes-chips__clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.homes-chips__clear:hover {
+  color: var(--link-hover);
+  background: var(--link-bg);
+}
+
+.homes-chips__clear:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.homes-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.homes-sort__label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.homes-sort__select {
+  min-height: 44px;
+  padding: 0 36px 0 14px;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  background: var(--homes-card);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.homes-sort__select:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* ── Responsive card grid (1 / 2 / 3 / 4 columns at <600 / 600–959 / 960–1279 / >=1280) ── */
+
+.homes-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+@media (min-width: 600px) and (max-width: 959px) {
+  .homes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) and (max-width: 1279px) {
+  .homes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .homes-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.homes-grid__item {
+  min-width: 0;
+  display: flex;
+}
+
+.homes-grid__item > * {
+  width: 100%;
+}
+
+/* ── Skeleton loading cards (matches real card geometry to prevent CLS) ── */
+
+.homes-skeleton {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid var(--homes-card-border);
+  background: var(--homes-card);
+  overflow: hidden;
+  box-shadow: var(--homes-card-shadow);
+}
+
+.homes-skeleton__media {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(
+    90deg,
+    var(--homes-skeleton-base) 25%,
+    var(--homes-skeleton-shine) 50%,
+    var(--homes-skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: homes-shimmer 1.4s ease-in-out infinite;
+}
+
+.homes-skeleton__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  flex: 1;
+}
+
+.homes-skeleton__row {
+  display: flex;
+  gap: 8px;
+}
+
+.homes-skeleton__bar {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--homes-skeleton-base) 25%,
+    var(--homes-skeleton-shine) 50%,
+    var(--homes-skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: homes-shimmer 1.4s ease-in-out infinite;
+}
+
+.homes-skeleton__bar--chip {
+  width: 84px;
+  height: 24px;
+  border-radius: 999px;
+}
+
+.homes-skeleton__bar--chip-sm {
+  width: 64px;
+  height: 24px;
+  border-radius: 999px;
+}
+
+.homes-skeleton__bar--price {
+  width: 55%;
+  height: 26px;
+}
+
+.homes-skeleton__bar--breakdown {
+  width: 82%;
+  height: 13px;
+}
+
+.homes-skeleton__bar--title {
+  width: 74%;
+  height: 19px;
+  margin-top: 2px;
+}
+
+.homes-skeleton__bar--meta {
+  width: 66%;
+  height: 14px;
+}
+
+.homes-skeleton__footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.homes-skeleton__bar--cta {
+  width: 142px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.homes-skeleton__bar--link {
+  width: 82px;
+  height: 16px;
+}
+
+@keyframes homes-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ── Load-more & end-of-list footer ── */
+
+.homes-pagination {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.homes-pagination__status {
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.homes-pagination__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 28px;
+  border: 2px solid var(--link);
+  border-radius: 999px;
+  background: var(--homes-card);
+  color: var(--link);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.homes-pagination__btn:hover:not(:disabled) {
+  background: var(--homes-cta-bg);
+  color: var(--homes-cta-fg);
+}
+
+.homes-pagination__btn:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.homes-pagination__btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.homes-pagination__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 16px 24px;
+  border-radius: 14px;
+  background: var(--homes-toolbar-bg);
+  border: 1px solid var(--homes-card-border);
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+}
+
+.homes-pagination__map-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.homes-pagination__map-link:hover {
+  color: var(--link-hover);
+}
+
+.homes-pagination__map-link:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* ── Empty & error states ── */
+
+.homes-state {
+  max-width: 560px;
+  margin: 32px auto;
+  padding: 36px 28px;
+  border-radius: 16px;
+  border: 1px solid var(--homes-card-border);
+  background: var(--homes-card);
+  text-align: center;
+  box-shadow: var(--homes-card-shadow);
+}
+
+.homes-state--error {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.homes-state__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: var(--homes-band);
+  color: var(--text-h);
+}
+
+.homes-state--error .homes-state__icon {
+  background: var(--homes-card);
+  color: var(--danger);
+}
+
+.homes-state__message {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.homes-state--error .homes-state__message {
+  color: var(--danger);
+}
+
+.homes-state__actions {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.homes-state__btn,
+.homes-state__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.homes-state__btn {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.homes-state__btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.homes-state__link {
+  border: 1px solid var(--input-border);
+  background: var(--homes-card);
+  color: var(--link);
+}
+
+.homes-state__link:hover {
+  border-color: var(--link);
+  background: var(--link-bg);
+  color: var(--link-hover);
+}
+
+.homes-state__btn:focus-visible,
+.homes-state__link:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.homes-load-error {
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 16px;
+}
+
+.homes-load-error__btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--homes-card);
+  color: var(--danger);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.homes-load-error__btn:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* ── Responsive adjustments ── */
+
+@media (max-width: 599px) {
+  .homes-hero__inner {
+    padding: 24px 16px 26px;
+  }
+
+  .homes-content {
+    padding: 16px 16px 0;
+  }
+
+  .homes-toolbar {
+    padding: 12px;
+    margin-bottom: 18px;
+  }
+
+  .homes-sort {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .homes-sort__select {
+    flex: 1;
+    max-width: 240px;
+  }
+
+  .homes-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .homes-skeleton__media {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .homes-skeleton__media,
+  .homes-skeleton__bar {
+    animation: none;
+  }
+
+  .homes-hero__map-link,
+  .homes-chip,
+  .homes-pagination__btn {
+    transition: none;
+  }
+}

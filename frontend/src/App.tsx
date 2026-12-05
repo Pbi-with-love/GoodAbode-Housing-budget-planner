@@ -22,6 +22,7 @@ const CommunityGroupDetailPage = lazy(() => import("./pages/CommunityGroupDetail
 const CommunityPostDetailPage = lazy(() => import("./pages/CommunityPostDetailPage"));
 const MessagesPage = lazy(() => import("./pages/MessagesPage"));
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
+const HomesPage = lazy(() => import("./pages/HomesPage"));
 const ListingDetailPage = lazy(() => import("./pages/ListingDetailPage"));
 
 function App() {
@@ -41,6 +42,7 @@ function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/explore" element={<ExplorePage />} />
+                <Route path="/homes" element={<HomesPage />} />
                 <Route path="/listings/:id" element={<ListingDetailPage />} />
                 <Route path="/locations" element={<Navigate to="/admin/locations" replace />} />
                 <Route path="/admin/locations" element={<LocationsPage />} />
