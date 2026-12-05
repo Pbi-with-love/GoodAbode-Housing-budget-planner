@@ -55,7 +55,7 @@
 .recommendation__score {
   flex: 0 0 auto;
   padding: 2px 8px;
-  border: 1px solid var(--accent-border);
+  border: 1px solid var(--accent);
   border-radius: 999px;
   background: var(--accent-bg);
   color: var(--accent);
@@ -72,6 +72,28 @@
   margin: 0;
   color: var(--text-h);
   font-weight: 600;
+}
+
+.recommendation__commute {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--link-bg);
+  color: var(--text-h);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.recommendation__commute-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--link);
 }
 
 .recommendation__reasons {
@@ -107,4 +129,21 @@
 .recommendations__more {
   margin: 12px 0 0;
   font-size: 14px;
+}
+
+@media (max-width: 768px) {
+  .recommendation__actions {
+    flex-wrap: wrap;
+  }
+
+  .recommendation__actions button {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .recommendation__actions a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
