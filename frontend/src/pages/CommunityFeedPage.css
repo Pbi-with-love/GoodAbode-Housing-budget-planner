@@ -22,24 +22,6 @@
   min-width: 0;
 }
 
-.community-feed__header {
-  display: grid;
-  gap: 4px;
-}
-
-.community-feed__header h1 {
-  font-size: 20px;
-  line-height: 26px;
-  font-weight: 600;
-  color: var(--text-h);
-}
-
-.community-feed__subtitle {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--text-muted);
-}
-
 .community-feed__list {
   display: grid;
   gap: 12px;

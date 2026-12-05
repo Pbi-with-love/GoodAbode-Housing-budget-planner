@@ -5,6 +5,7 @@ import {
   CommunitySignedOutView,
   CommunitySubNav,
 } from "../components/CommunityNav";
+import CommunityPageHeader from "../components/CommunityPageHeader";
 import Navigation from "../components/Navigation";
 import type { AuthSession } from "../lib/auth";
 import {
@@ -286,28 +287,28 @@ function GroupsWorkspace({
       <main className="community-main">
         <CommunitySubNav />
 
-        <header className="groups-header">
-          <div className="groups-header__copy">
-            <h1>{heading}</h1>
-            <p>
-              {mine
-                ? "Groups you own, manage, or participate in."
-                : "Discover local interest groups and connect with neighbors."}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="community-btn community-btn--primary"
-            aria-expanded={createOpen}
-            onClick={() => {
-              setCreateOpen((open) => !open);
-              setCreateError("");
-              setCreateErrorStatus(null);
-            }}
-          >
-            {createOpen ? "Close form" : "Create group"}
-          </button>
-        </header>
+        <CommunityPageHeader
+          title={heading}
+          subtitle={
+            mine
+              ? "Groups you own, manage, or participate in."
+              : "Find local interest groups and neighbors."
+          }
+          action={
+            <button
+              type="button"
+              className="community-btn community-btn--primary"
+              aria-expanded={createOpen}
+              onClick={() => {
+                setCreateOpen((open) => !open);
+                setCreateError("");
+                setCreateErrorStatus(null);
+              }}
+            >
+              {createOpen ? "Close form" : "Create group"}
+            </button>
+          }
+        />
 
         {createOpen && (
           <section

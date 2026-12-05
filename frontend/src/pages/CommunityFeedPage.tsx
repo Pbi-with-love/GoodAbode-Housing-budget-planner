@@ -6,6 +6,7 @@ import { CommunitySignedOutView, CommunitySubNav } from "../components/Community
 import CommunityPostCard from "../components/CommunityPostCard";
 import FeedCardSkeleton from "../components/FeedCardSkeleton";
 import JoinedGroupsRail from "../components/JoinedGroupsRail";
+import CommunityPageHeader from "../components/CommunityPageHeader";
 import Navigation from "../components/Navigation";
 import PostComposerModal, { PostComposerTrigger } from "../components/PostComposerModal";
 import type { ReactionUpdate } from "../components/ReactionBar";
@@ -688,19 +689,19 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
       <main className="community-main community-feed">
         <CommunitySubNav />
 
+        <CommunityPageHeader
+          title={mine ? "My posts" : "Community feed"}
+          subtitle={
+            mine
+              ? "Posts you shared in the feed and your groups."
+              : "News and questions from the whole community."
+          }
+        />
+
         <div
           className={`community-feed__shell${showRightRail ? " community-feed__shell--with-rail" : ""}`}
         >
           <div className="community-feed__column" ref={topRef}>
-            <header className="community-feed__header">
-              <h1>{mine ? "My posts" : "Community feed"}</h1>
-              {mine && (
-                <p className="community-feed__subtitle">
-                  Posts you have shared in the general feed and across your groups.
-                </p>
-              )}
-            </header>
-
             {!mine && (
               <PostComposerTrigger
                 userName={currentAuthorName}

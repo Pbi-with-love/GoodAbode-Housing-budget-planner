@@ -16,6 +16,7 @@ import {
 } from "../components/CommunityNav";
 import CommunityPostCard from "../components/CommunityPostCard";
 import FeedCardSkeleton from "../components/FeedCardSkeleton";
+import CommunityPageHeader from "../components/CommunityPageHeader";
 import Navigation from "../components/Navigation";
 import PostComposerModal, {
   PostComposerTrigger,
@@ -957,26 +958,24 @@ function GroupDetailWorkspace({
 
             {group && (
               <>
-                <header className="group-detail__header">
-                  <div className="group-detail__title-row">
-                    <h1>{group.name}</h1>
-                    {group.my_role !== null && (
+                <CommunityPageHeader
+                  title={group.name}
+                  subtitle={`${memberCountLabel(group.member_count)} · Created ${formatSocialDate(group.created_at)}`}
+                  action={
+                    group.my_role !== null && (
                       <span className="community-role-badge">
                         {roleLabel(group.my_role)}
                       </span>
-                    )}
-                  </div>
+                    )
+                  }
+                />
 
+                <div className="group-detail__header">
                   {group.description && (
                     <p className="group-detail__description">
                       {group.description}
                     </p>
                   )}
-
-                  <div className="group-detail__meta">
-                    <span>{memberCountLabel(group.member_count)}</span>
-                    <span>Created {formatSocialDate(group.created_at)}</span>
-                  </div>
 
                   <div className="group-detail__actions">
                     {group.my_role === null && (
@@ -1088,7 +1087,7 @@ function GroupDetailWorkspace({
                       </div>
                     </form>
                   )}
-                </header>
+                </div>
 
                 <div
                   className="group-detail__tabs"
