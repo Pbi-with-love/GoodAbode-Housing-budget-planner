@@ -15,5 +15,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
+    // The shared CI runner is ~4x slower than a laptop; long userEvent flows blow the 5s default there.
+    testTimeout: 15000,
   },
 });
