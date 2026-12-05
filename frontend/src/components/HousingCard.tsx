@@ -56,7 +56,7 @@ function HousingCard({ option, selected, onSelect, showAffordability, compared, 
           <dl className="housing-card__facts">
             <div>
               <dt>Bedrooms</dt>
-              <dd>{option.bedrooms}</dd>
+              <dd>{option.bedrooms === 0 ? "Studio" : option.bedrooms}</dd>
             </div>
             <div>
               <dt>Bathrooms</dt>
@@ -122,8 +122,9 @@ function HousingCard({ option, selected, onSelect, showAffordability, compared, 
         </Link>
         {onToggleComparison && (
           <label className="housing-card__compare">
-            <input type="checkbox" checked={compared ?? false} disabled={comparisonDisabled && !compared} onChange={() => onToggleComparison(option.id)} />
-            Compare {option.name}
+            <input type="checkbox" checked={compared ?? false} disabled={comparisonDisabled && !compared} onChange={() => onToggleComparison(option.id)} aria-label={`Compare ${option.name}`} />
+            {/* Short visible label keeps both card footers on one line; the input keeps the full name. */}
+            Compare
           </label>
         )}
       </div>
