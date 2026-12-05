@@ -1,7 +1,7 @@
 .community-feed__shell {
   display: grid;
   grid-template-columns: minmax(0, 600px);
-  justify-content: center;
+  justify-content: start;
   gap: 24px;
   align-items: start;
 }

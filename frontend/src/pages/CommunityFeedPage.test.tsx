@@ -245,6 +245,13 @@ beforeEach(() => {
 });
 
 describe("CommunityFeedPage", () => {
+  it.each([false, true])("renders the tab bar directly in the shared main (mine=%s)", (mine) => {
+    renderFeed({ mine });
+    expect(screen.getByRole("navigation", { name: "Community sections" }).parentElement).toHaveClass(
+      "community-main",
+    );
+  });
+
   it("renders signed-out guard without fetching for general feed and my posts", () => {
     const first = renderFeed({ signedIn: false, mine: false });
     expect(screen.getByRole("heading", { name: "Community feed" })).toBeInTheDocument();

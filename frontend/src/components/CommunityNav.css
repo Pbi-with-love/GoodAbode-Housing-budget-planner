@@ -4,8 +4,14 @@
   color: var(--text);
 }
 
+/* Keeps the tab bar from shifting between short and scrolling community pages. */
+html:has(.community-page) {
+  scrollbar-gutter: stable;
+}
+
+/* One width on every community page: 600px feed column + 24px gap + 280px rail. */
 .community-main {
-  width: min(1120px, calc(100% - 48px));
+  width: min(904px, calc(100% - 48px));
   margin: 20px auto 64px;
 }
 

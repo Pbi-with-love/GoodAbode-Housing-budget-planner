@@ -1,4 +1,4 @@
-.group-detail-main {
+.group-detail-main > :not(.community-subnav, dialog) {
   max-width: 640px;
 }
 
@@ -159,6 +159,7 @@
 
 .group-detail__panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -212,6 +213,7 @@
 
 .group-posts-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 

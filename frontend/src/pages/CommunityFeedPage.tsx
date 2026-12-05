@@ -686,12 +686,12 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     <div className="community-page">
       <Navigation />
       <main className="community-main community-feed">
+        <CommunitySubNav />
+
         <div
           className={`community-feed__shell${showRightRail ? " community-feed__shell--with-rail" : ""}`}
         >
           <div className="community-feed__column" ref={topRef}>
-            <CommunitySubNav />
-
             <header className="community-feed__header">
               <h1>{mine ? "My posts" : "Community feed"}</h1>
               {mine && (

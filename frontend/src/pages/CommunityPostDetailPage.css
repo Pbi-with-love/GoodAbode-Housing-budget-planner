@@ -1,7 +1,16 @@
 .community-post-detail {
-  max-width: 640px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 16px;
+}
+
+.community-post-detail > :not(.community-subnav, dialog) {
+  max-width: 640px;
+}
+
+.community-post-detail > .community-subnav {
+  margin-bottom: 0;
 }
 
 .community-post-detail__back {
