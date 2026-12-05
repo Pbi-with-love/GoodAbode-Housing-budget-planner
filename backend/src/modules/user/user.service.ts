@@ -9,7 +9,7 @@ import { MyListingsQuery } from './user.schema.js';
 
 export class UserService {
   constructor(
-    private readonly users: Pick<UserRepository, 'getPublic'>,
+    private readonly users: Pick<UserRepository, 'getPublic' | 'listingStats'>,
     private readonly housing: Pick<HousingService, 'listByOwner'>,
     private readonly budget: Pick<BudgetService, 'amountFor'>,
   ) {}
@@ -32,6 +32,10 @@ export class UserService {
     const params = MyListingsQuery.safeParse(query);
     if (!params.success) throw AppError.badRequest(params.error.errors[0]!.message);
     return this.enrich(await this.housing.listByOwner(userId, params.data), userId);
+  }
+
+  async listingStats(userId: string) {
+    return { items: await this.users.listingStats(userId) };
   }
 
   private async enrich(page: Page<HousingOption>, viewerId?: string): Promise<Page<HousingSummary>> {

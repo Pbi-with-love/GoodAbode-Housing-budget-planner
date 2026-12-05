@@ -10,6 +10,7 @@ export function createUserRouter(
   const router = Router();
   router.get('/api/users/:id', controller.getUser);
   router.get('/api/users/:id/listings', optionalAuth, controller.getUserListings);
+  router.get('/api/me/listings/stats', authenticate, requireRole('landlord', 'admin'), controller.getMyListingStats);
   router.get('/api/me/listings', authenticate, requireRole('landlord', 'admin'), controller.getMyListings);
   return router;
 }

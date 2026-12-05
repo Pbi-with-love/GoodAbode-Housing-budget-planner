@@ -1141,6 +1141,24 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: '/api/me/listings/stats',
+  tags: ['Users'],
+  description: "Interest counts for every listing the caller owns, in any status (landlord or admin). Enquiries are the caller's non-hidden conversations about the listing.",
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: { description: 'One entry per own listing, zeros included', content: { 'application/json': { schema: z.object({
+      items: z.array(z.object({
+        listing_id: z.string().uuid(), saves: z.number().int().nonnegative(),
+        enquiries: z.number().int().nonnegative(), unread_enquiries: z.number().int().nonnegative(),
+      })),
+    }) } } },
+    401: err('Unauthorized'),
+    403: err('Not a landlord or admin'),
+  },
+});
+
+registry.registerPath({
   method: 'get', path: '/api/admin/listings', tags: ['Housing'],
   description: 'Admin only: listings from all owners in every status, newest first.',
   security: [{ [bearerAuth.name]: [] }],
