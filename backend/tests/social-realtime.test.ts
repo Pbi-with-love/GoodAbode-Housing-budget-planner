@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+// CI's node:alpine image has no redis-server; these tests need a real one.
+const hasRedisServer = !spawnSync('redis-server', ['--version']).error;
 import { createServer as createNetServer } from 'node:net';
 import { io as connect, type Socket } from 'socket.io-client';
 import { createSocialRealtime } from '../src/modules/social/realtime.js';
@@ -38,7 +40,7 @@ describe('social realtime', () => {
     const c = client(); await connected(c); revoke();
     expect((await subscribe(c, { kind: 'feed' })).ok).toBe(false);
   });
-  it('fans out between two instances and falls back locally during a Redis outage', async () => {
+  it.skipIf(!hasRedisServer)('fans out between two instances and falls back locally during a Redis outage', async () => {
     const probe = createNetServer();
     await new Promise<void>(resolve => probe.listen(0, '127.0.0.1', resolve));
     const address = probe.address(); if (!address || typeof address === 'string') throw Error('address');

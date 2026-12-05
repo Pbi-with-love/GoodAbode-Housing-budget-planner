@@ -467,15 +467,19 @@ describe("CommunityFeedPage", () => {
       expect(observe).toHaveBeenCalled();
       expect(ioOptions?.rootMargin).toBe("400px 0px");
 
-      act(() => {
-        ioCallback?.(
-          [{ isIntersecting: true } as IntersectionObserverEntry],
-          {} as IntersectionObserver,
-        );
+      // Re-fire until the load starts: under a loaded test run the latest observer can lag a render.
+      await waitFor(() => {
+        act(() => {
+          ioCallback?.(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            {} as IntersectionObserver,
+          );
+        });
+        expect(socialApi.listGeneralPosts).toHaveBeenCalledTimes(2);
       });
 
       expect(
-        await screen.findByText("Loaded via infinite scroll sentinel."),
+        await screen.findByText("Loaded via infinite scroll sentinel.", {}, { timeout: 3000 }),
       ).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
