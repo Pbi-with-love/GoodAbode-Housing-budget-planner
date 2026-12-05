@@ -464,7 +464,8 @@ describe("CommunityFeedPage", () => {
 
       renderFeed();
       await screen.findByText(post1.body);
-      expect(observe).toHaveBeenCalled();
+      // The observer is created in a passive effect, which can run after the post is already in the DOM.
+      await waitFor(() => expect(observe).toHaveBeenCalled());
       expect(ioOptions?.rootMargin).toBe("400px 0px");
 
       // Re-fire until the load starts: under a loaded test run the latest observer can lag a render.
@@ -492,7 +493,7 @@ describe("CommunityFeedPage", () => {
     renderFeed({ realtime: realtime.client });
 
     await screen.findByText(post1.body);
-    expect(realtime.subscribe).toHaveBeenCalledWith({ kind: "feed" });
+    await waitFor(() => expect(realtime.subscribe).toHaveBeenCalledWith({ kind: "feed" }));
     expect(socialApi.listGeneralPosts).toHaveBeenCalledTimes(1);
 
     // Group-scoped event is ignored
