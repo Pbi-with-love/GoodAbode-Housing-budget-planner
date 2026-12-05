@@ -7,11 +7,9 @@ import type { AuthSession } from "../lib/auth";
 import {
   SocialApiError,
   type PostImage,
-  type SocialGroup,
   type SocialPost,
 } from "../lib/social";
 import * as socialApi from "../services/socialService";
-import JoinedGroupsRail from "./JoinedGroupsRail";
 import PostComposerModal, {
   PostComposerTrigger,
   type PostComposerModalProps,
@@ -545,74 +543,5 @@ describe("PostComposerModal", () => {
 
     resolveCreate(createdPost);
     await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(5));
-  });
-});
-
-describe("JoinedGroupsRail", () => {
-  it("shows an empty state with a link to find groups when none are joined", () => {
-    render(
-      <MemoryRouter>
-        <JoinedGroupsRail groups={[]} />
-      </MemoryRouter>,
-    );
-    const rail = screen.getByRole("complementary", { name: "Groups you joined" });
-    expect(within(rail).getByText("You have not joined any groups yet.")).toBeInTheDocument();
-    expect(within(rail).getByRole("link", { name: "Find a group" })).toHaveAttribute(
-      "href",
-      "/community/groups",
-    );
-  });
-
-  it("renders joined group links, avatars, member counts, and See all my groups link", () => {
-    const groups: SocialGroup[] = [
-      {
-        id: "g1",
-        created_by: "u1",
-        name: "Morning Runners",
-        description: "6am jogs",
-        created_at: "2026-10-01T00:00:00Z",
-        updated_at: "2026-10-01T00:00:00Z",
-        member_count: 1,
-        my_role: "owner",
-      },
-      {
-        id: "g2",
-        created_by: "u2",
-        name: "Garden Club",
-        description: null,
-        created_at: "2026-10-02T00:00:00Z",
-        updated_at: "2026-10-02T00:00:00Z",
-        member_count: 14,
-        my_role: "member",
-      },
-    ];
-
-    render(
-      <MemoryRouter>
-        <JoinedGroupsRail groups={groups} />
-      </MemoryRouter>,
-    );
-
-    const rail = screen.getByRole("complementary", {
-      name: "Groups you joined",
-    });
-    expect(
-      within(rail).getByRole("heading", { name: "Groups you joined" }),
-    ).toBeInTheDocument();
-
-    const g1Link = within(rail).getByRole("link", { name: /Morning Runners/i });
-    expect(g1Link).toHaveAttribute("href", "/community/groups/g1");
-    expect(g1Link).toHaveTextContent("1 member");
-    expect(g1Link.querySelector(".user-avatar")).toHaveTextContent("MR");
-
-    const g2Link = within(rail).getByRole("link", { name: /Garden Club/i });
-    expect(g2Link).toHaveAttribute("href", "/community/groups/g2");
-    expect(g2Link).toHaveTextContent("14 members");
-    expect(g2Link.querySelector(".user-avatar")).toHaveTextContent("GC");
-
-    const allLink = within(rail).getByRole("link", {
-      name: "See all my groups",
-    });
-    expect(allLink).toHaveAttribute("href", "/community/my-groups");
   });
 });

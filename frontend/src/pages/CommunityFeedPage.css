@@ -1,25 +1,22 @@
-.community-feed__shell {
-  display: grid;
-  /* Fill the shared 904px main so feed edges line up with the tab bar (600px column + 280px rail on desktop). */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+/* General feed and My posts: the title sits on the same centred 600px column as the posts. */
+.community-feed > .community-page-header {
+  max-width: 600px;
+  margin-inline: auto;
 }
 
-.community-feed__shell--with-rail {
-  grid-template-columns: minmax(0, 1fr) 280px;
+/* Single post column centred under the shared 904px tab bar, LinkedIn-style. */
+.community-feed__shell {
+  display: grid;
+  grid-template-columns: minmax(0, 600px);
+  justify-content: center;
+  gap: 24px;
+  align-items: start;
 }
 
 .community-feed__column {
   min-width: 0;
   display: grid;
   gap: 12px;
-}
-
-.community-feed__rail {
-  position: sticky;
-  top: 88px;
-  min-width: 0;
 }
 
 .community-feed__list {
@@ -84,19 +81,8 @@
   }
 }
 
-@media (max-width: 1023px) {
-  .community-feed__shell--with-rail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .community-feed__rail {
-    display: none;
-  }
-}
-
 @media (max-width: 720px) {
-  .community-feed__shell,
-  .community-feed__shell--with-rail {
+  .community-feed__shell {
     grid-template-columns: minmax(0, 1fr);
   }
 

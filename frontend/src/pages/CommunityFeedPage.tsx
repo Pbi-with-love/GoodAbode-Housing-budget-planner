@@ -5,7 +5,6 @@ import CommunityConfirmDialog from "../components/CommunityConfirmDialog";
 import { CommunitySignedOutView, CommunitySubNav } from "../components/CommunityNav";
 import CommunityPostCard from "../components/CommunityPostCard";
 import FeedCardSkeleton from "../components/FeedCardSkeleton";
-import JoinedGroupsRail from "../components/JoinedGroupsRail";
 import CommunityPageHeader from "../components/CommunityPageHeader";
 import Navigation from "../components/Navigation";
 import PostComposerModal, { PostComposerTrigger } from "../components/PostComposerModal";
@@ -15,7 +14,6 @@ import {
   socialErrorText,
   type PostImage,
   type SocialComment,
-  type SocialGroup,
   type SocialPost,
 } from "../lib/social";
 import {
@@ -167,7 +165,6 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
   const [pendingNewPostIds, setPendingNewPostIds] = useState<string[]>([]);
   const [loadingNewPosts, setLoadingNewPosts] = useState(false);
   const [newPostsError, setNewPostsError] = useState<ErrorBannerState | null>(null);
-  const [joinedGroups, setJoinedGroups] = useState<SocialGroup[]>([]);
   const [myGroupIds, setMyGroupIds] = useState<Set<string>>(() => new Set());
 
   const postsRef = useRef<SocialPost[]>([]);
@@ -190,25 +187,21 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     setStatusNotice("");
   }, [mine]);
 
-  // Load joined groups for the desktop right rail (General feed) and group-comment eligibility (My posts).
+  // Load joined groups for group-comment eligibility (My posts).
   useEffect(() => {
     if (!session || typeof listMyGroups !== "function") {
-      setJoinedGroups([]);
       setMyGroupIds(new Set());
       return;
     }
     const controller = new AbortController();
-    const pageSize = mine ? 100 : 6;
-    void listMyGroups(session, { page: 1, page_size: pageSize }, controller.signal)
+    void listMyGroups(session, { page: 1, page_size: 100 }, controller.signal)
       .then((page) => {
         if (!controller.signal.aborted && page && Array.isArray(page.items)) {
-          setJoinedGroups(page.items.slice(0, 6));
           setMyGroupIds(new Set(page.items.map((g) => g.id)));
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setJoinedGroups([]);
           setMyGroupIds(new Set());
         }
       });
@@ -697,10 +690,7 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
           }
         />
 
-        <div
-          // General feed and My posts share one layout: column + rail fill the tab bar width.
-          className="community-feed__shell community-feed__shell--with-rail"
-        >
+        <div className="community-feed__shell">
           <div className="community-feed__column" ref={topRef}>
             {!mine && (
               <PostComposerTrigger
@@ -903,10 +893,6 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
             <div className="visually-hidden" aria-live="polite" aria-atomic="true">
               {liveAnnouncement}
             </div>
-          </div>
-
-          <div className="community-feed__rail">
-            <JoinedGroupsRail groups={joinedGroups} />
           </div>
         </div>
       </main>
