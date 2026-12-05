@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useFavorites } from "../favorites/FavoritesContext";
 import { BUDGET_SETTINGS_PATH } from "../lib/budget";
 import BudgetSettings from "../components/BudgetSettings";
+import SignInRequired from "../components/SignInRequired";
 import PasswordSettings from "../components/PasswordSettings";
 import Navigation from "../components/Navigation";
 import SavedHousingCard from "../components/SavedHousingCard";
@@ -485,18 +486,7 @@ export default function AccountPage() {
       <div className="account-page">
         <Navigation />
 
-        <main className="account-page__main">
-          <div className="account-card">
-            <p className="eyebrow">Account</p>
-            <h1>You are not signed in</h1>
-            <p className="account-card__description">
-              Log in to view your favorites, collections and settings.
-            </p>
-            <Link className="account-card__link" to="/login" state={{ from: location.pathname + location.search + location.hash }}>
-              Log in
-            </Link>
-          </div>
-        </main>
+        <SignInRequired title="Account" text="Sign in to view your favorites, collections and settings." />
       </div>
     );
   }

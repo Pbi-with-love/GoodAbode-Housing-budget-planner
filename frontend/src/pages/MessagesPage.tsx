@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import Navigation from "../components/Navigation";
+import SignInRequired from "../components/SignInRequired";
 import type { AuthSession } from "../lib/auth";
 import { useSocialLiveSync } from "../realtime/SocialRealtimeContext";
 import {
@@ -41,9 +42,8 @@ function dateLabel(value: string) {
 
 export default function MessagesPage() {
   const { session } = useAuth();
-  const location = useLocation();
   return <div className="messages-page"><Navigation />
-    {!session ? <main className="messages-main"><h1>Messages</h1><p>Sign in to contact landlords and other users.</p><Link to="/login" state={{ from: location.pathname + location.search }}>Sign in</Link></main>
+    {!session ? <SignInRequired title="Messages" text="Sign in to contact landlords and other users." />
       : <MessagesWorkspace key={session.access_token} session={session} />}
   </div>;
 }
