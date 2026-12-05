@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AuthSession } from "../lib/auth";
 import {
+  authorInitials,
+  getPostPreviewComments,
   isSocialComment,
   isSocialPost,
   SocialApiError,
@@ -356,6 +358,17 @@ describe("socialService", () => {
       return copy;
     };
     expect(isSocialPost(samplePost)).toBe(true);
+    expect(isSocialPost({ ...samplePost, preview_comments: [] })).toBe(true);
+    expect(isSocialPost({ ...samplePost, preview_comments: [sampleComment] })).toBe(true);
+    expect(isSocialPost({ ...samplePost, preview_comments: [{ bad: true }] })).toBe(false);
+    expect(isSocialPost({ ...samplePost, preview_comments: "nope" })).toBe(false);
+    expect(getPostPreviewComments(samplePost)).toEqual([]);
+    expect(getPostPreviewComments({ ...samplePost, preview_comments: [sampleComment] })).toEqual([
+      sampleComment,
+    ]);
+    expect(authorInitials("Chi Member")).toBe("CM");
+    expect(authorInitials("Alice")).toBe("AL");
+    expect(authorInitials("")).toBe("?");
     expect(isSocialPost({ ...samplePost, reactions: {}, my_reaction: null })).toBe(true);
     expect(isSocialPost(omit(samplePost, "reactions"))).toBe(false);
     expect(isSocialPost(omit(samplePost, "my_reaction"))).toBe(false);

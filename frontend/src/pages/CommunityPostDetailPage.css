@@ -1,32 +1,37 @@
 .community-post-detail {
+  max-width: 640px;
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 
 .community-post-detail__back {
+  font-size: 14px;
   font-weight: 600;
 }
 
 .community-post-detail__back a {
+  color: var(--link);
   text-decoration: none;
 }
 
 .community-post-detail__back a:hover {
+  color: var(--link-hover);
   text-decoration: underline;
 }
 
 .community-post-detail__status {
   padding: 16px 0;
-  color: var(--text);
+  color: var(--text-muted);
 }
 
 .community-post-detail__card {
-  padding: 24px;
+  padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--card-radius, 12px);
   background: var(--panel);
+  box-shadow: var(--card-shadow);
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .community-post-detail__header {
@@ -34,20 +39,39 @@
   gap: 10px;
 }
 
+.community-post-detail__author-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.community-post-detail__author-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
 .community-post-detail__header h1 {
-  font-size: 30px;
-  line-height: 1.25;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
 }
 
 .community-post-detail__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  font-size: 14px;
+  gap: 4px 10px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .community-post-detail__author {
+  font-size: 15px;
+  line-height: 20px;
   font-weight: 600;
   color: var(--text-h);
 }
@@ -55,18 +79,26 @@
 .community-post-detail__date,
 .community-post-detail__edited {
   font-size: 13px;
-  color: var(--text);
+  line-height: 18px;
+  color: var(--text-muted);
 }
 
 .community-post-detail__group-link {
   font-size: 13px;
   font-weight: 600;
+  color: var(--link);
+  text-decoration: none;
+}
+
+.community-post-detail__group-link:hover {
+  text-decoration: underline;
 }
 
 .community-post-detail__body {
+  font-size: 15px;
+  line-height: 22px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: 1.65;
   color: var(--text);
 }
 
@@ -90,11 +122,13 @@
 .community-post-detail__field textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--input-border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--panel);
   color: var(--text-h);
   font: inherit;
+  font-size: 15px;
+  line-height: 22px;
   resize: vertical;
 }
 
@@ -104,13 +138,38 @@
 }
 
 .community-post-detail__footer {
-  display: flex;
-  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.community-post-detail__comment-meta {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.community-post-detail__action-btn {
+  flex: 1;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.community-post-detail__action-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text-h);
 }
 
 .community-post-detail__actions {
@@ -122,11 +181,13 @@
 
 .community-comments {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .community-comments__header h2 {
-  font-size: 22px;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
 }
 
 .community-comments__list {
@@ -134,27 +195,38 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 12px;
-}
-
-.community-comment-card {
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  display: grid;
   gap: 10px;
 }
 
+.community-comment-card {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 12px);
+  background: var(--panel);
+  box-shadow: var(--card-shadow);
+  display: grid;
+  gap: 8px;
+}
+
+.community-comment-card__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .community-comment-card__meta {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  font-size: 14px;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .community-comment-card__author {
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-h);
 }
@@ -162,14 +234,17 @@
 .community-comment-card__date,
 .community-comment-card__edited {
   font-size: 13px;
-  color: var(--text);
+  line-height: 18px;
+  color: var(--text-muted);
 }
 
 .community-comment-card__body {
+  font-size: 14px;
+  line-height: 20px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: 1.55;
   color: var(--text);
+  padding-left: 36px;
 }
 
 .community-comment-card__footer {
@@ -177,14 +252,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-top: 6px;
-}
-
-.community-comment-card__actions {
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px;
+  padding-left: 36px;
 }
 
 .community-comments__pagination {
@@ -193,10 +262,11 @@
 }
 
 .community-comments__composer {
-  padding: 20px;
+  padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--card-radius, 12px);
   background: var(--panel);
+  box-shadow: var(--card-shadow);
   display: grid;
   gap: 12px;
 }
@@ -207,9 +277,9 @@
 }
 
 .community-comments__join-gate {
-  padding: 20px;
+  padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--card-radius, 12px);
   background: var(--panel);
   display: grid;
   gap: 12px;
@@ -220,10 +290,20 @@
   .community-post-detail__card,
   .community-comments__composer,
   .community-comments__join-gate {
-    padding: 16px;
+    padding: 12px;
   }
 
-  .community-post-detail__header h1 {
-    font-size: 24px;
+  .community-post-detail__body {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .community-comment-card {
+    padding: 12px;
+  }
+
+  .community-comment-card__body,
+  .community-comment-card__footer {
+    padding-left: 0;
   }
 }

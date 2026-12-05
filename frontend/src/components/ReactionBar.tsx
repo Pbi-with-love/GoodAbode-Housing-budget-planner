@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import type { AuthSession } from "../lib/auth";
 import {
   applyOptimisticReaction,
@@ -30,6 +36,12 @@ export type ReactionBarProps = {
   reactions: ReactionCounts;
   myReaction: ReactionKey | null;
   onReactionsChange?: (next: ReactionUpdate) => void;
+  /** "inline" (default) renders summary pills + trigger in one compact row; "split" renders summary strip above a bordered action bar. */
+  layout?: "inline" | "split";
+  /** Optional content rendered on the right side of the summary row (e.g. muted comment count link) in "split" layout. */
+  summaryEnd?: ReactNode;
+  /** Optional sibling buttons in the action bar (e.g. Comment button) in "split" layout. */
+  actionSlot?: ReactNode;
 };
 
 function serializeReactionCounts(counts: ReactionCounts): string {
@@ -90,6 +102,9 @@ export default function ReactionBar({
   reactions: reactionsProp,
   myReaction: myReactionProp,
   onReactionsChange,
+  layout = "inline",
+  summaryEnd,
+  actionSlot,
 }: ReactionBarProps) {
   const reactionsKey = serializeReactionCounts(reactionsProp);
   const targetCompositeKey = `${targetKind}:${targetId}`;
@@ -451,93 +466,143 @@ export default function ReactionBar({
     ? `Change reaction (${REACTION_META[myReaction].label})`
     : "Add reaction";
 
-  return (
-    <div className="reaction-bar">
-      <div className="reaction-bar__row">
-        {activeReactions.length > 0 && (
-          <div className="reaction-bar__summary">
-            {activeReactions.map(({ key, count }) => {
-              const selected = myReaction === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  className={`reaction-bar__pill${selected ? " reaction-bar__pill--active" : ""}`}
-                  aria-pressed={selected}
-                  aria-label={reactionPillAriaLabel(key, count, selected)}
-                  onClick={() => handleChooseReaction(key)}
-                >
-                  <span className="reaction-bar__emoji" aria-hidden="true">
-                    {REACTION_META[key].emoji}
-                  </span>
-                  <span className="reaction-bar__count">{count}</span>
-                </button>
-              );
-            })}
+  const summaryPills =
+    activeReactions.length > 0 ? (
+      <div className="reaction-bar__summary">
+        {activeReactions.map(({ key, count }) => {
+          const selected = myReaction === key;
+          const tintClass =
+            key === "like"
+              ? " reaction-bar__pill--like"
+              : key === "love"
+                ? " reaction-bar__pill--love"
+                : "";
+          return (
+            <button
+              key={key}
+              type="button"
+              className={`reaction-bar__pill${tintClass}${selected ? " reaction-bar__pill--active" : ""}`}
+              aria-pressed={selected}
+              aria-label={reactionPillAriaLabel(key, count, selected)}
+              onClick={() => handleChooseReaction(key)}
+            >
+              <span className="reaction-bar__emoji" aria-hidden="true">
+                {REACTION_META[key].emoji}
+              </span>
+              <span className="reaction-bar__count">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+    ) : null;
+
+  const activeTriggerTintClass =
+    myReaction === "like"
+      ? " reaction-bar__trigger--like"
+      : myReaction === "love"
+        ? " reaction-bar__trigger--love"
+        : "";
+
+  const pickerControl = (
+    <div className="reaction-bar__picker-wrap" ref={containerRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`reaction-bar__trigger${layout === "split" ? " reaction-bar__trigger--action" : ""}${myReaction ? ` reaction-bar__trigger--active${activeTriggerTintClass}` : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={triggerAriaLabel}
+        title={
+          myReaction
+            ? `Your reaction: ${REACTION_META[myReaction].label}`
+            : "Add reaction"
+        }
+        onClick={handleTriggerClick}
+        onKeyDown={handleTriggerKeyDown}
+      >
+        {myReaction ? (
+          <>
+            <span className="reaction-bar__emoji" aria-hidden="true">
+              {REACTION_META[myReaction].emoji}
+            </span>
+            <span className="reaction-bar__trigger-label">
+              {REACTION_META[myReaction].label}
+            </span>
+          </>
+        ) : (
+          <>
+            <NeutralReactIcon />
+            {layout === "split" && (
+              <span className="reaction-bar__trigger-label">React</span>
+            )}
+          </>
+        )}
+      </button>
+
+      {open && (
+        <div
+          className={`reaction-bar__menu${layout === "split" ? " reaction-bar__menu--above" : ""}`}
+          role="menu"
+          aria-label="Choose a reaction"
+          onKeyDown={handleMenuKeyDown}
+        >
+          {REACTION_KEYS.map((key, index) => {
+            const selected = myReaction === key;
+            return (
+              <button
+                key={key}
+                ref={(el) => {
+                  optionRefs.current[index] = el;
+                }}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                aria-label={REACTION_META[key].label}
+                title={REACTION_META[key].label}
+                tabIndex={focusedIndex === index ? 0 : -1}
+                className={`reaction-bar__option${selected ? " reaction-bar__option--selected" : ""}`}
+                onClick={() => handleSelectFromMenu(key)}
+              >
+                <span aria-hidden="true">{REACTION_META[key].emoji}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  if (layout === "split") {
+    return (
+      <div className="reaction-bar reaction-bar--split">
+        {(summaryPills || summaryEnd) && (
+          <div className="reaction-bar__summary-strip">
+            <div className="reaction-bar__summary-start">{summaryPills}</div>
+            {summaryEnd && (
+              <div className="reaction-bar__summary-end">{summaryEnd}</div>
+            )}
           </div>
         )}
 
-        <div className="reaction-bar__picker-wrap" ref={containerRef}>
-          <button
-            ref={triggerRef}
-            type="button"
-            className={`reaction-bar__trigger${myReaction ? " reaction-bar__trigger--active" : ""}`}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            aria-label={triggerAriaLabel}
-            title={
-              myReaction
-                ? `Your reaction: ${REACTION_META[myReaction].label}`
-                : "Add reaction"
-            }
-            onClick={handleTriggerClick}
-            onKeyDown={handleTriggerKeyDown}
-          >
-            {myReaction ? (
-              <>
-                <span className="reaction-bar__emoji" aria-hidden="true">
-                  {REACTION_META[myReaction].emoji}
-                </span>
-                <span className="reaction-bar__trigger-label">
-                  {REACTION_META[myReaction].label}
-                </span>
-              </>
-            ) : (
-              <NeutralReactIcon />
-            )}
-          </button>
-
-          {open && (
-            <div
-              className="reaction-bar__menu"
-              role="menu"
-              aria-label="Choose a reaction"
-              onKeyDown={handleMenuKeyDown}
-            >
-              {REACTION_KEYS.map((key, index) => {
-                const selected = myReaction === key;
-                return (
-                  <button
-                    key={key}
-                    ref={(el) => {
-                      optionRefs.current[index] = el;
-                    }}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={selected}
-                    aria-label={REACTION_META[key].label}
-                    title={REACTION_META[key].label}
-                    tabIndex={focusedIndex === index ? 0 : -1}
-                    className={`reaction-bar__option${selected ? " reaction-bar__option--selected" : ""}`}
-                    onClick={() => handleSelectFromMenu(key)}
-                  >
-                    <span aria-hidden="true">{REACTION_META[key].emoji}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        <div className="reaction-bar__action-bar">
+          {pickerControl}
+          {actionSlot}
         </div>
+
+        {error && (
+          <p className="reaction-bar__error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="reaction-bar">
+      <div className="reaction-bar__row">
+        {summaryPills}
+        {pickerControl}
       </div>
 
       {error && (

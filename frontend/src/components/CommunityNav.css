@@ -6,45 +6,75 @@
 
 .community-main {
   width: min(1120px, calc(100% - 48px));
-  margin: 32px auto 64px;
+  margin: 20px auto 64px;
 }
 
 .community-signed-out {
   max-width: 560px;
   padding: 36px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--card-radius, 12px);
   background: var(--panel);
+  box-shadow: var(--card-shadow);
   display: grid;
   gap: 16px;
   justify-items: start;
 }
 
+/* Lighter desktop tabs, compact horizontal chip bar on mobile */
 .community-subnav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 24px;
-  padding-bottom: 12px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding-bottom: 2px;
   border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.community-subnav::-webkit-scrollbar {
+  display: none;
 }
 
 .community-subnav a {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   padding: 8px 14px;
   border-radius: 8px;
-  color: var(--text);
+  color: var(--text-muted);
+  font-size: 14px;
   font-weight: 600;
+  line-height: 20px;
   text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease;
 }
 
 .community-subnav a:hover {
-  background: var(--accent-bg);
+  background: var(--surface-subtle);
   color: var(--text-h);
 }
 
 .community-subnav a[aria-current="page"] {
-  background: var(--accent);
-  color: var(--on-accent);
+  color: var(--link);
+  background: transparent;
+}
+
+.community-subnav a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--link);
 }
 
 .community-btn {
@@ -52,20 +82,25 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 16px;
-  border: 1px solid var(--border);
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--input-border);
   border-radius: 8px;
   background: var(--panel);
   color: var(--text-h);
   font: inherit;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 20px;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color var(--duration-fast, 150ms) ease, border-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease;
 }
 
 .community-btn:hover:not(:disabled) {
-  border-color: var(--accent-border);
-  background: var(--accent-bg);
+  border-color: var(--text-muted);
+  background: var(--surface-subtle);
+  color: var(--text-h);
 }
 
 .community-btn--primary {
@@ -77,6 +112,7 @@
 .community-btn--primary:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
+  color: var(--on-accent);
 }
 
 .community-btn--danger {
@@ -85,7 +121,9 @@
 }
 
 .community-btn--danger:hover:not(:disabled) {
+  border-color: var(--danger);
   background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .community-btn:disabled {
@@ -94,13 +132,13 @@
 }
 
 .community-page :is(button, a, input, textarea, select):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
 }
 
 .community-alert {
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--danger-bg);
   color: var(--danger);
   display: flex;
@@ -108,25 +146,29 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
 .community-notice {
-  padding: 12px 16px;
-  border-radius: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
   background: var(--ok-bg);
   color: var(--ok);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .community-empty {
-  padding: 32px;
-  border: 1px dashed var(--border);
-  border-radius: 12px;
+  padding: 32px 20px;
+  border: 1px dashed var(--input-border);
+  border-radius: var(--card-radius, 12px);
   background: var(--panel);
   text-align: center;
   display: grid;
   gap: 10px;
   justify-items: center;
+  color: var(--text-muted);
 }
 
 .community-role-badge {
@@ -135,14 +177,40 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: var(--accent-bg);
-  color: var(--text-h);
-  border: 1px solid var(--accent-border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
 }
 
 @media (max-width: 720px) {
   .community-main {
-    width: calc(100% - 32px);
-    margin-top: 20px;
+    width: calc(100% - 24px);
+    margin-top: 12px;
+  }
+
+  .community-subnav {
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: none;
+    margin-bottom: 12px;
+  }
+
+  .community-subnav a {
+    min-height: 36px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--text);
+  }
+
+  .community-subnav a[aria-current="page"] {
+    border-color: var(--link);
+    background: var(--link-bg);
+    color: var(--link);
+  }
+
+  .community-subnav a[aria-current="page"]::after {
+    display: none;
   }
 }

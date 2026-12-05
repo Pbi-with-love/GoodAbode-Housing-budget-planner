@@ -1,20 +1,20 @@
-import { useCallback, useId, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import CommunityConfirmDialog from "../components/CommunityConfirmDialog";
 import { CommunitySignedOutView, CommunitySubNav } from "../components/CommunityNav";
+import CommunityPostCard from "../components/CommunityPostCard";
+import FeedCardSkeleton from "../components/FeedCardSkeleton";
+import JoinedGroupsRail from "../components/JoinedGroupsRail";
 import Navigation from "../components/Navigation";
-import PostImageGallery from "../components/PostImageGallery";
-import PostImagePicker, { usePostImageComposer } from "../components/PostImagePicker";
-import PostImagesEditor from "../components/PostImagesEditor";
-import ReactionBar, { type ReactionUpdate } from "../components/ReactionBar";
+import PostComposerModal, { PostComposerTrigger } from "../components/PostComposerModal";
+import type { ReactionUpdate } from "../components/ReactionBar";
 import {
-  canDeletePost,
-  canEditPost,
-  formatSocialDate,
   socialErrorStatus,
   socialErrorText,
   type PostImage,
+  type SocialComment,
+  type SocialGroup,
   type SocialPost,
 } from "../lib/social";
 import {
@@ -23,11 +23,10 @@ import {
   type SocialTarget,
 } from "../realtime/SocialRealtimeContext";
 import {
-  createPost,
   deletePost,
   listGeneralPosts,
+  listMyGroups,
   listMyPosts,
-  updatePost,
 } from "../services/socialService";
 import "./CommunityFeedPage.css";
 
@@ -47,10 +46,6 @@ type ErrorBannerState = {
   message: string;
   status: number | null;
 };
-
-function commentCountLabel(count: number): string {
-  return count === 1 ? "1 comment" : `${count} comments`;
-}
 
 function mergeUniquePosts(existing: SocialPost[], incoming: SocialPost[]): SocialPost[] {
   const seen = new Set(existing.map((item) => item.id));
@@ -77,6 +72,13 @@ function mergeHeadPosts(
   if (!hasLoadedOlder || headNextCursor === null || headItems.length === 0) {
     return { posts: headItems, keptOlder: false };
   }
+  const previousIds = new Set(previous.map((item) => item.id));
+  const overlapsPrevious = headItems.some((item) => previousIds.has(item.id));
+  if (!overlapsPrevious) {
+    // Disjoint head (> PAGE_SIZE new posts arrived): resume pagination from headNextCursor
+    // so intervening posts are not permanently skipped.
+    return { posts: headItems, keptOlder: false };
+  }
   const headIds = new Set(headItems.map((item) => item.id));
   const oldestHead = headItems[headItems.length - 1]!;
   const oldestTime = Date.parse(oldestHead.created_at);
@@ -96,14 +98,55 @@ function mergeHeadPosts(
   return { posts: [...headItems, ...preservedOlder], keptOlder: true };
 }
 
+function updateExistingPostsInPlace(
+  previous: SocialPost[],
+  headItems: SocialPost[],
+  pruneDeletedInHeadWindow: boolean,
+  headNextCursor: string | null,
+): SocialPost[] {
+  const byId = new Map(headItems.map((item) => [item.id, item]));
+  const oldestHead = headItems[headItems.length - 1];
+  const oldestTime = oldestHead ? Date.parse(oldestHead.created_at) : NaN;
+
+  return previous
+    .filter((item) => {
+      if (!pruneDeletedInHeadWindow || byId.has(item.id)) return true;
+      if (headNextCursor === null) return false;
+      if (!oldestHead) return true;
+      const itemTime = Date.parse(item.created_at);
+      if (Number.isFinite(itemTime) && Number.isFinite(oldestTime)) {
+        // Keep older tail items below the fetched head window.
+        return itemTime < oldestTime || (itemTime === oldestTime && item.id < oldestHead.id);
+      }
+      return item.created_at < oldestHead.created_at;
+    })
+    .map((item) => {
+      const fresh = byId.get(item.id);
+      if (!fresh) return item;
+      return {
+        ...fresh,
+        preview_comments: fresh.preview_comments ?? item.preview_comments,
+      };
+    });
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) {
   const { session, user } = useAuth();
   const location = useLocation();
   const loginFrom = `${location.pathname}${location.search}`;
-  const titleInputId = useId();
-  const bodyInputId = useId();
   const hasLoadedOlderRef = useRef(false);
   const loadOlderGenRef = useRef(0);
+  const feedListRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const topRef = useRef<HTMLDivElement | null>(null);
 
   const [feed, setFeed] = useState<FeedState>({
     mode: mine,
@@ -116,44 +159,131 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
   const [retrying, setRetrying] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<ErrorBannerState | null>(null);
-
-  const [composerTitle, setComposerTitle] = useState("");
-  const [composerBody, setComposerBody] = useState("");
-  const [publishing, setPublishing] = useState(false);
-  const [composerError, setComposerError] = useState<ErrorBannerState | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState("");
-  const imageComposer = usePostImageComposer();
-  const composerPhotosId = useId();
-
-  const [editingPostId, setEditingPostId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editBody, setEditBody] = useState("");
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [editError, setEditError] = useState<ErrorBannerState | null>(null);
-
+  const [liveAnnouncement, setLiveAnnouncement] = useState("");
   const [deletingPost, setDeletingPost] = useState<SocialPost | null>(null);
+  const [pendingNewPostIds, setPendingNewPostIds] = useState<string[]>([]);
+  const [loadingNewPosts, setLoadingNewPosts] = useState(false);
+  const [newPostsError, setNewPostsError] = useState<ErrorBannerState | null>(null);
+  const [joinedGroups, setJoinedGroups] = useState<SocialGroup[]>([]);
+  const [myGroupIds, setMyGroupIds] = useState<Set<string>>(() => new Set());
+
+  const postsRef = useRef<SocialPost[]>([]);
+  const pendingNewPostIdsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    postsRef.current = feed.mode === mine ? feed.posts : [];
+  }, [feed.mode, feed.posts, mine]);
+
+  useEffect(() => {
+    pendingNewPostIdsRef.current = pendingNewPostIds;
+  }, [pendingNewPostIds]);
+
+  // Reset mode-scoped UI state when switching between General feed and My posts.
+  useEffect(() => {
+    setPendingNewPostIds([]);
+    setNewPostsError(null);
+    setLoadMoreError(null);
+    setComposerOpen(false);
+    setStatusNotice("");
+  }, [mine]);
+
+  // Load joined groups for the desktop right rail (General feed) and group-comment eligibility (My posts).
+  useEffect(() => {
+    if (!session || typeof listMyGroups !== "function") {
+      setJoinedGroups([]);
+      setMyGroupIds(new Set());
+      return;
+    }
+    const controller = new AbortController();
+    const pageSize = mine ? 100 : 6;
+    void listMyGroups(session, { page: 1, page_size: pageSize }, controller.signal)
+      .then((page) => {
+        if (!controller.signal.aborted && page && Array.isArray(page.items)) {
+          setJoinedGroups(mine ? [] : page.items);
+          setMyGroupIds(new Set(page.items.map((g) => g.id)));
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setJoinedGroups([]);
+          setMyGroupIds(new Set());
+        }
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [session, mine]);
 
   const fetchHead = useCallback(
     async (
       signal?: AbortSignal,
-      reason: "initial" | "event" | "resync" | "reconnect" | "focus" | "poll" = "initial",
+      reason:
+        | "initial"
+        | "event"
+        | "resync"
+        | "reconnect"
+        | "focus"
+        | "poll" = "initial",
     ) => {
       if (!session) return;
-      const replaceTail =
-        reason === "initial" || reason === "resync" || reason === "reconnect";
+      const isInitial = reason === "initial";
+      const isResyncOrReconnect = reason === "resync" || reason === "reconnect";
       try {
         const page = mine
           ? await listMyPosts(session, { limit: PAGE_SIZE }, signal)
           : await listGeneralPosts(session, { limit: PAGE_SIZE }, signal);
         if (signal?.aborted) return;
+
+        // On background refreshes in General feed (when posts are already on screen),
+        // stage unseen posts into the "N new posts" pill instead of jumping the list
+        // or discarding the loaded tail/cursor.
+        if (!mine && !isInitial && postsRef.current.length > 0) {
+          const existingIds = new Set(postsRef.current.map((item) => item.id));
+          const unseenIds = page.items
+            .filter((item) => !existingIds.has(item.id))
+            .map((item) => item.id);
+          if (unseenIds.length > 0) {
+            setPendingNewPostIds((prev) => {
+              const seen = new Set(prev);
+              const merged = [...prev];
+              for (const id of unseenIds) {
+                if (!seen.has(id)) {
+                  seen.add(id);
+                  merged.push(id);
+                }
+              }
+              return merged;
+            });
+          }
+          setFeed((prev) => {
+            if (prev.mode !== mine) return prev;
+            return {
+              ...prev,
+              loaded: true,
+              posts: updateExistingPostsInPlace(
+                prev.posts,
+                page.items,
+                isResyncOrReconnect,
+                page.next_cursor,
+              ),
+              error: "",
+              errorStatus: null,
+            };
+          });
+          setLoadMoreError(null);
+          return;
+        }
+
         loadOlderGenRef.current += 1;
-        if (replaceTail) {
+        if (isInitial || (mine && isResyncOrReconnect)) {
           hasLoadedOlderRef.current = false;
         }
         setFeed((prev) => {
           const sameMode = prev.mode === mine;
           const merged =
-            sameMode && !replaceTail
+            sameMode && !isInitial && !(mine && isResyncOrReconnect)
               ? mergeHeadPosts(
                   prev.posts,
                   page.items,
@@ -170,6 +300,10 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
             errorStatus: null,
           };
         });
+        if (isInitial) {
+          setPendingNewPostIds([]);
+          setNewPostsError(null);
+        }
         setLoadMoreError(null);
       } catch (err) {
         if (signal?.aborted) return;
@@ -204,14 +338,28 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
   );
 
   const handleRealtimeEvent = useCallback(
-    (event: SocialChangedEvent) => {
+    (event: SocialChangedEvent): boolean | void => {
       if (event.resource === "post" && event.action === "deleted") {
         setFeed((prev) =>
           prev.mode === mine
             ? { ...prev, posts: prev.posts.filter((item) => item.id !== event.id) }
             : prev,
         );
+        setPendingNewPostIds((prev) => prev.filter((id) => id !== event.id));
+        return false;
       }
+
+      if (!mine && event.resource === "post" && event.action === "created") {
+        const alreadyInFeed = postsRef.current.some((item) => item.id === event.id);
+        if (!alreadyInFeed) {
+          setPendingNewPostIds((prev) =>
+            prev.includes(event.id) ? prev : [...prev, event.id],
+          );
+        }
+        return false;
+      }
+
+      return true;
     },
     [mine],
   );
@@ -235,6 +383,92 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     onRefresh: handleLiveRefresh,
   });
 
+  const isModeMismatch = feed.mode !== mine;
+  const isInitialLoading = !feed.loaded || isModeMismatch || retrying;
+  const posts = isModeMismatch ? [] : feed.posts;
+  const nextCursor = isModeMismatch ? null : feed.nextCursor;
+  const loadError = isModeMismatch ? "" : feed.error;
+  const loadErrorStatus = isModeMismatch ? null : feed.errorStatus;
+
+  const handleLoadOlder = useCallback(
+    async (focusFirstNew = false) => {
+      if (!session || !nextCursor || loadingMore) return;
+      const gen = loadOlderGenRef.current;
+      const previousCount = postsRef.current.length;
+      setLoadingMore(true);
+      setLoadMoreError(null);
+      try {
+        const page = mine
+          ? await listMyPosts(session, { before: nextCursor, limit: PAGE_SIZE })
+          : await listGeneralPosts(session, { before: nextCursor, limit: PAGE_SIZE });
+        if (gen !== loadOlderGenRef.current) return;
+        hasLoadedOlderRef.current = true;
+        const existingIds = new Set(postsRef.current.map((item) => item.id));
+        const addedCount = page.items.filter((item) => !existingIds.has(item.id)).length;
+        setFeed((prev) => {
+          if (prev.mode !== mine) return prev;
+          return {
+            ...prev,
+            posts: mergeUniquePosts(prev.posts, page.items),
+            nextCursor: page.next_cursor,
+          };
+        });
+        if (addedCount > 0) {
+          setLiveAnnouncement(
+            addedCount === 1 ? "1 more post loaded." : `${addedCount} more posts loaded.`,
+          );
+          if (focusFirstNew) {
+            window.requestAnimationFrame(() => {
+              const articles = feedListRef.current?.querySelectorAll<HTMLElement>(
+                'article[role="article"]',
+              );
+              articles?.[previousCount]?.focus();
+            });
+          }
+        }
+      } catch (err) {
+        if (gen !== loadOlderGenRef.current) return;
+        setLoadMoreError({
+          message: socialErrorText(err, "Could not load older posts."),
+          status: socialErrorStatus(err),
+        });
+      } finally {
+        setLoadingMore(false);
+      }
+    },
+    [session, nextCursor, loadingMore, mine],
+  );
+
+  // Auto-load older posts ~400px before reaching the end of the feed.
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (
+      !sentinel ||
+      nextCursor === null ||
+      isInitialLoading ||
+      loadingMore ||
+      loadMoreError !== null ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (document.visibilityState === "hidden") return;
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void handleLoadOlder(false);
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
+
+    observer.observe(sentinel);
+    return () => {
+      observer.disconnect();
+    };
+  }, [nextCursor, isInitialLoading, loadingMore, loadMoreError, handleLoadOlder]);
+
   if (!session) {
     return (
       <CommunitySignedOutView
@@ -242,13 +476,6 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
       />
     );
   }
-
-  const isModeMismatch = feed.mode !== mine;
-  const isInitialLoading = !feed.loaded || isModeMismatch || retrying;
-  const posts = isModeMismatch ? [] : feed.posts;
-  const nextCursor = isModeMismatch ? null : feed.nextCursor;
-  const loadError = isModeMismatch ? "" : feed.error;
-  const loadErrorStatus = isModeMismatch ? null : feed.errorStatus;
 
   async function handleRetry() {
     setRetrying(true);
@@ -258,6 +485,82 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     } finally {
       setRetrying(false);
     }
+  }
+
+  async function handleApplyNewPosts() {
+    if (!session || loadingNewPosts) return;
+    const acknowledged = new Set(pendingNewPostIdsRef.current);
+    setLoadingNewPosts(true);
+    setNewPostsError(null);
+    try {
+      const page = await listGeneralPosts(session, { limit: PAGE_SIZE });
+      loadOlderGenRef.current += 1;
+      const fetchedIds = new Set(page.items.map((item) => item.id));
+      setFeed((prev) => {
+        if (prev.mode !== mine) return prev;
+        const merged = mergeHeadPosts(
+          prev.posts,
+          page.items,
+          page.next_cursor,
+          hasLoadedOlderRef.current,
+        );
+        if (!merged.keptOlder) {
+          hasLoadedOlderRef.current = false;
+        }
+        return {
+          ...prev,
+          loaded: true,
+          posts: merged.posts,
+          nextCursor: merged.keptOlder ? prev.nextCursor : page.next_cursor,
+          error: "",
+          errorStatus: null,
+        };
+      });
+      setPendingNewPostIds((prev) =>
+        prev.filter((id) => !acknowledged.has(id) && !fetchedIds.has(id)),
+      );
+      setLiveAnnouncement("Feed updated with new posts.");
+      topRef.current?.scrollIntoView?.({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "start",
+      });
+    } catch (err) {
+      setNewPostsError({
+        message: socialErrorText(err, "Could not load new posts."),
+        status: socialErrorStatus(err),
+      });
+    } finally {
+      setLoadingNewPosts(false);
+    }
+  }
+
+  function handlePostCreated(created: SocialPost) {
+    setFeed((prev) => ({
+      mode: mine,
+      loaded: true,
+      posts: prependUniquePost(prev.mode === mine ? prev.posts : [], created),
+      nextCursor: prev.mode === mine ? prev.nextCursor : null,
+      error: "",
+      errorStatus: null,
+    }));
+    setPendingNewPostIds((prev) => prev.filter((id) => id !== created.id));
+  }
+
+  function handlePostUpdated(updated: SocialPost) {
+    setFeed((prev) => {
+      if (prev.mode !== mine) return prev;
+      return {
+        ...prev,
+        posts: prev.posts.map((item) =>
+          item.id === updated.id
+            ? {
+                ...updated,
+                preview_comments: updated.preview_comments ?? item.preview_comments,
+              }
+            : item,
+        ),
+      };
+    });
   }
 
   function updatePostReactionsInFeed(postId: string, next: ReactionUpdate) {
@@ -307,157 +610,26 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     });
   }
 
-  async function handleRetryComposerImages(itemId?: string) {
-    if (!session || !imageComposer.failedPostId) return;
-    const targetPostId = imageComposer.failedPostId;
-    const { remainingFailedCount } = await imageComposer.retryFailed(
-      session,
-      itemId,
-      (uploaded) => appendImageToPostInFeed(targetPostId, uploaded),
-    );
-    if (remainingFailedCount === 0) {
-      setStatusNotice("All photos uploaded.");
-    }
-  }
-
-  async function handlePublish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!session || publishing || imageComposer.uploading) return;
-    const trimmedBody = composerBody.trim();
-    const trimmedTitle = composerTitle.trim();
-    if (!trimmedBody) {
-      setComposerError({ message: "Please write something before publishing.", status: null });
-      return;
-    }
-
-    if (imageComposer.failedPostId !== null) {
-      imageComposer.discardFailed();
-    }
-    const shouldUploadQueued = imageComposer.items.some(
-      (item) => item.status === "pending",
-    );
-
-    setPublishing(true);
-    setComposerError(null);
-    setStatusNotice("");
-    try {
-      const created = await createPost(session, {
-        title: trimmedTitle || null,
-        body: trimmedBody,
-      });
-      setComposerTitle("");
-      setComposerBody("");
-      setFeed((prev) => ({
-        mode: mine,
-        loaded: true,
-        posts: prependUniquePost(prev.mode === mine ? prev.posts : [], created),
-        nextCursor: prev.mode === mine ? prev.nextCursor : null,
-        error: "",
-        errorStatus: null,
-      }));
-      if (shouldUploadQueued) {
-        const { failedCount } = await imageComposer.uploadForPost(
-          session,
-          created.id,
-          (uploaded) => appendImageToPostInFeed(created.id, uploaded),
-        );
-        if (failedCount === 0) {
-          setStatusNotice("Post published.");
-        }
-      } else {
-        setStatusNotice("Post published.");
-      }
-    } catch (err) {
-      setComposerError({
-        message: socialErrorText(err, "Could not publish post."),
-        status: socialErrorStatus(err),
-      });
-    } finally {
-      setPublishing(false);
-    }
-  }
-
-  async function handleLoadOlder() {
-    if (!session || !nextCursor || loadingMore) return;
-    const gen = loadOlderGenRef.current;
-    setLoadingMore(true);
-    setLoadMoreError(null);
-    try {
-      const page = mine
-        ? await listMyPosts(session, { before: nextCursor, limit: PAGE_SIZE })
-        : await listGeneralPosts(session, { before: nextCursor, limit: PAGE_SIZE });
-      if (gen !== loadOlderGenRef.current) return;
-      hasLoadedOlderRef.current = true;
-      setFeed((prev) => {
-        if (prev.mode !== mine) return prev;
-        return {
-          ...prev,
-          posts: mergeUniquePosts(prev.posts, page.items),
-          nextCursor: page.next_cursor,
-        };
-      });
-    } catch (err) {
-      if (gen !== loadOlderGenRef.current) return;
-      setLoadMoreError({
-        message: socialErrorText(err, "Could not load older posts."),
-        status: socialErrorStatus(err),
-      });
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
-  function startEdit(post: SocialPost) {
-    setEditingPostId(post.id);
-    setEditTitle(post.title ?? "");
-    setEditBody(post.body);
-    setEditError(null);
-    setStatusNotice("");
-  }
-
-  function cancelEdit() {
-    setEditingPostId(null);
-    setEditTitle("");
-    setEditBody("");
-    setEditError(null);
-  }
-
-  async function handleSaveEdit(event: FormEvent<HTMLFormElement>, postId: string) {
-    event.preventDefault();
-    if (!session || savingEdit) return;
-    const trimmedBody = editBody.trim();
-    const trimmedTitle = editTitle.trim();
-    if (!trimmedBody) {
-      setEditError({ message: "Post body cannot be empty.", status: null });
-      return;
-    }
-
-    setSavingEdit(true);
-    setEditError(null);
-    try {
-      const updated = await updatePost(session, postId, {
-        title: trimmedTitle || null,
-        body: trimmedBody,
-      });
-      setFeed((prev) => {
-        if (prev.mode !== mine) return prev;
-        return {
-          ...prev,
-          posts: prev.posts.map((item) => (item.id === postId ? updated : item)),
-        };
-      });
-      setEditingPostId(null);
-      setEditTitle("");
-      setEditBody("");
-      setStatusNotice("Post updated.");
-    } catch (err) {
-      setEditError({
-        message: socialErrorText(err, "Could not update post."),
-        status: socialErrorStatus(err),
-      });
-    } finally {
-      setSavingEdit(false);
-    }
+  function handleCommentCreated(postId: string, comment: SocialComment) {
+    setFeed((prev) => {
+      if (prev.mode !== mine) return prev;
+      return {
+        ...prev,
+        posts: prev.posts.map((item) => {
+          if (item.id !== postId) return item;
+          const existingPreviews = item.preview_comments ?? [];
+          const alreadySeen = existingPreviews.some((c) => c.id === comment.id);
+          const nextPreviews = alreadySeen
+            ? existingPreviews
+            : [...existingPreviews, comment].slice(-2);
+          return {
+            ...item,
+            comment_count: alreadySeen ? item.comment_count : item.comment_count + 1,
+            preview_comments: nextPreviews,
+          };
+        }),
+      };
+    });
   }
 
   async function confirmDeletePost() {
@@ -475,392 +647,282 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
         posts: prev.posts.filter((item) => item.id !== targetId),
       };
     });
-    if (editingPostId === targetId) {
-      cancelEdit();
-    }
     setStatusNotice("Post deleted.");
   }
+
+  function handleFeedKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "PageDown" && event.key !== "PageUp") return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT")
+    ) {
+      return;
+    }
+    const articles = Array.from(
+      feedListRef.current?.querySelectorAll<HTMLElement>('article[role="article"]') ?? [],
+    );
+    if (articles.length === 0) return;
+    const currentArticle = target?.closest<HTMLElement>('article[role="article"]');
+    const currentIndex = currentArticle ? articles.indexOf(currentArticle) : -1;
+    if (currentIndex === -1) return;
+
+    const nextIndex =
+      event.key === "PageDown"
+        ? Math.min(articles.length - 1, currentIndex + 1)
+        : Math.max(0, currentIndex - 1);
+    if (nextIndex !== currentIndex) {
+      event.preventDefault();
+      articles[nextIndex]?.focus();
+    }
+  }
+
+  const showRightRail = !mine && joinedGroups.length > 0;
+  const currentAuthorName = user?.name ?? session.user.name;
 
   return (
     <div className="community-page">
       <Navigation />
       <main className="community-main community-feed">
-        <CommunitySubNav />
+        <div
+          className={`community-feed__shell${showRightRail ? " community-feed__shell--with-rail" : ""}`}
+        >
+          <div className="community-feed__column" ref={topRef}>
+            <CommunitySubNav />
 
-        <header className="community-feed__header">
-          <h1>{mine ? "My posts" : "Community feed"}</h1>
-          <p className="community-feed__subtitle">
-            {mine
-              ? "Posts you have shared in the general feed and across your groups."
-              : "Share updates, tips, and neighborhood discussions with everyone."}
-          </p>
-        </header>
-
-        {!mine && (
-          <section
-            className="community-feed__composer"
-            aria-labelledby="compose-post-heading"
-          >
-            <h2 id="compose-post-heading">Create a post</h2>
-            <form className="community-feed__form" onSubmit={(event) => void handlePublish(event)}>
-              <div className="community-feed__field">
-                <label htmlFor={titleInputId}>Title (optional)</label>
-                <input
-                  id={titleInputId}
-                  type="text"
-                  value={composerTitle}
-                  onChange={(event) => setComposerTitle(event.target.value)}
-                  placeholder="Give your post a short headline"
-                  disabled={publishing}
-                />
-              </div>
-
-              <div className="community-feed__field">
-                <label htmlFor={bodyInputId}>Post body</label>
-                <textarea
-                  id={bodyInputId}
-                  rows={4}
-                  required
-                  value={composerBody}
-                  onChange={(event) => setComposerBody(event.target.value)}
-                  placeholder="What would you like to share with the community?"
-                  disabled={publishing || imageComposer.uploading}
-                />
-              </div>
-
-              <PostImagePicker
-                inputId={composerPhotosId}
-                items={imageComposer.items}
-                onAddFiles={imageComposer.addFiles}
-                onRemoveItem={imageComposer.removeItem}
-                onRetryItem={
-                  imageComposer.failedPostId
-                    ? (id) => void handleRetryComposerImages(id)
-                    : undefined
-                }
-                onRetryAll={
-                  imageComposer.failedPostId
-                    ? () => void handleRetryComposerImages()
-                    : undefined
-                }
-                validationErrors={imageComposer.validationErrors}
-                disabled={publishing || imageComposer.uploading}
-              />
-
-              {imageComposer.failedPostId &&
-                imageComposer.items.some((item) => item.status === "error") && (
-                  <div className="community-alert" role="alert">
-                    <span>
-                      {(() => {
-                        const failedCount = imageComposer.items.filter(
-                          (item) => item.status === "error",
-                        ).length;
-                        return `Post published; ${failedCount} ${failedCount === 1 ? "photo" : "photos"} failed to upload.`;
-                      })()}
-                    </span>
-                    <div className="community-feed__partial-actions">
-                      <Link
-                        className="community-btn"
-                        to={`/community/posts/${imageComposer.failedPostId}`}
-                      >
-                        Edit post
-                      </Link>
-                      <button
-                        type="button"
-                        className="community-btn"
-                        disabled={imageComposer.uploading}
-                        onClick={imageComposer.clearAll}
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-              {composerError && (
-                <div className="community-alert" role="alert">
-                  <span>
-                    {composerError.status === 401
-                      ? "Your session has expired. Please sign in again."
-                      : composerError.message}
-                  </span>
-                  {composerError.status === 401 && (
-                    <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
-                      Sign in
-                    </Link>
-                  )}
-                </div>
+            <header className="community-feed__header">
+              <h1>{mine ? "My posts" : "Community feed"}</h1>
+              {mine && (
+                <p className="community-feed__subtitle">
+                  Posts you have shared in the general feed and across your groups.
+                </p>
               )}
+            </header>
 
-              <div className="community-feed__form-actions">
+            {!mine && (
+              <PostComposerTrigger
+                userName={currentAuthorName}
+                onOpen={() => {
+                  setStatusNotice("");
+                  setComposerOpen(true);
+                }}
+              />
+            )}
+
+            {!mine && pendingNewPostIds.length > 0 && (
+              <div className="community-feed__new-posts-wrap">
                 <button
-                  type="submit"
-                  className="community-btn community-btn--primary"
-                  disabled={publishing || imageComposer.uploading}
+                  type="button"
+                  className="community-feed__new-posts-pill"
+                  disabled={loadingNewPosts}
+                  onClick={() => void handleApplyNewPosts()}
                 >
-                  {publishing || imageComposer.uploading ? "Publishing…" : "Publish post"}
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <line x1="12" y1="19" x2="12" y2="5" />
+                    <polyline points="5 12 12 5 19 12" />
+                  </svg>
+                  <span>
+                    {loadingNewPosts
+                      ? "Loading new posts…"
+                      : pendingNewPostIds.length === 1
+                        ? "1 new post"
+                        : `${pendingNewPostIds.length} new posts`}
+                  </span>
                 </button>
               </div>
-            </form>
-          </section>
-        )}
+            )}
 
-        {statusNotice && (
-          <p className="community-notice" role="status">
-            {statusNotice}
-          </p>
-        )}
+            {newPostsError && (
+              <div className="community-alert" role="alert">
+                <span>
+                  {newPostsError.status === 401
+                    ? "Your session has expired. Please sign in again."
+                    : newPostsError.message}
+                </span>
+                {newPostsError.status === 401 ? (
+                  <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
+                    Sign in
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="community-btn"
+                    onClick={() => void handleApplyNewPosts()}
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
 
-        {loadError && (
-          <div className="community-alert" role="alert">
-            <span>
-              {loadErrorStatus === 401
-                ? "Your session has expired. Please sign in again."
-                : loadError}
-            </span>
-            {loadErrorStatus === 401 ? (
-              <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
-                Sign in
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className="community-btn"
-                onClick={() => void handleRetry()}
+            {statusNotice && (
+              <p className="community-notice" role="status">
+                {statusNotice}
+              </p>
+            )}
+
+            {loadError && (
+              <div className="community-alert" role="alert">
+                <span>
+                  {loadErrorStatus === 401
+                    ? "Your session has expired. Please sign in again."
+                    : loadError}
+                </span>
+                {loadErrorStatus === 401 ? (
+                  <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
+                    Sign in
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="community-btn"
+                    onClick={() => void handleRetry()}
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
+
+            {isInitialLoading && (
+              <div aria-busy="true">
+                <p className="visually-hidden" role="status">
+                  Loading posts…
+                </p>
+                <FeedCardSkeleton count={3} />
+              </div>
+            )}
+
+            {!isInitialLoading && !loadError && posts.length === 0 && (
+              <div className="community-empty">
+                <p>
+                  {mine
+                    ? "You have not published any posts yet."
+                    : "No posts in the general feed yet."}
+                </p>
+                {mine && (
+                  <Link className="community-btn community-btn--primary" to="/community">
+                    Go to general feed
+                  </Link>
+                )}
+              </div>
+            )}
+
+            {posts.length > 0 && (
+              <div
+                ref={feedListRef}
+                className="community-feed__list"
+                role="feed"
+                aria-label={mine ? "Your posts" : "Community posts"}
+                aria-busy={isInitialLoading || loadingMore}
+                onKeyDown={handleFeedKeyDown}
               >
-                Retry
-              </button>
+                {posts.map((post, index) => (
+                  <CommunityPostCard
+                    key={post.id}
+                    session={session}
+                    user={user}
+                    post={post}
+                    loginFrom={loginFrom}
+                    posInSet={index + 1}
+                    setSize={nextCursor === null ? posts.length : -1}
+                    showOriginBadge={mine}
+                    canComment={
+                      !mine || post.group_id === null || myGroupIds.has(post.group_id)
+                    }
+                    onPostUpdated={handlePostUpdated}
+                    onPostReactionsChange={updatePostReactionsInFeed}
+                    onPostImagesChange={updatePostImagesInFeed}
+                    onRequestDeletePost={setDeletingPost}
+                    onCommentCreated={handleCommentCreated}
+                    onStatusNotice={setStatusNotice}
+                  />
+                ))}
+              </div>
             )}
-          </div>
-        )}
 
-        {isInitialLoading && (
-          <p className="community-feed__status" role="status">
-            Loading posts…
-          </p>
-        )}
+            {loadingMore && <FeedCardSkeleton count={2} />}
 
-        {!isInitialLoading && !loadError && posts.length === 0 && (
-          <div className="community-empty">
-            <p>
-              {mine
-                ? "You have not published any posts yet."
-                : "No posts in the general feed yet."}
-            </p>
-            {mine && (
-              <Link className="community-btn community-btn--primary" to="/community">
-                Go to general feed
-              </Link>
+            {loadMoreError && (
+              <div className="community-alert" role="alert">
+                <span>
+                  {loadMoreError.status === 401
+                    ? "Your session has expired. Please sign in again."
+                    : loadMoreError.message}
+                </span>
+                {loadMoreError.status === 401 ? (
+                  <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
+                    Sign in
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="community-btn"
+                    onClick={() => void handleLoadOlder(true)}
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        {posts.length > 0 && (
-          <ol className="community-feed__list" aria-label={mine ? "Your posts" : "Community posts"}>
-            {posts.map((post) => {
-              const isEditing = editingPostId === post.id;
-              const isEdited = post.updated_at !== post.created_at;
-              const editable = canEditPost(user, post);
-              const deletable = canDeletePost(user, post);
-              const editTitleId = `edit-title-${post.id}`;
-              const editBodyId = `edit-body-${post.id}`;
-
-              return (
-                <li key={post.id} className="community-feed__item">
-                  <article className="community-post-card">
-                    <header className="community-post-card__meta">
-                      <span className="community-post-card__author">{post.author.name}</span>
-                      <time
-                        className="community-post-card__date"
-                        dateTime={post.created_at}
-                      >
-                        {formatSocialDate(post.created_at)}
-                      </time>
-                      {isEdited && (
-                        <span className="community-post-card__edited">(edited)</span>
-                      )}
-                      {mine &&
-                        (post.group_id !== null ? (
-                          <Link
-                            className="community-post-card__group-link"
-                            to={`/community/groups/${post.group_id}`}
-                          >
-                            View group
-                          </Link>
-                        ) : (
-                          <span className="community-role-badge">General feed</span>
-                        ))}
-                    </header>
-
-                    {isEditing ? (
-                      <div className="community-post-card__edit-section">
-                        <form
-                          className="community-feed__form community-post-card__edit-form"
-                          onSubmit={(event) => void handleSaveEdit(event, post.id)}
-                        >
-                          <div className="community-feed__field">
-                            <label htmlFor={editTitleId}>Title (optional)</label>
-                            <input
-                              id={editTitleId}
-                              type="text"
-                              value={editTitle}
-                              onChange={(event) => setEditTitle(event.target.value)}
-                              disabled={savingEdit}
-                            />
-                          </div>
-
-                          <div className="community-feed__field">
-                            <label htmlFor={editBodyId}>Post body</label>
-                            <textarea
-                              id={editBodyId}
-                              rows={4}
-                              required
-                              value={editBody}
-                              onChange={(event) => setEditBody(event.target.value)}
-                              disabled={savingEdit}
-                            />
-                          </div>
-
-                          {editError && (
-                            <div className="community-alert" role="alert">
-                              <span>
-                                {editError.status === 401
-                                  ? "Your session has expired. Please sign in again."
-                                  : editError.message}
-                              </span>
-                              {editError.status === 401 && (
-                                <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
-                                  Sign in
-                                </Link>
-                              )}
-                            </div>
-                          )}
-
-                          <div className="community-post-card__edit-actions">
-                            <button
-                              type="submit"
-                              className="community-btn community-btn--primary"
-                              disabled={savingEdit}
-                            >
-                              {savingEdit ? "Saving…" : "Save changes"}
-                            </button>
-                            <button
-                              type="button"
-                              className="community-btn"
-                              onClick={cancelEdit}
-                              disabled={savingEdit}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </form>
-
-                        <PostImagesEditor
-                          session={session}
-                          postId={post.id}
-                          images={post.images}
-                          onImagesChange={(nextImages) =>
-                            updatePostImagesInFeed(post.id, nextImages)
-                          }
-                          disabled={savingEdit}
-                        />
-                      </div>
-                    ) : (
-                      <>
-                        {post.title && (
-                          <h2 className="community-post-card__title">
-                            <Link to={`/community/posts/${post.id}`}>{post.title}</Link>
-                          </h2>
-                        )}
-                        <p className="community-post-card__body">{post.body}</p>
-                        <PostImageGallery images={post.images} variant="feed" />
-                      </>
-                    )}
-
-                    <footer className="community-post-card__footer">
-                      <div className="community-post-card__engagement">
-                        <ReactionBar
-                          session={session}
-                          targetKind="post"
-                          targetId={post.id}
-                          reactions={post.reactions}
-                          myReaction={post.my_reaction}
-                          onReactionsChange={(next) =>
-                            updatePostReactionsInFeed(post.id, next)
-                          }
-                        />
-                        <Link
-                          className="community-post-card__comments-link"
-                          to={`/community/posts/${post.id}`}
-                        >
-                          {commentCountLabel(post.comment_count)}
-                        </Link>
-                      </div>
-
-                      <div className="community-post-card__actions">
-                        {editable && !isEditing && (
-                          <button
-                            type="button"
-                            className="community-btn"
-                            onClick={() => startEdit(post)}
-                          >
-                            Edit
-                          </button>
-                        )}
-                        {deletable && (
-                          <button
-                            type="button"
-                            className="community-btn community-btn--danger"
-                            onClick={() => setDeletingPost(post)}
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    </footer>
-                  </article>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-
-        {loadMoreError && (
-          <div className="community-alert" role="alert">
-            <span>
-              {loadMoreError.status === 401
-                ? "Your session has expired. Please sign in again."
-                : loadMoreError.message}
-            </span>
-            {loadMoreError.status === 401 ? (
-              <Link className="community-btn" to="/login" state={{ from: loginFrom }}>
-                Sign in
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className="community-btn"
-                onClick={() => void handleLoadOlder()}
-              >
-                Retry
-              </button>
+            {nextCursor !== null && !isInitialLoading && (
+              <>
+                <div
+                  ref={sentinelRef}
+                  className="community-feed__sentinel"
+                  aria-hidden="true"
+                />
+                <div className="community-feed__pagination">
+                  <button
+                    type="button"
+                    className="community-btn"
+                    disabled={loadingMore}
+                    onClick={() => void handleLoadOlder(true)}
+                  >
+                    {loadingMore ? "Loading more posts…" : "Load more"}
+                  </button>
+                </div>
+              </>
             )}
-          </div>
-        )}
 
-        {nextCursor !== null && !isInitialLoading && (
-          <div className="community-feed__pagination">
-            <button
-              type="button"
-              className="community-btn"
-              disabled={loadingMore}
-              onClick={() => void handleLoadOlder()}
-            >
-              {loadingMore ? "Loading older posts…" : "Load older posts"}
-            </button>
+            <div className="visually-hidden" aria-live="polite" aria-atomic="true">
+              {liveAnnouncement}
+            </div>
           </div>
-        )}
+
+          {showRightRail && (
+            <div className="community-feed__rail">
+              <JoinedGroupsRail groups={joinedGroups} />
+            </div>
+          )}
+        </div>
       </main>
+
+      {!mine && (
+        <PostComposerModal
+          open={composerOpen}
+          session={session}
+          loginFrom={loginFrom}
+          onClose={() => setComposerOpen(false)}
+          onPostCreated={handlePostCreated}
+          onPostImageUploaded={appendImageToPostInFeed}
+          onStatusNotice={setStatusNotice}
+        />
+      )}
 
       {deletingPost && (
         <CommunityConfirmDialog

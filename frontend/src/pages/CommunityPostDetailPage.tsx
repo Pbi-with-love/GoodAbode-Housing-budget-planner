@@ -1,12 +1,14 @@
-import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import CommunityConfirmDialog from "../components/CommunityConfirmDialog";
 import { CommunitySignedOutView, CommunitySubNav } from "../components/CommunityNav";
 import Navigation from "../components/Navigation";
+import OverflowMenu, { type OverflowMenuItem } from "../components/OverflowMenu";
 import PostImageGallery from "../components/PostImageGallery";
 import PostImagesEditor from "../components/PostImagesEditor";
 import ReactionBar, { type ReactionUpdate } from "../components/ReactionBar";
+import UserAvatar from "../components/UserAvatar";
 import {
   canCommentOnPost,
   canDeleteComment,
@@ -120,6 +122,13 @@ export default function CommunityPostDetailPage() {
   const editPostTitleId = useId();
   const editPostBodyId = useId();
   const newCommentId = useId();
+  const commentInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const editPostTitleRef = useRef<HTMLInputElement | null>(null);
+  const postMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const wasEditingPostRef = useRef(false);
+  const editCommentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const commentMenuTriggerRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
+  const prevEditingCommentIdRef = useRef<string | null>(null);
   const hasLoadedMoreCommentsRef = useRef(false);
   const loadedCommentsCountRef = useRef(0);
   const loadMoreCommentsGenRef = useRef(0);
@@ -436,6 +445,27 @@ export default function CommunityPostDetailPage() {
     onEvent: handleRealtimeEvent,
     onRefresh: handleLiveRefresh,
   });
+
+  useEffect(() => {
+    if (editingPost) {
+      wasEditingPostRef.current = true;
+      editPostTitleRef.current?.focus();
+    } else if (wasEditingPostRef.current) {
+      wasEditingPostRef.current = false;
+      postMenuTriggerRef.current?.focus();
+    }
+  }, [editingPost]);
+
+  useEffect(() => {
+    if (editingCommentId) {
+      prevEditingCommentIdRef.current = editingCommentId;
+      editCommentTextareaRef.current?.focus();
+    } else if (prevEditingCommentIdRef.current) {
+      const targetId = prevEditingCommentIdRef.current;
+      prevEditingCommentIdRef.current = null;
+      commentMenuTriggerRefs.current.get(targetId)?.focus();
+    }
+  }, [editingCommentId]);
 
   if (!session) {
     return <CommunitySignedOutView heading="Community post" />;
@@ -843,34 +873,68 @@ export default function CommunityPostDetailPage() {
               <>
                 <article className="community-post-detail__card">
                   <header className="community-post-detail__header">
-                    <h1>{currentPost.title ?? `Post by ${currentPost.author.name}`}</h1>
-                    <div className="community-post-detail__meta">
-                      <span className="community-post-detail__author">
-                        {currentPost.author.name}
-                      </span>
-                      <time
-                        className="community-post-detail__date"
-                        dateTime={currentPost.created_at}
-                      >
-                        {formatSocialDate(currentPost.created_at)}
-                      </time>
-                      {currentPost.updated_at !== currentPost.created_at && (
-                        <span className="community-post-detail__edited">(edited)</span>
-                      )}
-                      {currentPost.group_id && currentGroup && (
-                        <Link
-                          className="community-post-detail__group-link"
-                          to={`/community/groups/${currentGroup.id}`}
-                        >
-                          {currentGroup.name}
-                        </Link>
-                      )}
-                      {currentGroup?.my_role && (
-                        <span className="community-role-badge">
-                          {roleLabel(currentGroup.my_role)}
+                    <div className="community-post-detail__author-row">
+                      <UserAvatar name={currentPost.author.name} size="md" />
+                      <div className="community-post-detail__author-info">
+                        <span className="community-post-detail__author">
+                          {currentPost.author.name}
                         </span>
+                        <div className="community-post-detail__meta">
+                          <time
+                            className="community-post-detail__date"
+                            dateTime={currentPost.created_at}
+                          >
+                            {formatSocialDate(currentPost.created_at)}
+                          </time>
+                          {currentPost.updated_at !== currentPost.created_at && (
+                            <span className="community-post-detail__edited">(edited)</span>
+                          )}
+                          {currentPost.group_id && currentGroup && (
+                            <Link
+                              className="community-post-detail__group-link"
+                              to={`/community/groups/${currentGroup.id}`}
+                            >
+                              {currentGroup.name}
+                            </Link>
+                          )}
+                          {currentGroup?.my_role && (
+                            <span className="community-role-badge">
+                              {roleLabel(currentGroup.my_role)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {!editingPost && (canEditCurrentPost || canDeleteCurrentPost) && (
+                        <OverflowMenu
+                          label="Post actions"
+                          triggerRef={postMenuTriggerRef}
+                          items={[
+                            ...(canEditCurrentPost
+                              ? [
+                                  {
+                                    id: "edit-post",
+                                    label: "Edit post",
+                                    onSelect: startPostEdit,
+                                  } satisfies OverflowMenuItem,
+                                ]
+                              : []),
+                            ...(canDeleteCurrentPost
+                              ? [
+                                  {
+                                    id: "delete-post",
+                                    label: "Delete post",
+                                    destructive: true,
+                                    onSelect: () => setConfirmDeletePostOpen(true),
+                                  } satisfies OverflowMenuItem,
+                                ]
+                              : []),
+                          ]}
+                        />
                       )}
                     </div>
+
+                    <h1>{currentPost.title ?? `Post by ${currentPost.author.name}`}</h1>
                   </header>
 
                   {editingPost ? (
@@ -882,6 +946,7 @@ export default function CommunityPostDetailPage() {
                         <div className="community-post-detail__field">
                           <label htmlFor={editPostTitleId}>Title (optional)</label>
                           <input
+                            ref={editPostTitleRef}
                             id={editPostTitleId}
                             type="text"
                             value={postTitleDraft}
@@ -950,35 +1015,46 @@ export default function CommunityPostDetailPage() {
                       <PostImageGallery images={currentPost.images} variant="detail" />
                       <div className="community-post-detail__footer">
                         <ReactionBar
+                          layout="split"
                           session={session}
                           targetKind="post"
                           targetId={currentPost.id}
                           reactions={currentPost.reactions}
                           myReaction={currentPost.my_reaction}
                           onReactionsChange={handlePostReactionsUpdated}
+                          summaryEnd={
+                            <span className="community-post-detail__comment-meta">
+                              {currentPost.comment_count === 1
+                                ? "1 comment"
+                                : `${currentPost.comment_count} comments`}
+                            </span>
+                          }
+                          actionSlot={
+                            canAddComment ? (
+                              <button
+                                type="button"
+                                className="community-post-detail__action-btn"
+                                onClick={() => commentInputRef.current?.focus()}
+                              >
+                                <svg
+                                  width="16"
+                                  height="16"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  aria-hidden="true"
+                                  focusable="false"
+                                >
+                                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                                </svg>
+                                <span>Comment</span>
+                              </button>
+                            ) : undefined
+                          }
                         />
-                        {(canEditCurrentPost || canDeleteCurrentPost) && (
-                          <div className="community-post-detail__actions">
-                            {canEditCurrentPost && (
-                              <button
-                                type="button"
-                                className="community-btn"
-                                onClick={startPostEdit}
-                              >
-                                Edit post
-                              </button>
-                            )}
-                            {canDeleteCurrentPost && (
-                              <button
-                                type="button"
-                                className="community-btn community-btn--danger"
-                                onClick={() => setConfirmDeletePostOpen(true)}
-                              >
-                                Delete post
-                              </button>
-                            )}
-                          </div>
-                        )}
                       </div>
                     </>
                   )}
@@ -1045,20 +1121,64 @@ export default function CommunityPostDetailPage() {
                         return (
                           <li key={comment.id} className="community-comments__item">
                             <article className="community-comment-card">
-                              <header className="community-comment-card__meta">
-                                <span className="community-comment-card__author">
-                                  {comment.author.name}
-                                </span>
-                                <time
-                                  className="community-comment-card__date"
-                                  dateTime={comment.created_at}
-                                >
-                                  {formatSocialDate(comment.created_at)}
-                                </time>
-                                {isEdited && (
-                                  <span className="community-comment-card__edited">
-                                    (edited)
+                              <header className="community-comment-card__header">
+                                <UserAvatar name={comment.author.name} size="sm" />
+                                <div className="community-comment-card__meta">
+                                  <span className="community-comment-card__author">
+                                    {comment.author.name}
                                   </span>
+                                  <time
+                                    className="community-comment-card__date"
+                                    dateTime={comment.created_at}
+                                  >
+                                    {formatSocialDate(comment.created_at)}
+                                  </time>
+                                  {isEdited && (
+                                    <span className="community-comment-card__edited">
+                                      (edited)
+                                    </span>
+                                  )}
+                                </div>
+                                {!isEditing && (editable || deletable) && (
+                                  <OverflowMenu
+                                    label="Comment actions"
+                                    size="sm"
+                                    triggerRef={{
+                                      get current() {
+                                        return (
+                                          commentMenuTriggerRefs.current.get(comment.id) ?? null
+                                        );
+                                      },
+                                      set current(el: HTMLButtonElement | null) {
+                                        if (el) {
+                                          commentMenuTriggerRefs.current.set(comment.id, el);
+                                        } else {
+                                          commentMenuTriggerRefs.current.delete(comment.id);
+                                        }
+                                      },
+                                    }}
+                                    items={[
+                                      ...(editable
+                                        ? [
+                                            {
+                                              id: "edit-comment",
+                                              label: "Edit",
+                                              onSelect: () => startCommentEdit(comment),
+                                            } satisfies OverflowMenuItem,
+                                          ]
+                                        : []),
+                                      ...(deletable
+                                        ? [
+                                            {
+                                              id: "delete-comment",
+                                              label: "Delete",
+                                              destructive: true,
+                                              onSelect: () => setDeletingComment(comment),
+                                            } satisfies OverflowMenuItem,
+                                          ]
+                                        : []),
+                                    ]}
+                                  />
                                 )}
                               </header>
 
@@ -1074,6 +1194,7 @@ export default function CommunityPostDetailPage() {
                                       Edit comment
                                     </label>
                                     <textarea
+                                      ref={editCommentTextareaRef}
                                       id={editCommentInputId}
                                       rows={3}
                                       required
@@ -1134,28 +1255,6 @@ export default function CommunityPostDetailPage() {
                                         handleCommentReactionsUpdated(comment.id, next)
                                       }
                                     />
-                                    {(editable || deletable) && (
-                                      <div className="community-comment-card__actions">
-                                        {editable && (
-                                          <button
-                                            type="button"
-                                            className="community-btn"
-                                            onClick={() => startCommentEdit(comment)}
-                                          >
-                                            Edit
-                                          </button>
-                                        )}
-                                        {deletable && (
-                                          <button
-                                            type="button"
-                                            className="community-btn community-btn--danger"
-                                            onClick={() => setDeletingComment(comment)}
-                                          >
-                                            Delete
-                                          </button>
-                                        )}
-                                      </div>
-                                    )}
                                   </div>
                                 </>
                               )}
@@ -1212,6 +1311,7 @@ export default function CommunityPostDetailPage() {
                       <div className="community-post-detail__field">
                         <label htmlFor={newCommentId}>Add a comment</label>
                         <textarea
+                          ref={commentInputRef}
                           id={newCommentId}
                           rows={3}
                           required

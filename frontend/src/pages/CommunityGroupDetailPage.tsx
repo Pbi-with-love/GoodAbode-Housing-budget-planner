@@ -1,6 +1,6 @@
 import {
   useCallback,
-  useId,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -14,17 +14,18 @@ import {
   CommunitySignedOutView,
   CommunitySubNav,
 } from "../components/CommunityNav";
+import CommunityPostCard from "../components/CommunityPostCard";
+import FeedCardSkeleton from "../components/FeedCardSkeleton";
 import Navigation from "../components/Navigation";
-import PostImageGallery from "../components/PostImageGallery";
-import PostImagePicker, { usePostImageComposer } from "../components/PostImagePicker";
-import PostImagesEditor from "../components/PostImagesEditor";
-import ReactionBar, { type ReactionUpdate } from "../components/ReactionBar";
+import PostComposerModal, {
+  PostComposerTrigger,
+} from "../components/PostComposerModal";
+import type { ReactionUpdate } from "../components/ReactionBar";
+import UserAvatar from "../components/UserAvatar";
 import type { AuthSession } from "../lib/auth";
 import {
   canDeleteGroup,
-  canDeletePost,
   canEditGroup,
-  canEditPost,
   canLeaveGroup,
   canManageMemberRoles,
   canPostInGroup,
@@ -35,6 +36,7 @@ import {
   socialErrorStatus,
   socialErrorText,
   type PostImage,
+  type SocialComment,
   type SocialGroup,
   type SocialMember,
   type SocialPage,
@@ -46,7 +48,6 @@ import {
   type SocialTarget,
 } from "../realtime/SocialRealtimeContext";
 import {
-  createPost,
   deleteGroup,
   deletePost,
   getGroup,
@@ -58,9 +59,7 @@ import {
   transferGroupOwnership,
   updateGroup,
   updateGroupMemberRole,
-  updatePost,
   type UpdateGroupInput,
-  type UpdatePostInput,
 } from "../services/socialService";
 import "./CommunityGroupDetailPage.css";
 
@@ -86,18 +85,19 @@ function memberCountLabel(count: number): string {
   return count === 1 ? "1 member" : `${count} members`;
 }
 
-function commentCountLabel(count: number): string {
-  return count === 1 ? "1 comment" : `${count} comments`;
-}
-
 function mergeHeadPosts(
   previous: SocialPost[],
   headItems: SocialPost[],
   headNextCursor: string | null,
   hasLoadedOlder: boolean,
-): SocialPost[] {
+): { posts: SocialPost[]; keptOlder: boolean } {
   if (!hasLoadedOlder || headNextCursor === null || headItems.length === 0) {
-    return headItems;
+    return { posts: headItems, keptOlder: false };
+  }
+  const previousIds = new Set(previous.map((item) => item.id));
+  const overlapsPrevious = headItems.some((item) => previousIds.has(item.id));
+  if (!overlapsPrevious) {
+    return { posts: headItems, keptOlder: false };
   }
   const headIds = new Set(headItems.map((item) => item.id));
   const oldestHead = headItems[headItems.length - 1];
@@ -112,7 +112,49 @@ function mergeHeadPosts(
     }
     return item.created_at < oldestHead.created_at;
   });
-  return [...headItems, ...preservedOlder];
+  if (preservedOlder.length === 0) {
+    return { posts: headItems, keptOlder: false };
+  }
+  return { posts: [...headItems, ...preservedOlder], keptOlder: true };
+}
+
+function updateExistingPostsInPlace(
+  previous: SocialPost[],
+  headItems: SocialPost[],
+  pruneDeletedInHeadWindow: boolean,
+  headNextCursor: string | null,
+): SocialPost[] {
+  const byId = new Map(headItems.map((item) => [item.id, item]));
+  const oldestHead = headItems[headItems.length - 1];
+  const oldestTime = oldestHead ? Date.parse(oldestHead.created_at) : NaN;
+
+  return previous
+    .filter((item) => {
+      if (!pruneDeletedInHeadWindow || byId.has(item.id)) return true;
+      if (headNextCursor === null) return false;
+      if (!oldestHead) return true;
+      const itemTime = Date.parse(item.created_at);
+      if (Number.isFinite(itemTime) && Number.isFinite(oldestTime)) {
+        return itemTime < oldestTime || (itemTime === oldestTime && item.id < oldestHead.id);
+      }
+      return item.created_at < oldestHead.created_at;
+    })
+    .map((item) => {
+      const fresh = byId.get(item.id);
+      if (!fresh) return item;
+      return {
+        ...fresh,
+        preview_comments: fresh.preview_comments ?? item.preview_comments,
+      };
+    });
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 export default function CommunityGroupDetailPage() {
@@ -173,22 +215,13 @@ function GroupDetailWorkspace({
     number | null
   >(null);
 
-  const [postTitle, setPostTitle] = useState("");
-  const [postBody, setPostBody] = useState("");
-  const [publishingPost, setPublishingPost] = useState(false);
-  const [postCreateError, setPostCreateError] = useState("");
-  const [postCreateErrorStatus, setPostCreateErrorStatus] = useState<
-    number | null
-  >(null);
-  const imageComposer = usePostImageComposer();
-  const groupComposerPhotosId = useId();
-
-  const [editingPostId, setEditingPostId] = useState<string | null>(null);
-  const [editPostTitle, setEditPostTitle] = useState("");
-  const [editPostBody, setEditPostBody] = useState("");
-  const [savingPost, setSavingPost] = useState(false);
-  const [editPostError, setEditPostError] = useState("");
-  const [editPostErrorStatus, setEditPostErrorStatus] = useState<number | null>(
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [statusNotice, setStatusNotice] = useState("");
+  const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [pendingNewPostIds, setPendingNewPostIds] = useState<string[]>([]);
+  const [loadingNewPosts, setLoadingNewPosts] = useState(false);
+  const [newPostsError, setNewPostsError] = useState("");
+  const [newPostsErrorStatus, setNewPostsErrorStatus] = useState<number | null>(
     null,
   );
 
@@ -210,6 +243,19 @@ function GroupDetailWorkspace({
   const hasLoadedOlderRef = useRef(false);
   const postsTabRef = useRef<HTMLButtonElement>(null);
   const membersTabRef = useRef<HTMLButtonElement>(null);
+  const feedListRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const postsTopRef = useRef<HTMLDivElement | null>(null);
+  const postsRef = useRef<SocialPost[]>([]);
+  const pendingNewPostIdsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    postsRef.current = posts;
+  }, [posts]);
+
+  useEffect(() => {
+    pendingNewPostIdsRef.current = pendingNewPostIds;
+  }, [pendingNewPostIds]);
 
   const targets = useMemo<SocialTarget[]>(
     () => (groupId ? [{ kind: "group", id: groupId }] : []),
@@ -236,6 +282,20 @@ function GroupDetailWorkspace({
         setGroup(null);
         setConfirmState(null);
         setLoading(false);
+        return false;
+      }
+      if (event.resource === "post" && event.action === "deleted") {
+        setPosts((prev) => prev.filter((item) => item.id !== event.id));
+        setPendingNewPostIds((prev) => prev.filter((id) => id !== event.id));
+        return false;
+      }
+      if (event.resource === "post" && event.action === "created") {
+        const alreadyLoaded = postsRef.current.some((item) => item.id === event.id);
+        if (!alreadyLoaded) {
+          setPendingNewPostIds((prev) =>
+            prev.includes(event.id) ? prev : [...prev, event.id],
+          );
+        }
         return false;
       }
       return true;
@@ -268,16 +328,49 @@ function GroupDetailWorkspace({
         if (signal.aborted) return;
         hasLoadedRef.current = true;
         setGroup(groupResult);
-        setPosts((prev) =>
-          mergeHeadPosts(
-            prev,
+        if (reason !== "initial" && postsRef.current.length > 0) {
+          const existingIds = new Set(postsRef.current.map((item) => item.id));
+          const unseenIds = postsResult.items
+            .filter((item) => !existingIds.has(item.id))
+            .map((item) => item.id);
+          if (unseenIds.length > 0) {
+            setPendingNewPostIds((prev) => {
+              const seen = new Set(prev);
+              const merged = [...prev];
+              for (const id of unseenIds) {
+                if (!seen.has(id)) {
+                  seen.add(id);
+                  merged.push(id);
+                }
+              }
+              return merged;
+            });
+          }
+          setPosts((prev) =>
+            updateExistingPostsInPlace(
+              prev,
+              postsResult.items,
+              reason === "resync" || reason === "reconnect",
+              postsResult.next_cursor,
+            ),
+          );
+        } else {
+          const merged = mergeHeadPosts(
+            postsRef.current,
             postsResult.items,
             postsResult.next_cursor,
             hasLoadedOlderRef.current,
-          ),
-        );
-        if (!hasLoadedOlderRef.current || postsResult.next_cursor === null) {
-          setNextCursor(postsResult.next_cursor);
+          );
+          if (!merged.keptOlder) {
+            hasLoadedOlderRef.current = false;
+          }
+          setPosts(merged.posts);
+          if (!merged.keptOlder) {
+            setNextCursor(postsResult.next_cursor);
+          }
+          setPendingNewPostIds([]);
+          setNewPostsError("");
+          setNewPostsErrorStatus(null);
         }
         setMembers(membersResult);
         setNotFound(false);
@@ -325,6 +418,91 @@ function GroupDetailWorkspace({
     onEvent: handleRealtimeEvent,
     onRefresh: handleRefresh,
   });
+
+  const handleLoadOlderPosts = useCallback(
+    async (focusFirstNew = false) => {
+      if (!group || !nextCursor || loadingOlder) return;
+      const previousCount = postsRef.current.length;
+      setLoadingOlder(true);
+      setLoadOlderError("");
+      setLoadOlderErrorStatus(null);
+      try {
+        const older = await listGroupPosts(session, group.id, {
+          before: nextCursor,
+          limit: POSTS_LIMIT,
+        });
+        hasLoadedOlderRef.current = true;
+        const seen = new Set(postsRef.current.map((item) => item.id));
+        const addedCount = older.items.filter((item) => !seen.has(item.id)).length;
+        setPosts((prev) => {
+          const prevSeen = new Set(prev.map((item) => item.id));
+          const unique = older.items.filter((item) => !prevSeen.has(item.id));
+          return [...prev, ...unique];
+        });
+        setNextCursor(older.next_cursor);
+        if (addedCount > 0) {
+          setLiveAnnouncement(
+            addedCount === 1
+              ? "1 more post loaded."
+              : `${addedCount} more posts loaded.`,
+          );
+          if (focusFirstNew) {
+            window.requestAnimationFrame(() => {
+              const articles = feedListRef.current?.querySelectorAll<HTMLElement>(
+                'article[role="article"]',
+              );
+              articles?.[previousCount]?.focus();
+            });
+          }
+        }
+      } catch (err) {
+        setLoadOlderError(socialErrorText(err, "Could not load older posts."));
+        setLoadOlderErrorStatus(socialErrorStatus(err));
+      } finally {
+        setLoadingOlder(false);
+      }
+    },
+    [group, nextCursor, loadingOlder, session],
+  );
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (
+      activeTab !== "posts" ||
+      !sentinel ||
+      !group ||
+      nextCursor === null ||
+      loading ||
+      loadingOlder ||
+      Boolean(loadOlderError) ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (document.visibilityState === "hidden") return;
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void handleLoadOlderPosts(false);
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
+
+    observer.observe(sentinel);
+    return () => {
+      observer.disconnect();
+    };
+  }, [
+    activeTab,
+    group,
+    nextCursor,
+    loading,
+    loadingOlder,
+    loadOlderError,
+    handleLoadOlderPosts,
+  ]);
 
   function renderErrorAlert(
     message: string,
@@ -380,6 +558,77 @@ function GroupDetailWorkspace({
       postsTabRef.current?.focus();
     } else {
       membersTabRef.current?.focus();
+    }
+  }
+
+  function handleFeedKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "PageDown" && event.key !== "PageUp") return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT")
+    ) {
+      return;
+    }
+    const articles = Array.from(
+      feedListRef.current?.querySelectorAll<HTMLElement>('article[role="article"]') ?? [],
+    );
+    if (articles.length === 0) return;
+    const currentArticle = target?.closest<HTMLElement>('article[role="article"]');
+    const currentIndex = currentArticle ? articles.indexOf(currentArticle) : -1;
+    if (currentIndex === -1) return;
+
+    const nextIndex =
+      event.key === "PageDown"
+        ? Math.min(articles.length - 1, currentIndex + 1)
+        : Math.max(0, currentIndex - 1);
+    if (nextIndex !== currentIndex) {
+      event.preventDefault();
+      articles[nextIndex]?.focus();
+    }
+  }
+
+  async function handleApplyNewPosts() {
+    if (!group || loadingNewPosts) return;
+    const acknowledged = new Set(pendingNewPostIdsRef.current);
+    setLoadingNewPosts(true);
+    setNewPostsError("");
+    setNewPostsErrorStatus(null);
+    try {
+      const postsResult = await listGroupPosts(session, group.id, {
+        limit: POSTS_LIMIT,
+      });
+      const fetchedIds = new Set(postsResult.items.map((item) => item.id));
+      let nextKeptOlder = false;
+      setPosts((prev) => {
+        const merged = mergeHeadPosts(
+          prev,
+          postsResult.items,
+          postsResult.next_cursor,
+          hasLoadedOlderRef.current,
+        );
+        nextKeptOlder = merged.keptOlder;
+        return merged.posts;
+      });
+      if (!nextKeptOlder) {
+        hasLoadedOlderRef.current = false;
+        setNextCursor(postsResult.next_cursor);
+      }
+      setPendingNewPostIds((prev) =>
+        prev.filter((id) => !acknowledged.has(id) && !fetchedIds.has(id)),
+      );
+      setLiveAnnouncement("Group feed updated with new posts.");
+      postsTopRef.current?.scrollIntoView?.({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "start",
+      });
+    } catch (err) {
+      setNewPostsError(socialErrorText(err, "Could not load new posts."));
+      setNewPostsErrorStatus(socialErrorStatus(err));
+    } finally {
+      setLoadingNewPosts(false);
     }
   }
 
@@ -484,6 +733,27 @@ function GroupDetailWorkspace({
     }
   }
 
+  function handlePostCreated(created: SocialPost) {
+    setPosts((prev) => [
+      created,
+      ...prev.filter((item) => item.id !== created.id),
+    ]);
+    setPendingNewPostIds((prev) => prev.filter((id) => id !== created.id));
+  }
+
+  function handlePostUpdated(updated: SocialPost) {
+    setPosts((prev) =>
+      prev.map((item) =>
+        item.id === updated.id
+          ? {
+              ...updated,
+              preview_comments: updated.preview_comments ?? item.preview_comments,
+            }
+          : item,
+      ),
+    );
+  }
+
   function handlePostReactionsUpdated(postId: string, next: ReactionUpdate) {
     setPosts((prev) =>
       prev.map((item) =>
@@ -519,132 +789,22 @@ function GroupDetailWorkspace({
     );
   }
 
-  async function handleRetryGroupComposerImages(itemId?: string) {
-    if (!imageComposer.failedPostId) return;
-    const targetPostId = imageComposer.failedPostId;
-    await imageComposer.retryFailed(session, itemId, (uploaded) =>
-      appendImageToGroupPost(targetPostId, uploaded),
+  function handleCommentCreated(postId: string, comment: SocialComment) {
+    setPosts((prev) =>
+      prev.map((item) => {
+        if (item.id !== postId) return item;
+        const existingPreviews = item.preview_comments ?? [];
+        const alreadySeen = existingPreviews.some((c) => c.id === comment.id);
+        const nextPreviews = alreadySeen
+          ? existingPreviews
+          : [...existingPreviews, comment].slice(-2);
+        return {
+          ...item,
+          comment_count: alreadySeen ? item.comment_count : item.comment_count + 1,
+          preview_comments: nextPreviews,
+        };
+      }),
     );
-  }
-
-  async function handlePublishPost(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!group || publishingPost || imageComposer.uploading) return;
-    const trimmedBody = postBody.trim();
-    if (!trimmedBody) {
-      setPostCreateError("Post body is required.");
-      setPostCreateErrorStatus(null);
-      return;
-    }
-    if (imageComposer.failedPostId !== null) {
-      imageComposer.discardFailed();
-    }
-    const shouldUploadQueued = imageComposer.items.some(
-      (item) => item.status === "pending",
-    );
-
-    setPublishingPost(true);
-    setPostCreateError("");
-    setPostCreateErrorStatus(null);
-    try {
-      const created = await createPost(session, {
-        title: postTitle.trim() || null,
-        body: trimmedBody,
-        group_id: group.id,
-      });
-      setPostTitle("");
-      setPostBody("");
-      setPosts((prev) => [
-        created,
-        ...prev.filter((item) => item.id !== created.id),
-      ]);
-      if (shouldUploadQueued) {
-        await imageComposer.uploadForPost(session, created.id, (uploaded) =>
-          appendImageToGroupPost(created.id, uploaded),
-        );
-      }
-    } catch (err) {
-      setPostCreateError(socialErrorText(err, "Could not publish post."));
-      setPostCreateErrorStatus(socialErrorStatus(err));
-    } finally {
-      setPublishingPost(false);
-    }
-  }
-
-  function startEditPost(post: SocialPost) {
-    setEditingPostId(post.id);
-    setEditPostTitle(post.title ?? "");
-    setEditPostBody(post.body);
-    setEditPostError("");
-    setEditPostErrorStatus(null);
-  }
-
-  async function handleSavePostEdit(
-    event: FormEvent<HTMLFormElement>,
-    post: SocialPost,
-  ) {
-    event.preventDefault();
-    if (savingPost) return;
-    const trimmedBody = editPostBody.trim();
-    if (!trimmedBody) {
-      setEditPostError("Post body is required.");
-      setEditPostErrorStatus(null);
-      return;
-    }
-    const nextTitle = editPostTitle.trim() || null;
-    const patch: UpdatePostInput = {};
-    if (trimmedBody !== post.body) {
-      patch.body = trimmedBody;
-    }
-    if (nextTitle !== (post.title ?? null)) {
-      patch.title = nextTitle;
-    }
-    if (Object.keys(patch).length === 0) {
-      setEditPostError("Make a change before saving.");
-      setEditPostErrorStatus(null);
-      return;
-    }
-
-    setSavingPost(true);
-    setEditPostError("");
-    setEditPostErrorStatus(null);
-    try {
-      const updated = await updatePost(session, post.id, patch);
-      setPosts((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
-      );
-      setEditingPostId(null);
-    } catch (err) {
-      setEditPostError(socialErrorText(err, "Could not update post."));
-      setEditPostErrorStatus(socialErrorStatus(err));
-    } finally {
-      setSavingPost(false);
-    }
-  }
-
-  async function handleLoadOlderPosts() {
-    if (!group || !nextCursor || loadingOlder) return;
-    setLoadingOlder(true);
-    setLoadOlderError("");
-    setLoadOlderErrorStatus(null);
-    try {
-      const older = await listGroupPosts(session, group.id, {
-        before: nextCursor,
-        limit: POSTS_LIMIT,
-      });
-      hasLoadedOlderRef.current = true;
-      setPosts((prev) => {
-        const seen = new Set(prev.map((item) => item.id));
-        const unique = older.items.filter((item) => !seen.has(item.id));
-        return [...prev, ...unique];
-      });
-      setNextCursor(older.next_cursor);
-    } catch (err) {
-      setLoadOlderError(socialErrorText(err, "Could not load older posts."));
-      setLoadOlderErrorStatus(socialErrorStatus(err));
-    } finally {
-      setLoadingOlder(false);
-    }
   }
 
   async function handleToggleMemberRole(
@@ -695,9 +855,7 @@ function GroupDetailWorkspace({
       const targetId = confirmState.post.id;
       await deletePost(session, targetId);
       setPosts((prev) => prev.filter((item) => item.id !== targetId));
-      if (editingPostId === targetId) {
-        setEditingPostId(null);
-      }
+      setStatusNotice("Post deleted.");
       return;
     }
     if (confirmState.kind === "remove-member") {
@@ -759,7 +917,7 @@ function GroupDetailWorkspace({
   return (
     <div className="community-page">
       <Navigation />
-      <main className="community-main">
+      <main className="community-main group-detail-main">
         <CommunitySubNav />
 
         <Link className="group-detail__back" to="/community/groups">
@@ -789,7 +947,12 @@ function GroupDetailWorkspace({
               )}
 
             {loading && !group && !loadError && (
-              <p role="status">Loading group…</p>
+              <div aria-busy="true">
+                <p className="visually-hidden" role="status">
+                  Loading group…
+                </p>
+                <FeedCardSkeleton count={2} />
+              </div>
             )}
 
             {group && (
@@ -967,106 +1130,17 @@ function GroupDetailWorkspace({
                     role="tabpanel"
                     aria-labelledby="group-tab-posts"
                     className="group-detail__panel"
+                    ref={postsTopRef}
                   >
                     {canPostInGroup(group.my_role) ? (
-                      <form
-                        className="group-detail__composer"
-                        onSubmit={(event) => void handlePublishPost(event)}
-                        noValidate
-                      >
-                        <h2>New group post</h2>
-                        <div className="group-detail__field">
-                          <label htmlFor="group-post-title">
-                            Title (optional)
-                          </label>
-                          <input
-                            id="group-post-title"
-                            type="text"
-                            value={postTitle}
-                            onChange={(event) =>
-                              setPostTitle(event.target.value)
-                            }
-                            disabled={publishingPost}
-                          />
-                        </div>
-                        <div className="group-detail__field">
-                          <label htmlFor="group-post-body">Post body</label>
-                          <textarea
-                            id="group-post-body"
-                            required
-                            value={postBody}
-                            onChange={(event) =>
-                              setPostBody(event.target.value)
-                            }
-                            disabled={publishingPost || imageComposer.uploading}
-                          />
-                        </div>
-                        <PostImagePicker
-                          inputId={groupComposerPhotosId}
-                          items={imageComposer.items}
-                          onAddFiles={imageComposer.addFiles}
-                          onRemoveItem={imageComposer.removeItem}
-                          onRetryItem={
-                            imageComposer.failedPostId
-                              ? (id) => void handleRetryGroupComposerImages(id)
-                              : undefined
-                          }
-                          onRetryAll={
-                            imageComposer.failedPostId
-                              ? () => void handleRetryGroupComposerImages()
-                              : undefined
-                          }
-                          validationErrors={imageComposer.validationErrors}
-                          disabled={publishingPost || imageComposer.uploading}
-                        />
-                        {imageComposer.failedPostId &&
-                          imageComposer.items.some(
-                            (item) => item.status === "error",
-                          ) && (
-                            <div className="community-alert" role="alert">
-                              <span>
-                                {(() => {
-                                  const failedCount = imageComposer.items.filter(
-                                    (item) => item.status === "error",
-                                  ).length;
-                                  return `Post published; ${failedCount} ${failedCount === 1 ? "photo" : "photos"} failed to upload.`;
-                                })()}
-                              </span>
-                              <div className="group-detail__partial-actions">
-                                <Link
-                                  className="community-btn"
-                                  to={`/community/posts/${imageComposer.failedPostId}`}
-                                >
-                                  Edit post
-                                </Link>
-                                <button
-                                  type="button"
-                                  className="community-btn"
-                                  disabled={imageComposer.uploading}
-                                  onClick={imageComposer.clearAll}
-                                >
-                                  Dismiss
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        {postCreateError &&
-                          renderErrorAlert(
-                            postCreateError,
-                            postCreateErrorStatus,
-                          )}
-                        <div className="group-detail__form-actions">
-                          <button
-                            type="submit"
-                            className="community-btn community-btn--primary"
-                            disabled={publishingPost || imageComposer.uploading}
-                          >
-                            {publishingPost || imageComposer.uploading
-                              ? "Publishing…"
-                              : "Publish post"}
-                          </button>
-                        </div>
-                      </form>
+                      <PostComposerTrigger
+                        userName={session.user.name}
+                        placeholder={`Start a post in ${group.name}…`}
+                        onOpen={() => {
+                          setStatusNotice("");
+                          setComposerOpen(true);
+                        }}
+                      />
                     ) : (
                       <div className="group-detail__join-notice">
                         <p>Join this group to publish posts and comment.</p>
@@ -1081,203 +1155,162 @@ function GroupDetailWorkspace({
                       </div>
                     )}
 
+                    {pendingNewPostIds.length > 0 && (
+                      <div className="group-detail__new-posts-wrap">
+                        <button
+                          type="button"
+                          className="group-detail__new-posts-pill"
+                          disabled={loadingNewPosts}
+                          onClick={() => void handleApplyNewPosts()}
+                        >
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <line x1="12" y1="19" x2="12" y2="5" />
+                            <polyline points="5 12 12 5 19 12" />
+                          </svg>
+                          <span>
+                            {loadingNewPosts
+                              ? "Loading new posts…"
+                              : pendingNewPostIds.length === 1
+                                ? "1 new post"
+                                : `${pendingNewPostIds.length} new posts`}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+
+                    {newPostsError && (
+                      <div role="alert" className="community-alert">
+                        <span>
+                          {newPostsErrorStatus === 401
+                            ? "Your session has expired. Please sign in again."
+                            : newPostsError}
+                        </span>
+                        {newPostsErrorStatus === 401 ? (
+                          <Link className="community-btn" to="/login" state={{ from }}>
+                            Sign in
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            className="community-btn"
+                            onClick={() => void handleApplyNewPosts()}
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {statusNotice && (
+                      <p className="community-notice" role="status">
+                        {statusNotice}
+                      </p>
+                    )}
+
                     {posts.length === 0 ? (
                       <div className="community-empty">
                         <p>No posts in this group yet.</p>
                       </div>
                     ) : (
-                      <ul className="group-posts-list">
-                        {posts.map((post) => {
-                          const isEditing = editingPostId === post.id;
-                          const editable = canEditPost(
-                            session.user,
-                            post,
-                            group.my_role,
-                          );
-                          const deletable = canDeletePost(
-                            session.user,
-                            post,
-                            group.my_role,
-                          );
-                          return (
-                            <li key={post.id}>
-                              <article className="group-post-card">
-                                <div className="group-post-card__header">
-                                  <span className="group-post-card__author">
-                                    {post.author.name}
-                                  </span>
-                                  <span>
-                                    <time dateTime={post.created_at}>
-                                      {formatSocialDate(post.created_at)}
-                                    </time>
-                                    {post.updated_at !== post.created_at &&
-                                      " (edited)"}
-                                  </span>
-                                </div>
-
-                                {isEditing ? (
-                                  <div className="group-post-card__edit-section">
-                                    <form
-                                      className="group-post-card__edit-form"
-                                      onSubmit={(event) =>
-                                        void handleSavePostEdit(event, post)
-                                      }
-                                      noValidate
-                                    >
-                                      <div className="group-detail__field">
-                                        <label
-                                          htmlFor={`edit-post-title-${post.id}`}
-                                        >
-                                          Title (optional)
-                                        </label>
-                                        <input
-                                          id={`edit-post-title-${post.id}`}
-                                          type="text"
-                                          value={editPostTitle}
-                                          onChange={(event) =>
-                                            setEditPostTitle(event.target.value)
-                                          }
-                                          disabled={savingPost}
-                                        />
-                                      </div>
-                                      <div className="group-detail__field">
-                                        <label
-                                          htmlFor={`edit-post-body-${post.id}`}
-                                        >
-                                          Post body
-                                        </label>
-                                        <textarea
-                                          id={`edit-post-body-${post.id}`}
-                                          required
-                                          value={editPostBody}
-                                          onChange={(event) =>
-                                            setEditPostBody(event.target.value)
-                                          }
-                                          disabled={savingPost}
-                                        />
-                                      </div>
-                                      {editPostError &&
-                                        renderErrorAlert(
-                                          editPostError,
-                                          editPostErrorStatus,
-                                        )}
-                                      <div className="group-detail__form-actions">
-                                        <button
-                                          type="submit"
-                                          className="community-btn community-btn--primary"
-                                          disabled={savingPost}
-                                        >
-                                          {savingPost
-                                            ? "Saving…"
-                                            : "Save changes"}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="community-btn"
-                                          disabled={savingPost}
-                                          onClick={() => {
-                                            setEditingPostId(null);
-                                            setEditPostError("");
-                                            setEditPostErrorStatus(null);
-                                          }}
-                                        >
-                                          Cancel
-                                        </button>
-                                      </div>
-                                    </form>
-                                    <PostImagesEditor
-                                      session={session}
-                                      postId={post.id}
-                                      images={post.images}
-                                      onImagesChange={(nextImages) =>
-                                        updateGroupPostImages(post.id, nextImages)
-                                      }
-                                      disabled={savingPost}
-                                    />
-                                  </div>
-                                ) : (
-                                  <>
-                                    {post.title && (
-                                      <h3 className="group-post-card__title">
-                                        {post.title}
-                                      </h3>
-                                    )}
-                                    <p className="group-post-card__body">
-                                      {post.body}
-                                    </p>
-                                    <PostImageGallery
-                                      images={post.images}
-                                      variant="feed"
-                                    />
-                                  </>
-                                )}
-
-                                <div className="group-post-card__footer">
-                                  <div className="group-post-card__engagement">
-                                    <ReactionBar
-                                      session={session}
-                                      targetKind="post"
-                                      targetId={post.id}
-                                      reactions={post.reactions}
-                                      myReaction={post.my_reaction}
-                                      onReactionsChange={(next) =>
-                                        handlePostReactionsUpdated(post.id, next)
-                                      }
-                                    />
-                                    <Link to={`/community/posts/${post.id}`}>
-                                      {commentCountLabel(post.comment_count)}
-                                    </Link>
-                                  </div>
-                                  <div className="group-post-card__actions">
-                                    {editable && !isEditing && (
-                                      <button
-                                        type="button"
-                                        className="community-btn"
-                                        onClick={() => startEditPost(post)}
-                                      >
-                                        Edit
-                                      </button>
-                                    )}
-                                    {deletable && (
-                                      <button
-                                        type="button"
-                                        className="community-btn community-btn--danger"
-                                        onClick={() =>
-                                          setConfirmState({
-                                            kind: "delete-post",
-                                            post,
-                                          })
-                                        }
-                                      >
-                                        Delete
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              </article>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-
-                    {loadOlderError &&
-                      renderErrorAlert(loadOlderError, loadOlderErrorStatus)}
-
-                    {nextCursor !== null && (
-                      <div className="group-detail__load-more">
-                        <button
-                          type="button"
-                          className="community-btn"
-                          disabled={loadingOlder}
-                          onClick={() => void handleLoadOlderPosts()}
-                        >
-                          {loadingOlder
-                            ? "Loading older posts…"
-                            : "Load older posts"}
-                        </button>
+                      <div
+                        ref={feedListRef}
+                        className="group-posts-list"
+                        role="feed"
+                        aria-label={`${group.name} posts`}
+                        aria-busy={loading || loadingOlder}
+                        onKeyDown={handleFeedKeyDown}
+                      >
+                        {posts.map((post, index) => (
+                          <CommunityPostCard
+                            key={post.id}
+                            session={session}
+                            user={session.user}
+                            post={post}
+                            loginFrom={from}
+                            posInSet={index + 1}
+                            setSize={nextCursor === null ? posts.length : -1}
+                            myGroupRole={group.my_role}
+                            canComment={canPostInGroup(group.my_role)}
+                            titleHeadingLevel="h3"
+                            onPostUpdated={handlePostUpdated}
+                            onPostReactionsChange={handlePostReactionsUpdated}
+                            onPostImagesChange={updateGroupPostImages}
+                            onRequestDeletePost={(targetPost) =>
+                              setConfirmState({
+                                kind: "delete-post",
+                                post: targetPost,
+                              })
+                            }
+                            onCommentCreated={handleCommentCreated}
+                            onStatusNotice={setStatusNotice}
+                          />
+                        ))}
                       </div>
                     )}
+
+                    {loadingOlder && <FeedCardSkeleton count={2} />}
+
+                    {loadOlderError && (
+                      <div role="alert" className="community-alert">
+                        <span>
+                          {loadOlderErrorStatus === 401
+                            ? "Your session has expired. Please sign in again."
+                            : loadOlderError}
+                        </span>
+                        {loadOlderErrorStatus === 401 ? (
+                          <Link className="community-btn" to="/login" state={{ from }}>
+                            Sign in
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            className="community-btn"
+                            onClick={() => void handleLoadOlderPosts(true)}
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {nextCursor !== null && (
+                      <>
+                        <div
+                          ref={sentinelRef}
+                          className="group-detail__sentinel"
+                          aria-hidden="true"
+                        />
+                        <div className="group-detail__load-more">
+                          <button
+                            type="button"
+                            className="community-btn"
+                            disabled={loadingOlder}
+                            onClick={() => void handleLoadOlderPosts(true)}
+                          >
+                            {loadingOlder ? "Loading more posts…" : "Load more"}
+                          </button>
+                        </div>
+                      </>
+                    )}
+
+                    <div
+                      className="visually-hidden"
+                      aria-live="polite"
+                      aria-atomic="true"
+                    >
+                      {liveAnnouncement}
+                    </div>
                   </section>
                 )}
 
@@ -1331,24 +1364,27 @@ function GroupDetailWorkspace({
                                 key={member.user_id}
                                 className="group-member-row"
                               >
-                                <div className="group-member-row__info">
-                                  <div className="group-member-row__name">
-                                    <span>
-                                      {member.name}
-                                      {isSelf && (
-                                        <span className="group-member-row__you">
-                                          {" "}
-                                          (You)
-                                        </span>
-                                      )}
-                                    </span>
-                                    <span className="community-role-badge">
-                                      {roleLabel(member.role)}
+                                <div className="group-member-row__identity">
+                                  <UserAvatar name={member.name} size="md" />
+                                  <div className="group-member-row__info">
+                                    <div className="group-member-row__name">
+                                      <span>
+                                        {member.name}
+                                        {isSelf && (
+                                          <span className="group-member-row__you">
+                                            {" "}
+                                            (You)
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span className="community-role-badge">
+                                        {roleLabel(member.role)}
+                                      </span>
+                                    </div>
+                                    <span className="group-member-row__joined">
+                                      Joined {formatSocialDate(member.joined_at)}
                                     </span>
                                   </div>
-                                  <span className="group-member-row__joined">
-                                    Joined {formatSocialDate(member.joined_at)}
-                                  </span>
                                 </div>
 
                                 {(showRoleToggle ||
@@ -1453,6 +1489,20 @@ function GroupDetailWorkspace({
               </>
             )}
           </>
+        )}
+
+        {group && canPostInGroup(group.my_role) && (
+          <PostComposerModal
+            open={composerOpen}
+            session={session}
+            groupId={group.id}
+            heading="New group post"
+            loginFrom={from}
+            onClose={() => setComposerOpen(false)}
+            onPostCreated={handlePostCreated}
+            onPostImageUploaded={appendImageToGroupPost}
+            onStatusNotice={setStatusNotice}
+          />
         )}
 
         {confirmState && group && (

@@ -34,6 +34,8 @@ vi.mock("../services/socialService", () => ({
   removeGroupMember: vi.fn(),
   transferGroupOwnership: vi.fn(),
   listGroupPosts: vi.fn(),
+  listPostComments: vi.fn(),
+  createComment: vi.fn(),
   createPost: vi.fn(),
   updatePost: vi.fn(),
   deletePost: vi.fn(),
@@ -210,6 +212,20 @@ beforeEach(() => {
       patch.description !== undefined ? patch.description : baseGroup.description,
   }));
   vi.mocked(socialService.deleteGroup).mockResolvedValue(undefined);
+  vi.mocked(socialService.listPostComments).mockResolvedValue({
+    items: [],
+    next_cursor: null,
+  });
+  vi.mocked(socialService.createComment).mockResolvedValue({
+    id: "c-group-new",
+    post_id: "p1",
+    author: { id: "u1", name: "Alice" },
+    body: "See you at the gate!",
+    reactions: {},
+    my_reaction: null,
+    created_at: "2026-10-05T10:15:00Z",
+    updated_at: "2026-10-05T10:15:00Z",
+  });
   vi.mocked(socialService.createPost).mockResolvedValue({
     id: "p-new",
     group_id: "g1",
@@ -270,7 +286,7 @@ describe("CommunityGroupDetailPage", () => {
       screen.getByText("Join this group to publish posts and comment."),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Publish post" }),
+      screen.queryByRole("button", { name: /Start a post/i }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Edit group" }),
@@ -283,7 +299,7 @@ describe("CommunityGroupDetailPage", () => {
       expect(socialService.joinGroup).toHaveBeenCalledWith(session, "g1"),
     );
     expect(
-      await screen.findByRole("button", { name: "Publish post" }),
+      await screen.findByRole("button", { name: /Start a post/i }),
     ).toBeInTheDocument();
   });
 
@@ -389,13 +405,15 @@ describe("CommunityGroupDetailPage", () => {
       screen.getByRole("link", { name: "2 comments" }),
     ).toHaveAttribute("href", "/community/posts/p1");
 
-    // Publish new post
-    await user.type(screen.getByLabelText("Title (optional)"), "New trail");
+    // Publish new post via composer modal
+    await user.click(screen.getByRole("button", { name: /Start a post/i }));
+    const composerDialog = screen.getByRole("dialog", { name: "New group post" });
+    await user.type(within(composerDialog).getByLabelText("Title (optional)"), "New trail");
     await user.type(
-      screen.getByLabelText("Post body"),
+      within(composerDialog).getByLabelText("Post body"),
       "Let us try Pine Ridge.",
     );
-    await user.click(screen.getByRole("button", { name: "Publish post" }));
+    await user.click(within(composerDialog).getByRole("button", { name: "Publish post" }));
     await waitFor(() =>
       expect(socialService.createPost).toHaveBeenCalledWith(session, {
         title: "New trail",
@@ -407,11 +425,12 @@ describe("CommunityGroupDetailPage", () => {
       await screen.findByText("Let us try Pine Ridge."),
     ).toBeInTheDocument();
 
-    // Edit own post inline
+    // Edit own post inline via overflow menu
     const ownPostCard = screen
       .getByText("Meet at 8am at the north gate.")
       .closest("article")!;
-    await user.click(within(ownPostCard).getByRole("button", { name: "Edit" }));
+    await user.click(within(ownPostCard).getByRole("button", { name: "Post actions" }));
+    await user.click(within(ownPostCard).getByRole("menuitem", { name: "Edit" }));
     const editBody = within(ownPostCard).getByLabelText("Post body");
     await user.clear(editBody);
     await user.type(editBody, "Meet at 9am instead.");
@@ -427,15 +446,16 @@ describe("CommunityGroupDetailPage", () => {
       await screen.findByText("Meet at 9am instead."),
     ).toBeInTheDocument();
 
-    // Owner can delete another member's post (but cannot edit it)
+    // Owner can delete another member's post via overflow menu (but cannot edit it)
     const otherPostCard = screen
       .getByText("Bringing extra water bottles.")
       .closest("article")!;
+    await user.click(within(otherPostCard).getByRole("button", { name: "Post actions" }));
     expect(
-      within(otherPostCard).queryByRole("button", { name: "Edit" }),
+      within(otherPostCard).queryByRole("menuitem", { name: "Edit" }),
     ).not.toBeInTheDocument();
     await user.click(
-      within(otherPostCard).getByRole("button", { name: "Delete" }),
+      within(otherPostCard).getByRole("menuitem", { name: "Delete" }),
     );
     const deleteDialog = screen.getByRole("dialog", { name: "Delete post?" });
     await user.click(
@@ -445,8 +465,8 @@ describe("CommunityGroupDetailPage", () => {
       expect(socialService.deletePost).toHaveBeenCalledWith(session, "p2"),
     );
 
-    // Load older posts with deduplication & plain text rendering
-    await user.click(screen.getByRole("button", { name: "Load older posts" }));
+    // Load older posts via Load more fallback with deduplication & plain text rendering
+    await user.click(screen.getByRole("button", { name: "Load more" }));
     await waitFor(() =>
       expect(socialService.listGroupPosts).toHaveBeenLastCalledWith(
         session,
@@ -458,7 +478,7 @@ describe("CommunityGroupDetailPage", () => {
       await screen.findByText("<script>alert(1)</script>"),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Load older posts" }),
+      screen.queryByRole("button", { name: "Load more" }),
     ).not.toBeInTheDocument();
   });
 

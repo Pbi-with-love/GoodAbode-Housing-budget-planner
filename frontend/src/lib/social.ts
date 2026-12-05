@@ -85,6 +85,7 @@ export type SocialPost = {
   reactions: ReactionCounts;
   my_reaction: ReactionKey | null;
   images: PostImage[];
+  preview_comments?: SocialComment[];
   created_at: string;
   updated_at: string;
 };
@@ -385,9 +386,34 @@ export function isSocialPost(value: unknown): value is SocialPost {
     (value.my_reaction === null || isReactionKey(value.my_reaction)) &&
     Array.isArray(value.images) &&
     value.images.every(isPostImage) &&
+    (value.preview_comments === undefined ||
+      (Array.isArray(value.preview_comments) &&
+        value.preview_comments.every(isSocialComment))) &&
     typeof value.created_at === "string" &&
     typeof value.updated_at === "string"
   );
+}
+
+export function getPostPreviewComments(post: SocialPost): SocialComment[] {
+  return post.preview_comments ?? [];
+}
+
+export function totalReactionCount(reactions: ReactionCounts): number {
+  let total = 0;
+  for (const key of REACTION_KEYS) {
+    total += reactions[key] ?? 0;
+  }
+  return total;
+}
+
+export function authorInitials(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
 }
 
 export function isSocialComment(value: unknown): value is SocialComment {

@@ -368,9 +368,10 @@ describe("CommunityPostDetailPage", () => {
     expect(await screen.findByText("Thanks everyone!")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Comments (3)" })).toBeInTheDocument();
 
-    // Edit own comment
+    // Edit own comment via overflow menu
     const items = screen.getAllByRole("listitem");
-    await user.click(within(items[0]).getByRole("button", { name: "Edit" }));
+    await user.click(within(items[0]).getByRole("button", { name: "Comment actions" }));
+    await user.click(within(items[0]).getByRole("menuitem", { name: "Edit" }));
     const editBox = within(items[0]).getByLabelText("Edit comment");
     await user.clear(editBox);
     await user.type(editBox, "Edited first comment.");
@@ -384,8 +385,9 @@ describe("CommunityPostDetailPage", () => {
     );
     expect(await screen.findByText("Edited first comment.")).toBeInTheDocument();
 
-    // Delete own comment
-    await user.click(within(items[0]).getByRole("button", { name: "Delete" }));
+    // Delete own comment via overflow menu
+    await user.click(within(items[0]).getByRole("button", { name: "Comment actions" }));
+    await user.click(within(items[0]).getByRole("menuitem", { name: "Delete" }));
     const commentDialog = screen.getByRole("dialog", { name: "Delete comment?" });
     await user.click(
       within(commentDialog).getByRole("button", { name: "Delete comment" }),
@@ -397,8 +399,9 @@ describe("CommunityPostDetailPage", () => {
       expect(screen.queryByText("Edited first comment.")).not.toBeInTheDocument(),
     );
 
-    // Edit post
-    await user.click(screen.getByRole("button", { name: "Edit post" }));
+    // Edit post via overflow menu
+    await user.click(screen.getByRole("button", { name: "Post actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit post" }));
     await user.clear(screen.getByLabelText("Title (optional)"));
     await user.type(screen.getByLabelText("Title (optional)"), "Updated Welcome");
     await user.clear(screen.getByLabelText("Post body"));
@@ -414,8 +417,9 @@ describe("CommunityPostDetailPage", () => {
       await screen.findByRole("heading", { name: "Updated Welcome" }),
     ).toBeInTheDocument();
 
-    // Delete post navigates back
-    await user.click(screen.getByRole("button", { name: "Delete post" }));
+    // Delete post via overflow menu navigates back
+    await user.click(screen.getByRole("button", { name: "Post actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete post" }));
     const postDialog = screen.getByRole("dialog", { name: "Delete post?" });
     await user.click(within(postDialog).getByRole("button", { name: "Delete post" }));
     await waitFor(() =>
@@ -427,17 +431,22 @@ describe("CommunityPostDetailPage", () => {
   });
 
   it("enforces permission matrix for platform admin, group admin, and ordinary member", async () => {
+    const user = userEvent.setup();
     // Platform admin can delete others' post and comments, but cannot edit them
     const adminView = renderDetail({ user: platformAdmin });
     await screen.findByRole("heading", { name: generalPost.title! });
-    expect(screen.queryByRole("button", { name: "Edit post" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete post" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Post actions" }));
+    expect(screen.queryByRole("menuitem", { name: "Edit post" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Delete post" })).toBeInTheDocument();
     const adminCommentItems = screen.getAllByRole("listitem");
+    await user.click(
+      within(adminCommentItems[0]).getByRole("button", { name: "Comment actions" }),
+    );
     expect(
-      within(adminCommentItems[0]).queryByRole("button", { name: "Edit" }),
+      within(adminCommentItems[0]).queryByRole("menuitem", { name: "Edit" }),
     ).not.toBeInTheDocument();
     expect(
-      within(adminCommentItems[0]).getByRole("button", { name: "Delete" }),
+      within(adminCommentItems[0]).getByRole("menuitem", { name: "Delete" }),
     ).toBeInTheDocument();
     adminView.unmount();
 
@@ -449,18 +458,25 @@ describe("CommunityPostDetailPage", () => {
     });
     const groupAdminView = renderDetail({ postId: "p2", user: bob });
     await screen.findByRole("heading", { name: groupPost.title! });
-    expect(screen.queryByRole("button", { name: "Edit post" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete post" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Post actions" }));
+    expect(screen.queryByRole("menuitem", { name: "Edit post" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Delete post" })).toBeInTheDocument();
     const groupAdminComments = screen.getAllByRole("listitem");
+    await user.click(
+      within(groupAdminComments[0]).getByRole("button", { name: "Comment actions" }),
+    );
     expect(
-      within(groupAdminComments[0]).getByRole("button", { name: "Delete" }),
+      within(groupAdminComments[0]).getByRole("menuitem", { name: "Delete" }),
     ).toBeInTheDocument();
     expect(
-      within(groupAdminComments[0]).queryByRole("button", { name: "Edit" }),
+      within(groupAdminComments[0]).queryByRole("menuitem", { name: "Edit" }),
     ).not.toBeInTheDocument();
     // Bob is author of comment2 so he can edit it
+    await user.click(
+      within(groupAdminComments[1]).getByRole("button", { name: "Comment actions" }),
+    );
     expect(
-      within(groupAdminComments[1]).getByRole("button", { name: "Edit" }),
+      within(groupAdminComments[1]).getByRole("menuitem", { name: "Edit" }),
     ).toBeInTheDocument();
     groupAdminView.unmount();
 
@@ -471,17 +487,19 @@ describe("CommunityPostDetailPage", () => {
     });
     renderDetail({ postId: "p2", user: bob });
     await screen.findByRole("heading", { name: groupPost.title! });
-    expect(screen.queryByRole("button", { name: "Edit post" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete post" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Post actions" })).not.toBeInTheDocument();
     const memberComments = screen.getAllByRole("listitem");
     expect(
-      within(memberComments[0]).queryByRole("button", { name: "Delete" }),
+      within(memberComments[0]).queryByRole("button", { name: "Comment actions" }),
     ).not.toBeInTheDocument();
+    await user.click(
+      within(memberComments[1]).getByRole("button", { name: "Comment actions" }),
+    );
     expect(
-      within(memberComments[1]).getByRole("button", { name: "Edit" }),
+      within(memberComments[1]).getByRole("menuitem", { name: "Edit" }),
     ).toBeInTheDocument();
     expect(
-      within(memberComments[1]).getByRole("button", { name: "Delete" }),
+      within(memberComments[1]).getByRole("menuitem", { name: "Delete" }),
     ).toBeInTheDocument();
   });
 
@@ -791,7 +809,8 @@ describe("CommunityPostDetailPage", () => {
     );
 
     // Edit post and reorder images
-    await user.click(screen.getByRole("button", { name: "Edit post" }));
+    await user.click(screen.getByRole("button", { name: "Post actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit post" }));
     const moveFirstButtons = screen.getAllByRole("button", { name: "Move first" });
     await user.click(moveFirstButtons[1]);
     await waitFor(() =>
