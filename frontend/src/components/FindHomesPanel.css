@@ -1,0 +1,929 @@
+.find-homes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text);
+}
+
+/* Primary row */
+
+.find-homes__primary {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.1fr) minmax(220px, 1.3fr) minmax(135px, 0.7fr) auto;
+  gap: 12px;
+  align-items: end;
+  min-width: 0;
+}
+
+.find-homes__field {
+  min-width: 0;
+}
+
+.find-homes__location-field {
+  position: relative;
+}
+
+.find-homes__label {
+  display: block;
+  margin: 0 0 6px 0;
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.find-homes__group-label {
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.find-homes__input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.find-homes__input-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.find-homes__currency {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.find-homes__input,
+.find-homes__select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 15px;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__input[type="search"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.find-homes__input--with-icon {
+  padding-left: 38px;
+}
+
+.find-homes__input--with-clear {
+  padding-right: 38px;
+}
+
+.find-homes__input--currency {
+  padding-left: 30px;
+}
+
+.find-homes__input::placeholder {
+  color: var(--text-muted);
+}
+
+.find-homes__input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.find-homes__input:hover:not(:disabled),
+.find-homes__select:hover:not(:disabled) {
+  border-color: var(--text-h);
+}
+
+.find-homes__input:focus-visible,
+.find-homes__select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-homes__select {
+  cursor: pointer;
+}
+
+.find-homes__select:disabled {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.find-homes__select--compact {
+  width: auto;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.find-homes__clear-input {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.find-homes__clear-input:hover {
+  background: var(--surface-subtle);
+  color: var(--text-h);
+}
+
+.find-homes__clear-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Where suggestions listbox */
+
+.find-homes__suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 1000;
+  max-height: 240px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--input-border);
+  border-radius: var(--card-radius);
+  background: var(--panel);
+  box-shadow: var(--card-shadow);
+}
+
+.find-homes__suggestion {
+  padding: 9px 10px;
+  border-radius: 6px;
+  color: var(--text-h);
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.find-homes__suggestion:hover,
+.find-homes__suggestion--active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Primary actions */
+
+.find-homes__primary-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.find-homes__mobile-filters-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__mobile-filters-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--text-h);
+}
+
+.find-homes__mobile-filters-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-homes__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__submit:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.find-homes__submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.find-homes__submit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Secondary row */
+
+.find-homes__secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+/* Bedrooms segmented control */
+
+.find-homes__bedrooms {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.find-homes__bedrooms > legend {
+  float: left;
+  margin-right: 8px;
+  line-height: 36px;
+}
+
+.find-homes__segmented {
+  display: inline-flex;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.find-homes__segmented--full {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+}
+
+.find-homes__segment {
+  position: relative;
+  display: flex;
+  margin: 0;
+  cursor: pointer;
+}
+
+.find-homes__segment + .find-homes__segment {
+  border-left: 1px solid var(--border);
+}
+
+.find-homes__segment span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 40px;
+  height: 34px;
+  padding: 0 11px;
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.find-homes__segment:hover span {
+  background: var(--surface-subtle);
+}
+
+.find-homes__segment--active span {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.find-homes__segment--active:hover span {
+  background: var(--accent-bg);
+}
+
+.find-homes__segment input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* More filters popover */
+
+.find-homes__more {
+  position: relative;
+}
+
+.find-homes__more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__more-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--text-h);
+}
+
+.find-homes__more-btn[aria-expanded="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.find-homes__more-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-homes__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.find-homes__popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 1000;
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--card-radius);
+  background: var(--panel);
+  box-shadow: var(--card-shadow);
+}
+
+.find-homes__popover-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.find-homes__field-hint {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.find-homes__popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.find-homes__popover-reset {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__popover-reset:hover {
+  background: var(--surface-subtle);
+  border-color: var(--text-h);
+}
+
+.find-homes__popover-reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-homes__popover-apply {
+  height: 36px;
+  padding: 0 16px;
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__popover-apply:hover {
+  background: var(--surface-subtle);
+}
+
+.find-homes__popover-apply:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Amenity chips & radius */
+
+.find-homes__amenities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.find-homes__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.find-homes__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__chip:hover {
+  background: var(--surface-subtle);
+  border-color: var(--text-h);
+}
+
+.find-homes__chip[aria-pressed="true"] {
+  padding: 0 11.5px;
+  border: 1.5px solid var(--link);
+  background: var(--link-bg);
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.find-homes__chip[aria-pressed="true"]:hover {
+  border-color: var(--link-hover);
+}
+
+.find-homes__chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-homes__chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.find-homes__chip-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.find-homes__chip[aria-pressed="true"] .find-homes__chip-icon {
+  color: var(--link);
+}
+
+.find-homes__chip-check {
+  color: var(--link);
+  flex-shrink: 0;
+}
+
+.find-homes__radius {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.find-homes__radius label {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Error banner */
+
+.find-homes__error {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* Active applied filters strip */
+
+.find-homes__active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.find-homes__active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.find-homes__active-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-homes__active-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.find-homes__active-chip-remove:hover {
+  background: var(--border);
+  color: var(--text-h);
+}
+
+.find-homes__active-chip-remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-homes__clear-all {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.find-homes__clear-all:hover {
+  background: var(--link-bg);
+  color: var(--link-hover);
+}
+
+.find-homes__clear-all:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Mobile bottom sheet */
+
+.find-homes__sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: var(--hero-overlay);
+}
+
+.find-homes__sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1201;
+  display: flex;
+  flex-direction: column;
+  max-height: 90svh;
+  max-height: 90dvh;
+  border-top: 1px solid var(--input-border);
+  border-radius: 16px 16px 0 0;
+  background: var(--panel);
+}
+
+.find-homes__sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.find-homes__sheet-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.find-homes__sheet-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.find-homes__sheet-clear {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.find-homes__sheet-clear:hover {
+  background: var(--link-bg);
+  color: var(--link-hover);
+}
+
+.find-homes__sheet-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-homes__sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__sheet-close:hover {
+  background: var(--surface-subtle);
+  border-color: var(--input-border);
+}
+
+.find-homes__sheet-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.find-homes__sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.find-homes__sheet-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.find-homes__sheet-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.find-homes__sheet-amenities {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.find-homes__sheet-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.find-homes__sheet-apply {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.find-homes__sheet-apply:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.find-homes__sheet-apply:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Responsive breakpoints */
+
+@media (max-width: 1024px) {
+  .find-homes__primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .find-homes__primary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .find-homes__budget-field,
+  .find-homes__secondary {
+    display: none;
+  }
+
+  .find-homes__primary-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .find-homes__mobile-filters-btn {
+    display: inline-flex;
+  }
+
+  .find-homes__input,
+  .find-homes__select {
+    min-height: 44px;
+  }
+
+  .find-homes__input--with-clear {
+    padding-right: 44px;
+  }
+
+  .find-homes__clear-input {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    right: 0;
+  }
+
+  .find-homes__suggestion {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .find-homes__segment span {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 6px;
+  }
+
+  .find-homes__chip {
+    min-height: 44px;
+    height: auto;
+    padding: 8px 14px;
+  }
+
+  .find-homes__chip[aria-pressed="true"] {
+    padding: 7.5px 13.5px;
+  }
+
+  .find-homes__active-chip {
+    min-height: 44px;
+    padding: 0 2px 0 14px;
+  }
+
+  .find-homes__active-chip-remove {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .find-homes__clear-all {
+    min-height: 44px;
+  }
+}
