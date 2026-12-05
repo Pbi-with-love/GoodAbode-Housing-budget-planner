@@ -9,6 +9,10 @@ type CardImageProps = {
   width?: string | number;
   height?: string | number;
   loading?: "lazy" | "eager";
+  srcSet?: string;
+  sizes?: string;
+  decoding?: "async" | "sync" | "auto";
+  fetchPriority?: "high" | "low" | "auto";
 };
 
 /** Renders the first valid listing image, falling back to a placeholder if missing or broken. */
@@ -20,6 +24,10 @@ export default function CardImage({
   width,
   height,
   loading,
+  srcSet,
+  sizes,
+  decoding,
+  fetchPriority,
 }: CardImageProps) {
   const imageUrl =
     images
@@ -36,10 +44,14 @@ export default function CardImage({
   return (
     <img
       src={imageUrl}
+      srcSet={srcSet}
+      sizes={sizes}
       alt={alt}
       width={width}
       height={height}
       loading={loading}
+      decoding={decoding}
+      fetchPriority={fetchPriority}
       onError={() => setFailedSrc(imageUrl)}
     />
   );
