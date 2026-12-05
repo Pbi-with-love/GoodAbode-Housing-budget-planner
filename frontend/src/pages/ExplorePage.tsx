@@ -148,7 +148,7 @@ function ExplorePage() {
 }
 
 function ExploreContent({ session }: { session: AuthSession | null }) {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [budgetState, setBudgetState] = useState<BudgetState>({ status: "loading" });
   const [comparedIds, setComparedIds] = useState<string[]>([]);
 
@@ -300,6 +300,21 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     [appliedFilters.destinationId],
   );
 
+  // Keep the applied destination in the URL so a reload or a shared link keeps the commute view.
+  useEffect(() => {
+    const id = appliedFilters.destinationId;
+    if ((searchParams.get("destination") ?? "") === id) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set("destination", id);
+        else next.delete("destination");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [appliedFilters.destinationId, searchParams, setSearchParams]);
+
   const effectiveSort: HousingSortOption =
     sortBy === "nearest" && !appliedDestination ? "default" : sortBy;
 
@@ -449,7 +464,14 @@ function ExploreContent({ session }: { session: AuthSession | null }) {
     setDestinationId(nextId);
     if (!nextId) {
       setMaxCommuteMinutes("");
+      if (sortBy === "nearest") setSortBy("default");
     }
+    // The destination only adds commute info and the map pin, so it applies at once instead of waiting for Search.
+    setAppliedFilters((prev) => ({
+      ...prev,
+      destinationId: nextId,
+      maxCommuteMinutes: nextId ? prev.maxCommuteMinutes : "",
+    }));
   }
 
   function togglePreference(category: PlaceCategory) {
