@@ -217,8 +217,8 @@ describe("ExplorePage", () => {
       { ...kalevaHousing, budget_status: "over", over_by: 80 },
     ]);
     renderExplorePage("/explore", session);
-    expect(await screen.findByText("€20.00 below housing budget")).toBeInTheDocument();
-    expect(screen.getByText("€80.00 over housing budget")).toBeInTheDocument();
+    expect(await screen.findByText("€20 below housing budget")).toBeInTheDocument();
+    expect(screen.getByText("€80 over housing budget")).toBeInTheDocument();
     expect(fetchBudget).toHaveBeenCalledWith(session);
     expect(listHousingOptions).toHaveBeenCalledWith(session);
   });
@@ -248,7 +248,7 @@ describe("ExplorePage", () => {
     await user.click(screen.getByRole("button", { name: "Compare selected homes" }));
     const table = screen.getByRole("table");
     expect(within(table).getByRole("columnheader", { name: "Kaleva apartment" })).toBeInTheDocument();
-    expect(within(table).getByRole("row", { name: /Monthly housing total/ })).toHaveTextContent("€680.00");
+    expect(within(table).getByRole("row", { name: /Monthly housing total/ })).toHaveTextContent("€680");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove Kaleva apartment from comparison" }));
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Compare selected homes" })).toBeDisabled();
@@ -274,24 +274,24 @@ describe("ExplorePage", () => {
   it("uses maximum housing cost only as a filter and keeps the saved budget", async () => {
     const user = userEvent.setup();
     renderExplorePage("/explore", session);
-    await screen.findByText("€700.00");
+    await screen.findByText("€700");
     await screen.findByRole("heading", { name: "Hervanta apartment" });
     await user.type(screen.getByRole("spinbutton", { name: "Maximum housing cost" }), "690");
     await user.click(screen.getByRole("button", { name: "Search" }));
     expect(screen.queryByRole("heading", { name: "Kaleva apartment" })).not.toBeInTheDocument();
-    expect(screen.getByText("€700.00")).toBeInTheDocument();
+    expect(screen.getByText("€700")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(screen.getByText("€700.00")).toBeInTheDocument();
+    expect(screen.getByText("€700")).toBeInTheDocument();
   });
 
   it("clears the previous account's budget and comparison after logout", async () => {
     const user = userEvent.setup();
     const context = { session, user: session.user, isAuthenticated: true, login: vi.fn(), register: vi.fn(), logout: vi.fn(), updateProfile: vi.fn() };
     const view = render(<MemoryRouter><AuthContext.Provider value={context}><ExplorePage /></AuthContext.Provider></MemoryRouter>);
-    await screen.findByText("€700.00");
+    await screen.findByText("€700");
     await user.click(await screen.findByRole("checkbox", { name: "Compare Hervanta apartment" }));
     view.rerender(<MemoryRouter><AuthContext.Provider value={{ ...context, session: null, user: null, isAuthenticated: false }}><ExplorePage /></AuthContext.Provider></MemoryRouter>);
-    expect(screen.queryByText("€700.00")).not.toBeInTheDocument();
+    expect(screen.queryByText("€700")).not.toBeInTheDocument();
     expect(screen.queryByText("1 of 3 homes selected")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in to set a budget" })).toBeInTheDocument();
     await screen.findByRole("heading", { name: "Hervanta apartment" });

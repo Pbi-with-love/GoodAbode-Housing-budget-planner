@@ -220,18 +220,18 @@ describe("HomePage", () => {
     expect(bestValueHeading).toBeInTheDocument();
 
     // Cards should show cost per m² in the facts line
-    expect(await screen.findByText(/€10\.00\/m²/)).toBeInTheDocument();
-    expect(screen.getByText(/€20\.00\/m²/)).toBeInTheDocument();
-    expect(screen.getByText(/€30\.00\/m²/)).toBeInTheDocument();
+    expect(await screen.findByText(/€10\/m²/)).toBeInTheDocument();
+    expect(screen.getByText(/€20\/m²/)).toBeInTheDocument();
+    expect(screen.getByText(/€30\/m²/)).toBeInTheDocument();
 
     // Verify ordering: find all facts lines in the Best value section
     const allFacts = screen.getAllByText(/\/m²/);
     // The best-value section facts should appear in ascending cost-per-m² order
     const factsText = allFacts.map((el) => el.textContent);
     const bestValueFacts = factsText.filter((t) => t?.includes("€") && t?.includes("/m²"));
-    expect(bestValueFacts[0]).toContain("€10.00/m²");
-    expect(bestValueFacts[1]).toContain("€20.00/m²");
-    expect(bestValueFacts[2]).toContain("€30.00/m²");
+    expect(bestValueFacts[0]).toContain("€10/m²");
+    expect(bestValueFacts[1]).toContain("€20/m²");
+    expect(bestValueFacts[2]).toContain("€30/m²");
   });
 
   it("hides 'Best value' section when no housing options exist", async () => {

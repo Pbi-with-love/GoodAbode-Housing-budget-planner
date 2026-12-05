@@ -434,8 +434,13 @@ export default function LandlordListingCard({
           </p>
 
           <p className="landlord-card__facts">
-            {option.bedrooms} bd · {option.bathrooms} ba · {option.size_m2} m² ·{" "}
-            {housingTypeLabel(option.housing_type)}
+            {[
+              option.bedrooms === 0 ? "Studio" : `${option.bedrooms} bd`,
+              `${option.bathrooms} ba`,
+              `${option.size_m2} m²`,
+              // A studio's type would just repeat "Studio".
+              ...(option.bedrooms === 0 && option.housing_type === "studio" ? [] : [housingTypeLabel(option.housing_type)]),
+            ].join(" · ")}
           </p>
 
           {dateParts.length > 0 && (

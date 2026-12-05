@@ -531,9 +531,12 @@ export function readErrorMessage(value: unknown): string {
   return "That did not work. Please try again.";
 }
 
-/** Formats a euro amount with two decimals and the euro sign. */
+const EURO_WHOLE = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const EURO_CENTS = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", minimumFractionDigits: 2 });
+
+/** Formats euros with a thousands separator; cents only when the amount has them (€1,115, €14.50). */
 export function money(value: number): string {
-  return `€${value.toFixed(2)}`;
+  return (Number.isInteger(value) ? EURO_WHOLE : EURO_CENTS).format(value);
 }
 
 /** Human-readable label for a housing type value. */

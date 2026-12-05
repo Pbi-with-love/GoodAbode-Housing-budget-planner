@@ -46,7 +46,7 @@ const baseOption: HousingOption = {
 describe("HomeHousingCard", () => {
   it("renders total formatted with money()", () => {
     render(<HomeHousingCard option={baseOption} onExplore={() => {}} />);
-    expect(screen.getByText("€680.00")).toBeInTheDocument();
+    expect(screen.getByText("€680")).toBeInTheDocument();
     expect(screen.getByText("/ month")).toBeInTheDocument();
   });
 
@@ -123,7 +123,7 @@ describe("HomeHousingCard", () => {
 
   it("renders green budget status with remaining for within", () => {
     render(<HomeHousingCard option={baseOption} onExplore={() => {}} />);
-    const budgetEl = screen.getByText(/€220\.00 left/);
+    const budgetEl = screen.getByText(/€220 left/);
     expect(budgetEl.className).toContain("card__budget--within");
   });
 
@@ -135,7 +135,7 @@ describe("HomeHousingCard", () => {
       over_by: 50,
     };
     render(<HomeHousingCard option={overOption} onExplore={() => {}} />);
-    const budgetEl = screen.getByText(/€50\.00 over/);
+    const budgetEl = screen.getByText(/€50 over/);
     expect(budgetEl.className).toContain("card__budget--over");
   });
 

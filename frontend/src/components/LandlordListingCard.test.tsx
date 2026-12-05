@@ -143,10 +143,10 @@ describe("LandlordListingCard", () => {
     expect(coverImg).toHaveAttribute("loading", "lazy");
     expect(screen.getByLabelText("2 photos")).toHaveTextContent("2");
 
-    expect(screen.getByText("€685.00 / month")).toBeInTheDocument();
+    expect(screen.getByText("€685 / month")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Rent €585.00 · Utilities €60.00 · Internet €40.00",
+        "Rent €585 · Utilities €60 · Internet €40",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Insinöörinkatu 23, Tampere")).toBeInTheDocument();
@@ -156,6 +156,12 @@ describe("LandlordListingCard", () => {
     expect(
       screen.getByText("Available from 1 Jan 2027 · Live since 3 Dec 2026"),
     ).toBeInTheDocument();
+  });
+
+  it("labels zero-bedroom homes as Studio without repeating the studio type", () => {
+    renderCard({ option: { ...baseListing, bedrooms: 0, bathrooms: 1, size_m2: 28, housing_type: "studio", total: 1115 } });
+    expect(screen.getByText("Studio · 1 ba · 28 m²")).toBeInTheDocument();
+    expect(screen.getByText("€1,115 / month")).toBeInTheDocument();
   });
 
   it("renders Last edited instead of Live since for drafts and handles missing address", () => {
