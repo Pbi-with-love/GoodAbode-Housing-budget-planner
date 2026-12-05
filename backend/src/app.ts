@@ -1,3 +1,7 @@
+import { publishSocial, socialRealtimeStatusRouter } from './modules/social/realtime.js';
+import { createGroupsRouter } from './modules/social/groups.js';
+import { createPostsRouter } from './modules/social/posts.routes.js';
+import { createInteractionsRouter } from './modules/social/interactions.routes.js';
 import { DestinationSearch } from './modules/destination/destination-search.js';
 import { MessagingRepository } from './modules/messaging/messaging.repository.js';
 import { MessagingService } from './modules/messaging/messaging.service.js';
@@ -90,6 +94,7 @@ const healthController = new HealthController(sql);
 
 // --- Routes ---
 app.use(createHealthRouter(healthController));
+app.use(socialRealtimeStatusRouter(authenticate));
 app.use(createDestinationRouter(destinationController, optionalAuth));
 app.use(createAuthRouter(authController, authenticate));
 app.use(createLocationRouter(locationController, authenticate));
@@ -100,7 +105,10 @@ app.use(createCollectionsRouter(collectionsController, authenticate));
 app.use(createAmenitiesRouter(amenitiesController, authenticate));
 app.use(createUserRouter(userController, authenticate, optionalAuth));
 
-app.use(createMessagingRouter(new MessagingService(new MessagingRepository(sql), housingService), authenticate));
+app.use(createPostsRouter(sql, authenticate, publishSocial, storage));
+app.use(createInteractionsRouter(sql, authenticate, publishSocial, storage));
+app.use(createGroupsRouter(sql, authenticate, publishSocial, storage));
+app.use(createMessagingRouter(new MessagingService(new MessagingRepository(sql), housingService, publishSocial), authenticate));
 
 // --- Assistant (additive: owns /api/assistant/* only) ---
 const assistantModels = createAssistantModels(config);

@@ -29,8 +29,8 @@ ENV HOST=0.0.0.0
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
-# Bundled demo photos; uploads are written to the same directory at runtime.
-COPY media ./media
+# Bundled demo photos. compose mounts a volume here (MEDIA_ROOT); Docker seeds an empty volume from this path.
+COPY media /srv/media
 # FAQ files for the assistant; read at runtime from /app/knowledge (see modules/assistant/index.ts).
 COPY knowledge ./knowledge
 

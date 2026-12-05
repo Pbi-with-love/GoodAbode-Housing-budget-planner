@@ -1,4 +1,5 @@
-import { StartConversation, SendMessage, ReadMessage } from './modules/messaging/messaging.schema.js';
+import { SendMessage, ReadMessage } from './modules/messaging/messaging.schema.js';
+import { registerSocialOpenApi } from './modules/social/openapi.js';
 import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { LISTING_SORTS } from './modules/housing/housing.schema.js';
@@ -1447,6 +1448,15 @@ const PrivateConversationSchema = z.object({
 });
 const messageSecurity = [{ [bearerAuth.name]: [] }];
 const conversationParams = z.object({ id: z.string().uuid() });
+const recipientId = z.string().uuid();
+const recipientEmail = z.string().email().max(254);
+const inquiryInput = z.union([
+  z.object({ listing_id: z.string().uuid() }).strict(),
+  z.object({ listing_id: z.string().uuid(), recipient_id: recipientId }).strict(),
+  z.object({ listing_id: z.string().uuid(), recipient_email: recipientEmail }).strict(),
+  z.object({ recipient_id: recipientId }).strict(),
+  z.object({ recipient_email: recipientEmail }).strict(),
+]);
 const messageErrors = { 400: err('Invalid input'), 401: err('Sign in required'), 404: err('Conversation or recipient not found'), 503: err('Messaging unavailable') };
 registry.registerPath({ method: 'get', path: '/api/messages/unread-count', tags: ['Messages'], security: messageSecurity,
   responses: { ...messageErrors, 200: { description: 'Total unread incoming messages across all conversations', content: { 'application/json': { schema: z.object({ count: z.number().int().nonnegative() }) } } } },
@@ -1456,9 +1466,9 @@ registry.registerPath({ method: 'get', path: '/api/messages/conversations', tags
   request: { query: userPageQuery }, responses: { ...messageErrors, 200: { description: 'Conversation page', content: { 'application/json': { schema: z.object({ items: z.array(PrivateConversationSchema), total: z.number(), page: z.number(), page_size: z.number() }) } } } },
 });
 registry.registerPath({ method: 'post', path: '/api/messages/conversations', tags: ['Messages'],
-  description: 'Start or reuse a private conversation. Supply one recipient ID or exact registered email. Optional listing must belong to the recipient and be visible to the caller.', security: messageSecurity,
-  request: { body: { required: true, content: { 'application/json': { schema: StartConversation } } } },
-  responses: { ...messageErrors, 201: { description: 'Conversation', content: { 'application/json': { schema: PrivateConversationSchema } } } },
+  description: 'Start or reuse a private conversation. Supply listing_id to contact its visible listing owner, optionally with one matching legacy recipient ID or email; direct conversations require exactly one recipient ID or email.', security: messageSecurity,
+  request: { body: { required: true, content: { 'application/json': { schema: inquiryInput } } } },
+  responses: { ...messageErrors, 400: err('Invalid input, self_inquiry, or recipient_mismatch'), 404: err('Listing is missing or invisible, or recipient was not found'), 409: err('listing_owner_missing: the visible listing has no owner'), 201: { description: 'Conversation', content: { 'application/json': { schema: PrivateConversationSchema } } } },
 });
 registry.registerPath({ method: 'delete', path: '/api/messages/conversations/{id}', tags: ['Messages'], security: messageSecurity,
   description: 'Hide the conversation from the caller inbox only and clear existing unread messages. Other participant history is preserved. A new message restores it to both inboxes.', request: { params: conversationParams },
@@ -1491,6 +1501,7 @@ registry.registerPath({ method: 'get', path: '/api/destinations/search', tags: [
 
 // ─── Generate document ──────────────────────────────────────────────────────
 
+registerSocialOpenApi(registry);
 const generator = new OpenApiGeneratorV3(registry.definitions);
 
 export const openApiDocument = generator.generateDocument({
@@ -1509,6 +1520,7 @@ export const openApiDocument = generator.generateDocument({
     { name: 'Collections', description: 'User-defined groups of saved housing options' },
     { name: 'Destinations', description: 'Campus catalogue and straight-line distance estimates' },
     { name: 'Messages', description: 'Private participant-only conversations' },
+    { name: 'Community', description: 'Groups, memberships, posts and comments' },
     { name: 'Health', description: 'Process and database readiness' },
   ],
 });

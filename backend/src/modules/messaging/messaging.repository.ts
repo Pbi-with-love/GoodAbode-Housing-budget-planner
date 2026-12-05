@@ -1,4 +1,5 @@
 import type postgres from 'postgres';
+import { AppError } from '../../shared/errors.js';
 
 export type PrivateMessage = { id: string; conversation_id: string; sender_id: string; content: string; created_at: string };
 export type Conversation = {
@@ -20,15 +21,24 @@ export class MessagingRepository {
     return rows[0];
   }
 
-  async start(actor: string, recipient: string, listing?: { id: string; name: string }): Promise<string> {
+  async startDetailed(actor: string, recipient: string, listing?: { id: string; name: string }, role?: string): Promise<{ id: string; created: boolean }> {
     const [one, two] = [actor, recipient].sort() as [string, string];
-    const rows = await this.sql<{ id: string }[]>`
+    return this.sql.begin(async tx => {
+    if (listing && role) {
+      const [current] = await tx<{ owner_id: string | null; status: string }[]>`SELECT owner_id, status FROM housing_options WHERE id = ${listing.id} FOR SHARE`;
+      if (!current || (current.status !== 'published' && role !== 'admin' && current.owner_id !== actor)) throw AppError.notFound('Housing option was not found.');
+      if (!current.owner_id) throw AppError.conflict('This listing has no owner.', 'listing_owner_missing');
+      if (current.owner_id !== recipient) throw AppError.badRequest('The listing owner has changed. Please retry.', 'recipient_mismatch');
+    }
+    const rows = await tx<{ id: string }[]>`
       INSERT INTO message_conversations (participant_one, participant_two, context_key, listing_id, listing_name)
       VALUES (${one}, ${two}, ${listing?.id ?? 'direct'}, ${listing?.id ?? null}, ${listing?.name ?? null})
-      ON CONFLICT (participant_one, participant_two, context_key)
-      DO UPDATE SET context_key = EXCLUDED.context_key RETURNING id
+      ON CONFLICT (participant_one, participant_two, context_key) DO NOTHING RETURNING id
     `;
-    return rows[0]!.id;
+    if (rows[0]) return { id: rows[0].id, created: true };
+    const existing = await tx<{ id: string }[]>`SELECT id FROM message_conversations WHERE participant_one = ${one} AND participant_two = ${two} AND context_key = ${listing?.id ?? 'direct'}`;
+    return { id: existing[0]!.id, created: false };
+    });
   }
 
   async unreadCount(actor: string): Promise<number> {
@@ -85,8 +95,12 @@ export class MessagingRepository {
   }
 
   async send(actor: string, id: string, content: string, clientId: string): Promise<PrivateMessage | undefined> {
+    return (await this.sendDetailed(actor, id, content, clientId))?.message;
+  }
+
+  async sendDetailed(actor: string, id: string, content: string, clientId: string): Promise<{ message: PrivateMessage; created: boolean; participants: string[] } | undefined> {
     return this.sql.begin(async tx => {
-      const allowed = await tx`SELECT id FROM message_conversations WHERE id = ${id}
+      const allowed = await tx<{ participant_one: string; participant_two: string }[]>`SELECT participant_one, participant_two FROM message_conversations WHERE id = ${id}
         AND (participant_one = ${actor} OR participant_two = ${actor}) FOR UPDATE`;
       if (!allowed.length) return undefined;
       const rows = await tx<PrivateMessage[]>`
@@ -97,11 +111,11 @@ export class MessagingRepository {
       `;
       if (rows[0]) {
         await tx`UPDATE message_conversations SET updated_at = ${rows[0].created_at}, one_hidden = false, two_hidden = false WHERE id = ${id}`;
-        return rows[0];
+        return { message: rows[0], created: true, participants: [allowed[0]!.participant_one, allowed[0]!.participant_two] };
       }
       const existing = await tx<PrivateMessage[]>`SELECT id, conversation_id, sender_id, content, created_at
         FROM private_messages WHERE conversation_id = ${id} AND sender_id = ${actor} AND client_id = ${clientId}`;
-      return existing[0];
+      return existing[0] ? { message: existing[0], created: false, participants: [allowed[0]!.participant_one, allowed[0]!.participant_two] } : undefined;
     });
   }
 

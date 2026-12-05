@@ -1,0 +1,28 @@
+/* Fixed action column and 40px title row: the title and what follows sit at the same
+   spot on every community page, with or without a button. */
+.community-page-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  grid-template-rows: minmax(40px, auto) auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 16px;
+}
+
+.community-page-header h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+.community-page-header__action {
+  justify-self: end;
+}
+
+.community-page-header p {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}

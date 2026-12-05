@@ -1,20 +1,46 @@
 :root {
-  --text: #493D35;
-  --text-h: #302722;
-  --bg: #F5EFE6;
-  --panel: #FFFBF5;
-  --border: #DDCFC1;
-  --accent: #A44732;
-  --accent-hover: #873923;
-  --accent-bg: #F3E2D7;
+  /* Palette B: Warm Cream + Terracotta + Teal (WCAG AA/AAA verified) */
+  --text: #2B2521;
+  --text-h: #2B2521;
+  --text-muted: #5F5249;
+  --bg: #F7F3EC;
+  --panel: #FFFFFF;
+  --surface-subtle: #F2ECE3;
+  --border: #E6DCD0;
+  --input-border: #8C7B6E;
+  --accent: #9E4330;
+  --accent-hover: #7F3324;
+  --accent-bg: #F6E7E2;
   --accent-border: #C99881;
   --on-accent: #FFFFFF;
   --on-status: #FFFFFF;
+  --link: #11665E;
+  --link-hover: #0C4F49;
+  --link-bg: #E6F2F0;
+  --reaction-like-bg: #E6EEF6;
+  --reaction-like-fg: #1F5A8C;
+  --reaction-love-bg: #F9E7E9;
+  --reaction-love-fg: #A8323E;
   --ok: #28613D;
   --ok-bg: #E7EFE3;
   --danger: #A02F31;
   --danger-bg: #FAE9E4;
   --hero-overlay: rgba(48, 31, 23, .68);
+
+  /* Avatar deterministic tints (light: >7.5:1) */
+  --avatar-0-bg: #F3DFD8;
+  --avatar-0-fg: #6B3022;
+  --avatar-1-bg: #DDF0EE;
+  --avatar-1-fg: #0E524B;
+  --avatar-2-bg: #E1ECF6;
+  --avatar-2-fg: #1A4A73;
+  --avatar-3-bg: #E7EFE0;
+  --avatar-3-fg: #3E4F26;
+
+  /* Flat warm geometry & rhythm */
+  --card-radius: 12px;
+  --card-shadow: 0 1px 2px rgba(43, 37, 33, .06);
+  --duration-fast: 150ms;
 
   --sans: system-ui, "Segoe UI", Roboto, sans-serif;
 
@@ -28,21 +54,41 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #E3D5C8;
+    --text: #EDE4DA;
     --text-h: #F7EFE5;
+    --text-muted: #C8B9AC;
     --bg: #211B17;
     --panel: #2D241E;
-    --border: #5D493D;
+    --surface-subtle: #382D26;
+    --border: #4A3B32;
+    --input-border: #9E8D7F;
     --accent: #E6A087;
     --accent-hover: #F0B59D;
     --accent-bg: #493128;
     --accent-border: #996D58;
     --on-accent: #2F1C14;
     --on-status: #2F1C14;
+    --link: #74CFC4;
+    --link-hover: #97DDD4;
+    --link-bg: #1F3936;
+    --reaction-like-bg: #1D2C3A;
+    --reaction-like-fg: #9BC4EC;
+    --reaction-love-bg: #3B2024;
+    --reaction-love-fg: #F2A0A8;
     --ok: #A5CBB1;
     --ok-bg: #2B3929;
     --danger: #FFADA0;
     --danger-bg: #472A29;
+    --card-shadow: none;
+
+    --avatar-0-bg: #4A2E24;
+    --avatar-0-fg: #F3C6B6;
+    --avatar-1-bg: #1E3B38;
+    --avatar-1-fg: #8AD8CF;
+    --avatar-2-bg: #1E3042;
+    --avatar-2-fg: #A4CBF0;
+    --avatar-3-bg: #2D3822;
+    --avatar-3-fg: #C0D9A3;
   }
 }
 
@@ -146,9 +192,21 @@ p {
   margin-top: 28px;
 }
 
-a { color: var(--accent); }
+a { color: var(--link); }
+a:hover { color: var(--link-hover); }
 .maplibregl-ctrl-group, .maplibregl-ctrl-attrib { background: var(--panel); color: var(--text-h); }
 .maplibregl-ctrl-group button:not(:disabled):hover { background-color: var(--accent-bg); }
-.maplibregl-ctrl-attrib a { color: var(--accent); }
+.maplibregl-ctrl-attrib a { color: var(--link); }
 /* MapLibre's control icons are dark SVGs; flip them on the dark panel. */
 @media (prefers-color-scheme: dark) { .maplibregl-ctrl-icon { filter: invert(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

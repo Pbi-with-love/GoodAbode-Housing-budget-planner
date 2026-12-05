@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { AuthSession } from "../lib/auth";
 import CardImage from "../components/CardImage";
@@ -19,6 +19,7 @@ import {
 } from "../lib/housing";
 import { commuteToDestination, fetchCommutes } from "../services/commuteService";
 import { fetchListing, fetchSimilarListings } from "../services/housingService";
+import { startConversation } from "../services/messagingService";
 import NotFoundPage from "./NotFoundPage";
 import "../App.css";
 import "./HousingAffordability.css";
@@ -310,6 +311,8 @@ function ListingDetailContent({
   id: string;
   session: AuthSession | null;
 }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const highlightedDestinationId = searchParams.get("destination") ?? "";
 
@@ -321,6 +324,8 @@ function ListingDetailContent({
   });
   const [similarListings, setSimilarListings] = useState<HousingOption[]>([]);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [inquiryPending, setInquiryPending] = useState(false);
+  const [inquiryError, setInquiryError] = useState("");
 
   useEffect(() => {
     if (!id) return;
@@ -415,6 +420,28 @@ function ListingDetailContent({
             ? error.message
             : "Commute estimates are unavailable",
       });
+    }
+  }
+
+  async function handleAskLandlord(listingId: string) {
+    if (!session || inquiryPending) return;
+    setInquiryPending(true);
+    setInquiryError("");
+    try {
+      const conversation = await startConversation(session, {
+        listing_id: listingId,
+      });
+      navigate(`/messages/${encodeURIComponent(conversation.id)}`, {
+        state: { focusComposer: true },
+      });
+    } catch (error) {
+      setInquiryError(
+        error instanceof Error
+          ? error.message
+          : "Unable to start conversation. Please try again.",
+      );
+    } finally {
+      setInquiryPending(false);
     }
   }
 
@@ -576,10 +603,36 @@ function ListingDetailContent({
               </p>
             )}
 
-            {!listing.owner && <p className="messages-thread__hint">No landlord is linked to this listing. Messaging is unavailable.</p>}
-            {listing.owner && listing.owner.id !== session?.user.id && (
-              <Link className="listing-message-link" to={session ? `/messages/new?recipient=${encodeURIComponent(listing.owner.id)}&listing=${encodeURIComponent(listing.id)}` : "/login"}
-                state={session ? undefined : { from: `/messages/new?recipient=${encodeURIComponent(listing.owner.id)}&listing=${encodeURIComponent(listing.id)}` }}>Message landlord</Link>
+            {!listing.owner && (
+              <p className="messages-thread__hint">
+                No landlord is linked to this listing. Messaging is unavailable.
+              </p>
+            )}
+            {listing.owner && !session && (
+              <Link
+                className="listing-message-link"
+                to="/login"
+                state={{ from: location.pathname + location.search }}
+              >
+                Ask the landlord
+              </Link>
+            )}
+            {listing.owner && session && listing.owner.id !== session.user.id && (
+              <div className="listing-inquiry">
+                <button
+                  type="button"
+                  className="listing-message-link"
+                  disabled={inquiryPending}
+                  onClick={() => void handleAskLandlord(listing.id)}
+                >
+                  {inquiryPending ? "Opening conversation…" : "Ask the landlord"}
+                </button>
+                {inquiryError && (
+                  <p className="listing-inquiry-error" role="alert">
+                    {inquiryError}
+                  </p>
+                )}
+              </div>
             )}
             {(listing.deposit != null || listing.available_from != null) && (
               <dl className="listing-summary__facts">

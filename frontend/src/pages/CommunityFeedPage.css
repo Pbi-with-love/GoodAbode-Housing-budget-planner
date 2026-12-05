@@ -1,0 +1,106 @@
+.community-feed__shell {
+  display: grid;
+  grid-template-columns: minmax(0, 600px);
+  justify-content: start;
+  gap: 24px;
+  align-items: start;
+}
+
+.community-feed__shell--with-rail {
+  grid-template-columns: minmax(0, 600px) 280px;
+}
+
+.community-feed__column {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.community-feed__rail {
+  position: sticky;
+  top: 88px;
+  min-width: 0;
+}
+
+.community-feed__list {
+  display: grid;
+  gap: 12px;
+}
+
+.community-feed__new-posts-wrap {
+  position: sticky;
+  top: 80px;
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.community-feed__new-posts-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid var(--link);
+  border-radius: 999px;
+  background: var(--link);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(43, 37, 33, 0.16);
+  transition: background-color var(--duration-fast, 150ms) ease, border-color var(--duration-fast, 150ms) ease;
+}
+
+.community-feed__new-posts-pill:hover:not(:disabled) {
+  background: var(--link-hover);
+  border-color: var(--link-hover);
+}
+
+.community-feed__new-posts-pill:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.community-feed__sentinel {
+  height: 1px;
+  width: 100%;
+}
+
+.community-feed__pagination {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .community-feed__new-posts-pill {
+    color: var(--on-accent);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (max-width: 1023px) {
+  .community-feed__shell--with-rail {
+    grid-template-columns: minmax(0, 600px);
+  }
+
+  .community-feed__rail {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .community-feed__shell,
+  .community-feed__shell--with-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .community-feed__new-posts-wrap {
+    top: 72px;
+  }
+}
