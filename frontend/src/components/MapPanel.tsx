@@ -15,6 +15,7 @@ import type { ExpressionSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { money, placeCategoryStyle, type HousingOption, type NearbyPlace } from "../lib/housing";
 import { shortDestinationName } from "../lib/commute";
+import { isNearDestination, mapFocus } from "../lib/mapFocus";
 import type { Destination, RoutePoint } from "../types/transport";
 import { MAP_STYLE, POI_CATEGORIES, POI_MIN_ZOOM, TAMPERE_CENTER, TAMPERE_ZOOM } from "../data/mapConfig";
 
@@ -115,42 +116,16 @@ function MapPanel({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const housing = options.find((option) => option.id === selectedHousingId);
-    const destination = destinations.find((item) => item.id === selectedDestinationId);
-    if (housing && destination) {
-      map.fitBounds(
-        [
-          [housing.location.longitude, housing.location.latitude],
-          [destination.coordinates.lng, destination.coordinates.lat],
-        ],
-        // Extra room on every side so the destination's name label is not cut off at the map edge.
-        { padding: { top: 56, bottom: 72, left: 110, right: 110 } },
-      );
-    } else if (housing && nearbyPlaces.length > 0) {
-      // Keep the home and every matched service in view, so the spokes are readable.
-      const longitudes = [housing.location.longitude, ...nearbyPlaces.map((item) => item.place.longitude)];
-      const latitudes = [housing.location.latitude, ...nearbyPlaces.map((item) => item.place.latitude)];
-      map.fitBounds(
-        [
-          [Math.min(...longitudes), Math.min(...latitudes)],
-          [Math.max(...longitudes), Math.max(...latitudes)],
-        ],
-        { padding: 56 },
-      );
-    } else if (housing) {
-      map.flyTo({ center: [housing.location.longitude, housing.location.latitude], zoom: 14 });
-    } else if (destination) {
-      // No home picked yet: show the destination together with the homes being compared to it.
-      const longitudes = [destination.coordinates.lng, ...options.map((o) => o.location.longitude)];
-      const latitudes = [destination.coordinates.lat, ...options.map((o) => o.location.latitude)];
-      map.fitBounds(
-        [
-          [Math.min(...longitudes), Math.min(...latitudes)],
-          [Math.max(...longitudes), Math.max(...latitudes)],
-        ],
-        { padding: 56, maxZoom: 14 },
-      );
-    }
+    const focus = mapFocus(
+      options,
+      options.find((option) => option.id === selectedHousingId),
+      destinations.find((item) => item.id === selectedDestinationId),
+      nearbyPlaces,
+    );
+    // maxZoom must be left out, not undefined: MapLibre lets undefined override its default and computes NaN.
+    if (focus?.kind === "fit")
+      map.fitBounds(focus.bounds, { padding: focus.padding, ...(focus.maxZoom !== undefined && { maxZoom: focus.maxZoom }) });
+    else if (focus?.kind === "fly") map.flyTo({ center: focus.center, zoom: focus.zoom });
   }, [options, destinations, selectedHousingId, selectedDestinationId, nearbyPlaces]);
 
   function handlePoiClick(event: MapLayerMouseEvent) {
@@ -244,7 +219,7 @@ function MapPanel({
         )}
 
         {/* Straight home-to-destination link until a real route is drawn. */}
-        {selectedHousing && selectedDestination && !(routeGeometry && routeGeometry.length > 1) && (
+        {selectedHousing && selectedDestination && isNearDestination(selectedHousing.location, selectedDestination) && !(routeGeometry && routeGeometry.length > 1) && (
           <Source
             type="geojson"
             data={{
