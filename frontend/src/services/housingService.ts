@@ -3,12 +3,14 @@ import {
   readCatalogueAmenities,
   readErrorMessage,
   readListing,
+  readListingStats,
   readOptionPage,
   readRecommendations,
   type CatalogueAmenity,
   type HousingOption,
   type HousingType,
   type ListingAction,
+  type ListingStats,
   type ListingStatus,
   type PlaceCategory,
   type RecommendationPage,
@@ -17,6 +19,7 @@ import { authenticatedFetch } from "./authService";
 
 const LISTINGS_API = "/api/listings";
 const ME_LISTINGS_API = "/api/me/listings";
+const ME_LISTING_STATS_API = "/api/me/listings/stats";
 const AMENITIES_API = "/api/amenities";
 const PAGE_SIZE = 100;
 
@@ -249,6 +252,27 @@ export async function fetchMyListings(
     if (all.length >= result.total || result.items.length === 0) {
       return all;
     }
+  }
+}
+
+/**
+ * Optional landlord interest stats (`GET /api/me/listings/stats`).
+ * Returns `null` when the endpoint is unavailable, fails, or returns an unexpected
+ * payload so the landlord workspace can hide the stats row without breaking.
+ */
+export async function fetchMyListingStats(
+  session: AuthSession,
+): Promise<ListingStats[] | null> {
+  try {
+    const response = await authenticatedFetch(session, ME_LISTING_STATS_API);
+    if (!response.ok) {
+      return null;
+    }
+
+    const payload = await readPayload(response);
+    return readListingStats(payload);
+  } catch {
+    return null;
   }
 }
 

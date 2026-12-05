@@ -68,6 +68,13 @@ export type ListingStatus = "draft" | "published" | "rented" | "archived";
 
 export type ListingAction = "publish" | "mark-rented" | "archive";
 
+export type ListingStats = {
+  listing_id: string;
+  saves: number;
+  enquiries: number;
+  unread_enquiries: number;
+};
+
 const LISTING_STATUSES = ["draft", "published", "rented", "archived"] as const;
 
 export type PublicUser = {
@@ -527,6 +534,71 @@ export function readErrorMessage(value: unknown): string {
 /** Formats a euro amount with two decimals and the euro sign. */
 export function money(value: number): string {
   return `€${value.toFixed(2)}`;
+}
+
+/** Human-readable label for a housing type value. */
+export function housingTypeLabel(type: HousingType): string {
+  const match = HOUSING_TYPES.find((item) => item.value === type);
+  return match ? match.label : type;
+}
+
+const LISTING_DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** Formats an ISO date (`YYYY-MM-DD`) or timestamp in UTC, e.g. "1 Jan 2027". */
+export function formatListingDate(value: string | null | undefined): string | null {
+  if (!value) {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T00:00:00Z`
+    : trimmed;
+  const parsed = new Date(normalized);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return trimmed;
+  }
+
+  return LISTING_DATE_FORMAT.format(parsed);
+}
+
+function isListingStats(value: unknown): value is ListingStats {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.listing_id === "string" &&
+    typeof value.saves === "number" &&
+    Number.isFinite(value.saves) &&
+    typeof value.enquiries === "number" &&
+    Number.isFinite(value.enquiries) &&
+    typeof value.unread_enquiries === "number" &&
+    Number.isFinite(value.unread_enquiries)
+  );
+}
+
+/** Reads `GET /api/me/listings/stats`, returning null if the payload is unexpected. */
+export function readListingStats(value: unknown): ListingStats[] | null {
+  if (!isRecord(value) || !Array.isArray(value.items)) {
+    return null;
+  }
+
+  if (!value.items.every(isListingStats)) {
+    return null;
+  }
+
+  return value.items;
 }
 
 /**
