@@ -549,13 +549,18 @@ describe("PostComposerModal", () => {
 });
 
 describe("JoinedGroupsRail", () => {
-  it("returns null when there are no joined groups", () => {
-    const { container } = render(
+  it("shows an empty state with a link to find groups when none are joined", () => {
+    render(
       <MemoryRouter>
         <JoinedGroupsRail groups={[]} />
       </MemoryRouter>,
     );
-    expect(container).toBeEmptyDOMElement();
+    const rail = screen.getByRole("complementary", { name: "Groups you joined" });
+    expect(within(rail).getByText("You have not joined any groups yet.")).toBeInTheDocument();
+    expect(within(rail).getByRole("link", { name: "Find a group" })).toHaveAttribute(
+      "href",
+      "/community/groups",
+    );
   });
 
   it("renders joined group links, avatars, member counts, and See all my groups link", () => {

@@ -252,6 +252,16 @@ describe("CommunityFeedPage", () => {
     );
   });
 
+  it.each([false, true])("uses the same column + rail layout on every feed (mine=%s)", async (mine) => {
+    const { container } = renderFeed({ mine });
+    expect(
+      await screen.findByRole("complementary", { name: "Groups you joined" }),
+    ).toBeInTheDocument();
+    expect(container.querySelector(".community-feed__shell")).toHaveClass(
+      "community-feed__shell--with-rail",
+    );
+  });
+
   it("renders signed-out guard without fetching for general feed and my posts", () => {
     const first = renderFeed({ signedIn: false, mine: false });
     expect(screen.getByRole("heading", { name: "Community feed" })).toBeInTheDocument();

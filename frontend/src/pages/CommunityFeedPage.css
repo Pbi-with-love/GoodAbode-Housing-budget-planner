@@ -1,13 +1,13 @@
 .community-feed__shell {
   display: grid;
-  grid-template-columns: minmax(0, 600px);
-  justify-content: start;
+  /* Fill the shared 904px main so feed edges line up with the tab bar (600px column + 280px rail on desktop). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
 
 .community-feed__shell--with-rail {
-  grid-template-columns: minmax(0, 600px) 280px;
+  grid-template-columns: minmax(0, 1fr) 280px;
 }
 
 .community-feed__column {
@@ -86,7 +86,7 @@
 
 @media (max-width: 1023px) {
   .community-feed__shell--with-rail {
-    grid-template-columns: minmax(0, 600px);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .community-feed__rail {

@@ -12,8 +12,19 @@ export default function JoinedGroupsRail({
 }: {
   groups: SocialGroup[];
 }) {
+  // Always rendered so feed pages keep the same two-column width as the tab bar.
   if (groups.length === 0) {
-    return null;
+    return (
+      <aside className="joined-groups-rail" aria-label="Groups you joined">
+        <h2>Groups you joined</h2>
+        <p className="joined-groups-rail__empty">
+          You have not joined any groups yet.
+        </p>
+        <Link className="joined-groups-rail__all-link" to="/community/groups">
+          Find a group
+        </Link>
+      </aside>
+    );
   }
 
   return (
