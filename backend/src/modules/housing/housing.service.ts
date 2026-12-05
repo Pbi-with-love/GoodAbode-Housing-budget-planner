@@ -20,6 +20,7 @@ import {
   type PlacesService,
 } from '../places/index.js';
 import { recommend, type Recommendation, type RecommendationPreferences } from './housing.recommendation.js';
+import { encodeBrowseCursor, parseBrowseQuery } from './housing.browse.js';
 
 const HOUSING_TTL = 300; // 5 minutes
 
@@ -152,6 +153,23 @@ export class HousingService {
       page_size: q.page_size,
       total,
     };
+  }
+
+  /** Published listings in keyset batches: stable while listings are published or rented. */
+  async browse(
+    query: unknown,
+    user?: { budget: number | undefined },
+  ): Promise<{ items: HousingOption[]; next_cursor: string | null; total: number }> {
+    const { sort, limit, after, filters } = parseBrowseQuery(query);
+    if (filters.within_budget) {
+      if (!user) throw AppError.unauthorized('Log in to filter by budget.');
+      if (user.budget === undefined) return { items: [], next_cursor: null, total: 0 };
+    }
+    const { items, total, next } = await this.repository.listPublishedPage(
+      { ...filters, total_below: filters.within_budget ? user!.budget : undefined },
+      { sort, after, limit },
+    );
+    return { items, next_cursor: next && encodeBrowseCursor(sort, next.key, next.id), total };
   }
 
   /**

@@ -15,6 +15,7 @@ import { AppError } from '../../shared/errors.js';
 import { offsetOf } from '../../shared/pagination.js';
 import type { PageParams } from '../../shared/pagination.js';
 import type { Location } from '../location/location.model.js';
+import type { BrowseAfter, BrowseSort } from './housing.browse.js';
 
 interface HousingRow {
   id: string;
@@ -269,6 +270,71 @@ export class HousingRepository {
     ]);
 
     return { items: await this.hydrate(rows), total: counts[0]!.total };
+  }
+
+  /** Sort expression, its cursor text and the casts for one browse sort; nothing here comes from raw input. */
+  private browseOrder(sort: BrowseSort) {
+    const sql = this.sql;
+    if (sort === 'newest') {
+      const expr = sql`COALESCE(h.published_at, h.created_at)`;
+      const text = sql`to_char(${expr} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+      return { expr, text, type: sql`timestamptz`, descending: true };
+    }
+    const expr = sort === 'size_desc' ? sql`h.size_m2` : sql`(h.rent + h.utilities + h.internet)`;
+    return { expr, text: sql`${expr}::text`, type: sql`numeric`, descending: sort !== 'price_asc' };
+  }
+
+  /** One keyset batch of published listings; next is the position to continue from, null on the last batch. */
+  async listPublishedPage(
+    filters: ListingFilters,
+    { sort, after, limit }: { sort: BrowseSort; after?: BrowseAfter; limit: number },
+  ): Promise<{ items: HousingOption[]; total: number; next: BrowseAfter | null }> {
+    const sql = this.sql;
+    // A fragment per use: postgres.js fragments are not shared between queries.
+    const order = () => this.browseOrder(sort);
+    const direction = () => (order().descending ? sql`DESC` : sql`ASC`);
+    // ::text first, or the driver would round a timestamp key to milliseconds.
+    const afterRow = () => {
+      if (after === undefined) return sql``;
+      const { expr, type, descending } = order();
+      return sql`AND (${expr}, h.id) ${descending ? sql`<` : sql`>`} (${after.key}::text::${type}, ${after.id}::uuid)`;
+    };
+    const [rows, counts] = await Promise.all([
+      sql<(HousingRow & { cursor_key: string })[]>`
+        SELECT h.id, h.location_id, h.name,
+               h.rent, h.utilities, h.internet,
+               h.bedrooms, h.bathrooms, h.size_m2,
+               h.description, h.housing_type,
+               l.address, l.city, l.postal_code, l.country,
+               l.latitude, l.longitude,
+               h.status, h.deposit, to_char(h.available_from, 'YYYY-MM-DD') AS available_from,
+               h.published_at, h.created_at, h.updated_at,
+               h.owner_id, u.name AS owner_name,
+               (SELECT COUNT(*)::int FROM housing_options o
+                WHERE o.owner_id = h.owner_id AND o.status = 'published') AS owner_listing_count,
+               ${order().text} AS cursor_key
+        FROM housing_options h
+        JOIN locations l ON l.id = h.location_id
+        LEFT JOIN users u ON u.id = h.owner_id
+        WHERE h.status = 'published' ${this.searchFilters(filters)} ${afterRow()}
+        ORDER BY ${order().expr} ${direction()}, h.id ${direction()}
+        LIMIT ${limit + 1}
+      `,
+      sql<{ total: number }[]>`
+        SELECT COUNT(*)::int AS total
+        FROM housing_options h
+        JOIN locations l ON l.id = h.location_id
+        WHERE h.status = 'published' ${this.searchFilters(filters)}
+      `,
+    ]);
+
+    const batch = rows.slice(0, limit);
+    const last = batch.at(-1);
+    return {
+      items: await this.hydrate(batch),
+      total: counts[0]!.total,
+      next: rows.length > limit && last ? { key: last.cursor_key, id: last.id } : null,
+    };
   }
 
   // shortcut: loads every filtered published point; add a SQL distance prefilter when listings reach thousands.
