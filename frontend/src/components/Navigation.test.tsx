@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import Navigation from "./Navigation";
+// @ts-expect-error vitest runs on Node; the app tsconfig carries no Node types
+import { readFileSync } from "node:fs";
 
 function renderNavigation(props: { transparent?: boolean; scrolled?: boolean } = {}) {
   return render(
@@ -46,5 +48,13 @@ describe("Navigation", () => {
 
     const link = screen.getByRole("link", { name: "Community" });
     expect(link).toHaveAttribute("href", "/community");
+  });
+
+  it("never hides a destination on narrow screens: links wrap instead of scrolling or disappearing", () => {
+    const css = readFileSync("src/components/Navigation.css", "utf8");
+    // jsdom does no layout, so guard the stylesheet rules; real widths are measured in a browser.
+    expect(css).toMatch(/\.site-header nav \{[^}]*flex-wrap: wrap/);
+    expect(css).not.toMatch(/display: none/);
+    expect(css).not.toMatch(/overflow-x: auto/);
   });
 });

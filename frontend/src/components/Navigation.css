@@ -17,11 +17,14 @@
 
 .site-header nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
+  gap: 8px 28px;
+  min-width: 0;
 }
 
 .site-header nav a {
+  white-space: nowrap;
   color: var(--text);
   font-weight: 600;
   text-decoration: none;
@@ -39,7 +42,14 @@
   text-underline-offset: 6px;
 }
 
+.group-name,
+.site-header__logout {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .site-header__auth {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -192,42 +202,18 @@
   color: var(--text-h);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 1180px) {
   .site-header {
-    width: min(100% - 32px, 1440px);
-    height: 64px;
-    gap: 16px;
-  }
-
-  /* Fixed/transparent navs keep full width + padding on mobile */
-  .site-header--fixed,
-  .site-header--transparent {
-    width: 100%;
-    padding: 0 20px;
+    gap: 20px;
   }
 
   .site-header nav {
-    gap: 12px;
-  }
-
-  .site-header__auth {
-    gap: 10px;
-  }
-
-  .site-header__user { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-  .group-name {
-    font-size: 18px;
-  }
-
-  /* Hide nav links and auth on mobile when in transparent/hero mode */
-  .site-header--transparent nav,
-  .site-header--transparent .site-header__auth {
-    display: none;
+    column-gap: 16px;
   }
 }
 
-@media (max-width: 800px) {
+/* Too narrow for one row: every link moves to its own wrapping row. */
+@media (max-width: 1000px) {
   .site-header {
     height: auto;
     min-height: 72px;
@@ -239,14 +225,44 @@
   .site-header nav {
     order: 3;
     width: 100%;
-    min-width: 0;
-    gap: 16px;
-    overflow-x: auto;
-    padding-block: 8px;
+    padding-block: 4px;
+    row-gap: 12px;
   }
 
-  .site-header nav a { flex-shrink: 0; }
-  .site-header__auth { margin-left: auto; }
+  .site-header__auth {
+    margin-left: auto;
+  }
+
+  /* The wrapped header reaches the bright side of the hero photo. */
+  .site-header--transparent:not(.site-header--scrolled) {
+    background: var(--hero-overlay);
+  }
+}
+
+@media (max-width: 560px) {
+  .site-header {
+    width: min(100% - 32px, 1440px);
+    min-height: 64px;
+  }
+
+  /* Fixed/transparent navs keep full width + padding on mobile */
+  .site-header--fixed,
+  .site-header--transparent {
+    width: 100%;
+    padding-inline: 20px;
+  }
+
+  .site-header__auth {
+    gap: 10px;
+  }
+
+  .site-header__auth .site-header__user {
+    max-width: 100px;
+  }
+
+  .group-name {
+    font-size: 18px;
+  }
 }
 
 .nav-message-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; line-height: 1; vertical-align: middle; font-variant-numeric: tabular-nums; }
