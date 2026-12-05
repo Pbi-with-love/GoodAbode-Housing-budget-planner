@@ -3,6 +3,8 @@ import { avatarUrl, toUser, type Role, type User, type UserCredentials, type Use
 import type { PublicUser } from '../housing/housing.model.js';
 import type { StorageDriver } from '../media/index.js';
 
+export type ListingStats = { listing_id: string; saves: number; enquiries: number; unread_enquiries: number };
+
 export class UserRepository {
   constructor(
     private readonly sql: postgres.Sql,
@@ -81,5 +83,31 @@ export class UserRepository {
     `;
     const r = rows[0];
     return r && { id: r.id, name: r.name, avatar_url: avatarUrl(this.storage, r.avatar_key), listing_count: r.listing_count };
+  }
+
+  /** Interest counts for every listing the owner has, in any status. */
+  async listingStats(ownerId: string): Promise<ListingStats[]> {
+    // Unread follows MessagingRepository.unreadCount: a message from the other side newer than my read marker.
+    return this.sql<ListingStats[]>`
+      SELECT h.id AS listing_id, s.saves, e.enquiries, e.unread_enquiries
+      FROM housing_options h
+      CROSS JOIN LATERAL (
+        SELECT COUNT(*)::int AS saves FROM saved_housings WHERE housing_id = h.id
+      ) s
+      CROSS JOIN LATERAL (
+        SELECT COUNT(*)::int AS enquiries,
+          COUNT(*) FILTER (WHERE EXISTS (
+            SELECT 1 FROM private_messages m WHERE m.conversation_id = c.id AND m.sender_id <> ${ownerId}
+              AND m.created_at > COALESCE(CASE WHEN c.participant_one = ${ownerId}
+                THEN c.one_read_at ELSE c.two_read_at END, '-infinity'::timestamptz)
+          ))::int AS unread_enquiries
+        FROM message_conversations c
+        WHERE c.listing_id = h.id
+          AND (c.participant_one = ${ownerId} OR c.participant_two = ${ownerId})
+          AND NOT (CASE WHEN c.participant_one = ${ownerId} THEN c.one_hidden ELSE c.two_hidden END)
+      ) e
+      WHERE h.owner_id = ${ownerId}
+      ORDER BY h.created_at DESC, h.id
+    `;
   }
 }

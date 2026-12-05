@@ -323,12 +323,12 @@ describe("ListingDetailPage", () => {
     const summary = screen.getByRole("complementary", {
       name: "Monthly cost summary",
     });
-    expect(within(summary).getByText("€812.00")).toBeInTheDocument();
+    expect(within(summary).getByText("€812")).toBeInTheDocument();
     expect(
       within(summary).getByText("Rent, utilities and internet"),
     ).toBeInTheDocument();
     expect(
-      within(summary).getByText("€38.00 below housing budget"),
+      within(summary).getByText("€38 below housing budget"),
     ).toBeInTheDocument();
 
     // Main photo uses display_order 0 (img-1 large URL)
@@ -345,7 +345,7 @@ describe("ListingDetailPage", () => {
       name: "Property details",
     });
     expect(within(detailsSection).getByText("€14.50 / m²")).toBeInTheDocument();
-    expect(within(detailsSection).getByText("€740.00")).toBeInTheDocument();
+    expect(within(detailsSection).getByText("€740")).toBeInTheDocument();
     expect(within(detailsSection).getByText("2027-01-01")).toBeInTheDocument();
   });
 

@@ -1,0 +1,496 @@
+.home-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--homes-card, #ffffff);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgba(43, 37, 33, 0.06),
+    0 4px 12px rgba(43, 37, 33, 0.04);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.home-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 26px rgba(43, 37, 33, 0.12);
+}
+
+.home-card:has(.home-card__title-link:focus-visible) {
+  border-color: var(--link);
+  box-shadow:
+    0 0 0 2px var(--link-bg),
+    0 8px 20px rgba(43, 37, 33, 0.1);
+}
+
+.home-card__media {
+  position: relative;
+  flex-shrink: 0;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 15px 15px 0 0;
+  background: var(--surface-subtle);
+}
+
+.home-card__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s ease;
+}
+
+.home-card:hover .home-card__image {
+  transform: scale(1.03);
+}
+
+.home-card__placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
+.home-card__placeholder-icon {
+  opacity: 0.72;
+}
+
+.home-card__badge {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  box-shadow: 0 1px 4px rgba(43, 37, 33, 0.16);
+}
+
+.home-card__badge--available {
+  top: 10px;
+  left: 10px;
+  background: var(--homes-available-bg, #dff5e1);
+  color: var(--homes-available-fg, #1d6b2f);
+}
+
+.home-card__badge--own {
+  bottom: 10px;
+  left: 10px;
+  background: var(--homes-own-bg, #f6e7e2);
+  color: var(--homes-own-fg, #7f3324);
+}
+
+.home-card__badge-icon {
+  flex-shrink: 0;
+}
+
+.home-card__media .favorite-button {
+  width: 44px;
+  height: 44px;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  border-radius: 999px;
+  background: var(--homes-heart-bg, rgba(43, 37, 33, 0.56));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.home-card__media .favorite-button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--homes-card, #ffffff);
+}
+
+.home-card__photo-count {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  z-index: 2;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--homes-scrim, rgba(43, 37, 33, 0.78));
+  color: #ffffff;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-card__photo-count-icon {
+  flex-shrink: 0;
+}
+
+.home-card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 16px;
+}
+
+.home-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.home-card__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.home-card__chip--studio {
+  background: var(--homes-type-studio-bg, #e0f0ff);
+  color: var(--homes-type-studio-fg, #0b4f8a);
+}
+
+.home-card__chip--private_apartment {
+  background: var(--homes-type-private-bg, #ddf4ec);
+  color: var(--homes-type-private-fg, #0e5e47);
+}
+
+.home-card__chip--shared_apartment {
+  background: var(--homes-type-shared-bg, #fff0cc);
+  color: var(--homes-type-shared-fg, #7a4b00);
+}
+
+.home-card__chip--family_apartment {
+  background: var(--homes-type-family-bg, #f1e4fa);
+  color: var(--homes-type-family-fg, #6a2d8c);
+}
+
+.home-card__chip--nodeposit {
+  background: var(--homes-nodeposit-bg, #fde3ec);
+  color: var(--homes-nodeposit-fg, #9a1f4f);
+}
+
+.home-card__chip--sauna {
+  background: var(--homes-sauna-bg, #f6e7e2);
+  color: var(--homes-sauna-fg, #7f3324);
+}
+
+.home-card__chips .badge {
+  margin-left: auto;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.home-card__price {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  line-height: 1.2;
+}
+
+.home-card__price-amount {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--homes-price, #8f3826);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-card__price-unit {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.home-card__breakdown {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-card__title {
+  margin: 10px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-h);
+}
+
+.home-card__title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-card__title-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 16px;
+}
+
+.home-card__title-link:hover {
+  color: var(--link);
+}
+
+.home-card__title-link:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.home-card__address {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.home-card__facts {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-card__facts:has(+ .home-card__footer) {
+  margin-bottom: 12px;
+}
+
+.home-card__owner {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.home-card__footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.home-card__footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.home-card__cta {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--homes-cta-bg, var(--link));
+  color: var(--homes-cta-fg, #ffffff);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.home-card__cta:hover:not(:disabled) {
+  background: var(--homes-cta-hover-bg, var(--link-hover));
+  color: var(--homes-cta-fg, #ffffff);
+}
+
+.home-card__cta:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.home-card__cta:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.home-card__manage {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.home-card__manage:hover {
+  background: var(--link-bg);
+  color: var(--link-hover);
+}
+
+.home-card__manage:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.home-card__no-owner {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.home-card__details-cue {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--link);
+  white-space: nowrap;
+  transition: transform 0.15s ease;
+}
+
+.home-card:hover .home-card__details-cue {
+  transform: translateX(2px);
+}
+
+.home-card__contact-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--danger);
+}
+
+@media (max-width: 599px) {
+  .home-card__media {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .home-card {
+    background: var(--homes-card, var(--panel));
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+
+  .home-card:hover {
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  }
+
+  .home-card__badge--available {
+    background: var(--homes-available-bg, #173a20);
+    color: var(--homes-available-fg, #9ee2a9);
+  }
+
+  .home-card__badge--own {
+    background: var(--homes-own-bg, #493128);
+    color: var(--homes-own-fg, #f7efe5);
+  }
+
+  .home-card__chip--studio {
+    background: var(--homes-type-studio-bg, #16324a);
+    color: var(--homes-type-studio-fg, #a9d4ff);
+  }
+
+  .home-card__chip--private_apartment {
+    background: var(--homes-type-private-bg, #143a30);
+    color: var(--homes-type-private-fg, #8ee0c4);
+  }
+
+  .home-card__chip--shared_apartment {
+    background: var(--homes-type-shared-bg, #3d2e0a);
+    color: var(--homes-type-shared-fg, #ffd27a);
+  }
+
+  .home-card__chip--family_apartment {
+    background: var(--homes-type-family-bg, #33203f);
+    color: var(--homes-type-family-fg, #ddb8f5);
+  }
+
+  .home-card__chip--nodeposit {
+    background: var(--homes-nodeposit-bg, #42192a);
+    color: var(--homes-nodeposit-fg, #ffb3cc);
+  }
+
+  .home-card__chip--sauna {
+    background: var(--homes-sauna-bg, #493128);
+    color: var(--homes-sauna-fg, #f3c6b6);
+  }
+
+  .home-card__price-amount {
+    color: var(--homes-price, #f0b097);
+  }
+
+  .home-card__cta {
+    background: var(--homes-cta-bg, var(--link));
+    color: var(--homes-cta-fg, #11241f);
+  }
+
+  .home-card__cta:hover:not(:disabled) {
+    background: var(--homes-cta-hover-bg, var(--link-hover));
+    color: var(--homes-cta-fg, #11241f);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-card:hover {
+    transform: none;
+  }
+
+  .home-card__image,
+  .home-card:hover .home-card__image {
+    transition: none;
+    transform: none;
+  }
+
+  .home-card:hover .home-card__details-cue {
+    transform: none;
+  }
+
+  .home-card__media .favorite-button:hover,
+  .home-card__media .favorite-button:active {
+    transform: none;
+  }
+}

@@ -1,0 +1,218 @@
+.listing-photos {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.listing-photos__summary {
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.listing-photos__summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.listing-photos__body {
+  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.listing-photos__hint {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.listing-photos__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.listing-photos__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  min-width: 0;
+}
+
+.listing-photos__thumb-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.listing-photos__thumb {
+  display: block;
+  width: 100px;
+  height: 75px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.listing-photos__cover-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--ok);
+  border-radius: 999px;
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.listing-photos__item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.listing-photos button.listing-photos__btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.listing-photos button.listing-photos__btn:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  border-color: var(--text-h);
+}
+
+.listing-photos button.listing-photos__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.listing-photos button.listing-photos__btn:disabled {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  border-color: var(--input-border);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.listing-photos button.listing-photos__btn--danger {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--panel);
+}
+
+.listing-photos button.listing-photos__btn--danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.listing-photos button.listing-photos__btn--danger:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+
+.listing-photos__upload {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.listing-photos__upload-label {
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.listing-photos__file-input {
+  max-width: 100%;
+  min-width: 0;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+}
+
+.listing-photos__file-input::file-selector-button {
+  min-height: 36px;
+  margin-right: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.listing-photos__file-input::file-selector-button:hover {
+  background: var(--surface-subtle);
+}
+
+.listing-photos__file-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.listing-photos__status {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.listing-photos__error {
+  padding: 8px 10px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+@media (max-width: 480px) {
+  .listing-photos {
+    padding: 10px 12px;
+  }
+
+  .listing-photos__item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .listing-photos__item-actions {
+    justify-content: flex-start;
+  }
+}

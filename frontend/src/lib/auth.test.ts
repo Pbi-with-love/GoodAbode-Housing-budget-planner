@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readAuthSession, userRole, type AuthSession } from "./auth";
+import { parseRegisterRole, readAuthSession, userRole, type AuthSession } from "./auth";
 
 const legacySession: AuthSession = {
   user: {
@@ -84,5 +84,16 @@ describe("userRole", () => {
 
   it("returns the role the session carries", () => {
     expect(userRole({ ...legacySession.user, role: "admin" })).toBe("admin");
+  });
+});
+
+describe("parseRegisterRole", () => {
+  it("selects landlord when explicitly requested and defaults everything else to tenant", () => {
+    expect(parseRegisterRole("landlord")).toBe("landlord");
+    expect(parseRegisterRole("  LANDLORD ")).toBe("landlord");
+    expect(parseRegisterRole("tenant")).toBe("tenant");
+    expect(parseRegisterRole("admin")).toBe("tenant");
+    expect(parseRegisterRole(null)).toBe("tenant");
+    expect(parseRegisterRole(undefined)).toBe("tenant");
   });
 });

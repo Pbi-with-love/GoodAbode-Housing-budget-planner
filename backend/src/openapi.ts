@@ -3,6 +3,7 @@ import { registerSocialOpenApi } from './modules/social/openapi.js';
 import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { LISTING_SORTS } from './modules/housing/housing.schema.js';
+import { BROWSE_SORTS } from './modules/housing/housing.browse.js';
 import { PLACE_CATEGORIES } from './modules/places/places.model.js';
 
 extendZodWithOpenApi(z);
@@ -752,6 +753,45 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/listings/browse',
+  tags: ['Housing'],
+  description:
+    'Published listings in keyset-cursor batches (for every caller). Pass next_cursor back as cursor, with the same sort and filters. Commute and nearby filters are not supported.',
+  security: [{ [bearerAuth.name]: [] }, {}],
+  request: {
+    query: z.object({
+      sort: z.enum(BROWSE_SORTS).optional().openapi({ description: 'Defaults to newest' }),
+      limit: z.number().int().min(1).max(48).optional().openapi({ description: 'Defaults to 24' }),
+      cursor: z.string().optional().openapi({ description: 'next_cursor of the previous batch' }),
+      city: z.string().max(100).optional(),
+      housing_type: z.string().optional().openapi({ description: 'Comma-separated housing types' }),
+      amenities: z.string().optional().openapi({ description: 'Comma-separated amenity keys; listing must have all' }),
+      min_rent: z.number().min(0).max(1000000).optional(),
+      max_rent: z.number().min(0).max(1000000).optional(),
+      max_total: z.number().min(0).max(1000000).optional(),
+      bedrooms_min: z.number().int().min(0).max(100).optional(),
+      min_size_m2: z.number().min(0).max(100000).optional(),
+      available_by: z.string().optional().openapi({ description: 'YYYY-MM-DD' }),
+      within_budget: z.boolean().optional().openapi({ description: 'Needs login' }),
+      bbox: z.string().optional().openapi({ description: 'minLng,minLat,maxLng,maxLat' }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'One batch of published listings; next_cursor is null on the last one',
+      content: {
+        'application/json': {
+          schema: z.object({ items: z.array(HousingSummarySchema), next_cursor: z.string().nullable(), total: z.number().int() }),
+        },
+      },
+    },
+    400: err('Invalid sort, limit, cursor or filter'),
+    401: err('Session token invalid or expired, or within_budget without login'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/api/listings/recommended',
   tags: ['Housing'],
   description:
@@ -1135,6 +1175,24 @@ registry.registerPath({
   responses: {
     200: { description: 'A page of listings', content: { 'application/json': { schema: ListingPageSchema } } },
     400: err('Invalid status, page or page_size'),
+    401: err('Unauthorized'),
+    403: err('Not a landlord or admin'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/me/listings/stats',
+  tags: ['Users'],
+  description: "Interest counts for every listing the caller owns, in any status (landlord or admin). Enquiries are the caller's non-hidden conversations about the listing.",
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: { description: 'One entry per own listing, zeros included', content: { 'application/json': { schema: z.object({
+      items: z.array(z.object({
+        listing_id: z.string().uuid(), saves: z.number().int().nonnegative(),
+        enquiries: z.number().int().nonnegative(), unread_enquiries: z.number().int().nonnegative(),
+      })),
+    }) } } },
     401: err('Unauthorized'),
     403: err('Not a landlord or admin'),
   },

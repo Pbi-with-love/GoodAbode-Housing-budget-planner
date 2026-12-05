@@ -7,7 +7,7 @@ export type AuthContextValue = {
   user: AuthUser | null;
   isAuthenticated: boolean;
   login: (details: LoginDetails) => Promise<void>;
-  register: (details: RegisterDetails) => Promise<void>;
+  register: (details: RegisterDetails) => Promise<AuthSession | void>;
   logout: () => Promise<void>;
   updateProfile: (name: string) => Promise<void>;
 };

@@ -7,14 +7,14 @@ describe("BudgetStatus", () => {
     render(
       <BudgetStatus status="within" remaining={220} />,
     );
-    const el = screen.getByText(/€220\.00 left/);
+    const el = screen.getByText(/€220 left/);
     expect(el).toBeInTheDocument();
     expect(el.className).toContain("card__budget--within");
   });
 
   it("renders red text with over_by amount for over status", () => {
     render(<BudgetStatus status="over" over_by={50} />);
-    const el = screen.getByText(/€50\.00 over/);
+    const el = screen.getByText(/€50 over/);
     expect(el).toBeInTheDocument();
     expect(el.className).toContain("card__budget--over");
   });

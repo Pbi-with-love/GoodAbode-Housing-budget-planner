@@ -1,10 +1,10 @@
 import ConversationDeleteDialog from "../components/ConversationDeleteDialog";
 import { chatInputKeyDown } from "../lib/chatInput";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import type { AuthSession } from "../lib/auth";
 import Navigation from "../components/Navigation";
+import SignInRequired from "../components/SignInRequired";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { deleteAssistantConversation, assistantAvailable, assistantConversations, assistantHistory, streamAssistant, type AssistantMessage, type AssistantPage as ConversationPage, type AssistantSource } from "../services/assistantService";
@@ -18,7 +18,7 @@ function sourceHref(source: AssistantSource): string | null {
 }
 export default function AssistantPage() {
   const { session } = useAuth();
-  return <div className="assistant-page"><Navigation />{session ? <AssistantWorkspace key={session.access_token} session={session} /> : <main className="assistant-main"><h1>AI assistant</h1><p>Sign in to ask about homes, housing costs and using GoodAbode.</p><Link to="/login" state={{ from: "/assistant" }}>Sign in</Link></main>}</div>;
+  return <div className="assistant-page"><Navigation />{session ? <AssistantWorkspace key={session.access_token} session={session} /> : <SignInRequired title="AI assistant" text="Sign in to ask about homes, housing costs and using GoodAbode." />}</div>;
 }
 function AssistantWorkspace({ session }: { session: AuthSession }) {
   const [available, setAvailable] = useState<boolean | null>(null);

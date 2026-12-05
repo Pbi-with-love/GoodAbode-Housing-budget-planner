@@ -85,7 +85,7 @@ describe("BudgetSettings", () => {
     renderBudgetPage();
 
     expect(
-      await screen.findByText("Saved budget: €1500.00 / month"),
+      await screen.findByText("Saved budget: €1,500 / month"),
     ).toBeInTheDocument();
   });
 
@@ -103,7 +103,7 @@ describe("BudgetSettings", () => {
 
     expect(saveBudget).toHaveBeenCalledWith(session, 1500);
     expect(
-      await screen.findByText("Saved budget: €1500.00 / month"),
+      await screen.findByText("Saved budget: €1,500 / month"),
     ).toBeInTheDocument();
   });
 
@@ -114,7 +114,7 @@ describe("BudgetSettings", () => {
 
     renderBudgetPage();
 
-    await screen.findByText("Saved budget: €1500.00 / month");
+    await screen.findByText("Saved budget: €1,500 / month");
 
     await user.click(screen.getByRole("button", { name: "Remove budget" }));
 
@@ -133,9 +133,9 @@ it("keeps the saved budget when zero is entered and explains what happened", asy
   const user = userEvent.setup();
   await user.clear(input); await user.type(input, "0");
   await user.click(screen.getByRole("button", { name: "Save housing budget" }));
-  expect(screen.getByRole("alert")).toHaveTextContent("Your saved budget of €1500.00 has not changed.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Your saved budget of €1,500 has not changed.");
   expect(saveBudget).not.toHaveBeenCalled();
-  expect(screen.getByText("Saved budget: €1500.00 / month")).toBeInTheDocument();
+  expect(screen.getByText("Saved budget: €1,500 / month")).toBeInTheDocument();
 });
 it("explains a legacy zero budget and lets the user remove it", async () => {
   vi.mocked(readStoredSession).mockReturnValue(session);

@@ -1,0 +1,85 @@
+.sign-in-required {
+  display: flex;
+  justify-content: center;
+  padding: 64px 24px 96px;
+}
+
+.sign-in-required__card {
+  width: min(480px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--panel);
+  box-shadow: var(--card-shadow);
+  color: var(--text);
+  text-align: center;
+}
+
+.sign-in-required__icon {
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.sign-in-required__card h1 {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.sign-in-required__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.sign-in-required__actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sign-in-required__actions .sign-in-required__primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.sign-in-required__actions .sign-in-required__primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.sign-in-required__actions .sign-in-required__secondary {
+  color: var(--accent);
+}
+
+.sign-in-required__actions .sign-in-required__secondary:hover {
+  background: var(--accent-bg);
+}
+
+.sign-in-required__actions a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 560px) {
+  .sign-in-required {
+    padding: 32px 20px 64px;
+  }
+
+  .sign-in-required__card {
+    padding: 28px 24px;
+  }
+}

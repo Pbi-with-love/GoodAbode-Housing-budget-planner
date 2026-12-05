@@ -1,5 +1,6 @@
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import Navigation from "./Navigation";
+import SignInRequired from "./SignInRequired";
 import "./CommunityNav.css";
 
 export function CommunitySubNav() {
@@ -15,25 +16,11 @@ export function CommunitySubNav() {
   );
 }
 
-export function CommunitySignedOutView({
-  heading = "Community",
-  message = "Sign in to join groups, share posts, and take part in community discussions.",
-}: {
-  heading?: string;
-  message?: string;
-}) {
-  const location = useLocation();
-  const from = `${location.pathname}${location.search}`;
+export function CommunitySignedOutView({ heading }: { heading: string }) {
   return (
     <div className="community-page">
       <Navigation />
-      <main className="community-main community-signed-out">
-        <h1>{heading}</h1>
-        <p>{message}</p>
-        <Link className="community-btn community-btn--primary" to="/login" state={{ from }}>
-          Sign in
-        </Link>
-      </main>
+      <SignInRequired title={heading} text="Sign in to join groups, share posts, and take part in community discussions." />
     </div>
   );
 }

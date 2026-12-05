@@ -78,7 +78,7 @@ describe("AccountPage", () => {
     renderAccountPage();
 
     expect(
-      screen.getByRole("heading", { name: "You are not signed in" }),
+      screen.getByRole("heading", { name: "Account" }),
     ).toBeInTheDocument();
   });
 

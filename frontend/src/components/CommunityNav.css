@@ -15,18 +15,6 @@ html:has(.community-page) {
   margin: 20px auto 64px;
 }
 
-.community-signed-out {
-  max-width: 560px;
-  padding: 36px;
-  border: 1px solid var(--border);
-  border-radius: var(--card-radius, 12px);
-  background: var(--panel);
-  box-shadow: var(--card-shadow);
-  display: grid;
-  gap: 16px;
-  justify-items: start;
-}
-
 /* Lighter desktop tabs, compact horizontal chip bar on mobile */
 .community-subnav {
   display: flex;
