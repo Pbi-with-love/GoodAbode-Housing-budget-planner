@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../auth/AuthContext";
 import type { AuthSession } from "../lib/auth";
@@ -220,6 +220,17 @@ function pageResponse(items: HousingOption[]): Response {
   });
 }
 
+function LocationProbe({ label }: { label: string }) {
+  const location = useLocation();
+  return (
+    <div data-testid="route-probe">
+      <span>{label}</span>
+      <span data-testid="route-pathname">{location.pathname}</span>
+      <span data-testid="route-state">{JSON.stringify(location.state)}</span>
+    </div>
+  );
+}
+
 function renderDetailPage(
   initialEntry = "/listings/listing-1",
   account: AuthSession | null = session,
@@ -240,6 +251,11 @@ function renderDetailPage(
         <Routes>
           <Route path="/listings/:id" element={<ListingDetailPage />} />
           <Route path="/explore" element={<div>Explore route</div>} />
+          <Route path="/login" element={<LocationProbe label="Login route" />} />
+          <Route
+            path="/messages/:conversationId"
+            element={<LocationProbe label="Messages thread route" />}
+          />
         </Routes>
       </AuthContext.Provider>
     </MemoryRouter>,
@@ -307,12 +323,12 @@ describe("ListingDetailPage", () => {
     const summary = screen.getByRole("complementary", {
       name: "Monthly cost summary",
     });
-    expect(within(summary).getByText("€812.00")).toBeInTheDocument();
+    expect(within(summary).getByText("€812")).toBeInTheDocument();
     expect(
       within(summary).getByText("Rent, utilities and internet"),
     ).toBeInTheDocument();
     expect(
-      within(summary).getByText("€38.00 below housing budget"),
+      within(summary).getByText("€38 below housing budget"),
     ).toBeInTheDocument();
 
     // Main photo uses display_order 0 (img-1 large URL)
@@ -329,7 +345,7 @@ describe("ListingDetailPage", () => {
       name: "Property details",
     });
     expect(within(detailsSection).getByText("€14.50 / m²")).toBeInTheDocument();
-    expect(within(detailsSection).getByText("€740.00")).toBeInTheDocument();
+    expect(within(detailsSection).getByText("€740")).toBeInTheDocument();
     expect(within(detailsSection).getByText("2027-01-01")).toBeInTheDocument();
   });
 
@@ -590,4 +606,234 @@ describe("ListingDetailPage", () => {
       screen.queryByRole("region", { name: "Similar homes" }),
     ).not.toBeInTheDocument();
   });
+
+  it("calls POST /api/messages/conversations with { listing_id } when clicking Ask the landlord and navigates to the thread", async () => {
+    const user = userEvent.setup();
+    let resolveInquiry!: (res: Response) => void;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/listings/listing-1") {
+        return Promise.resolve(jsonResponse(baseListing));
+      }
+      if (url.startsWith("/api/distance")) {
+        return Promise.resolve(
+          jsonResponse({
+            origin: { latitude: 61.495, longitude: 23.785 },
+            distances: fourCommutes,
+          }),
+        );
+      }
+      if (url === "/api/messages/conversations" && init?.method === "POST") {
+        return new Promise<Response>((resolve) => {
+          resolveInquiry = resolve;
+        });
+      }
+      return Promise.resolve(pageResponse([]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderDetailPage();
+
+    const button = await screen.findByRole("button", { name: "Ask the landlord" });
+    await user.click(button);
+
+    expect(
+      screen.getByRole("button", { name: "Opening conversation…" }),
+    ).toBeDisabled();
+
+    const inquiryCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        String(input) === "/api/messages/conversations" && init?.method === "POST",
+    );
+    expect(inquiryCall).toBeDefined();
+    expect(JSON.parse(String(inquiryCall?.[1]?.body))).toEqual({
+      listing_id: "listing-1",
+    });
+
+    resolveInquiry(
+      jsonResponse(
+        {
+          id: "conv-42",
+          recipient: { id: "owner-1", name: "Aino Virtanen" },
+          listing_id: "listing-1",
+          listing_name: "Kaleva Demo Apartment",
+          last_message: null,
+          updated_at: "2026-12-01T10:00:00Z",
+          unread_count: 0,
+        },
+        201,
+      ),
+    );
+
+    expect(await screen.findByText("Messages thread route")).toBeInTheDocument();
+    expect(screen.getByTestId("route-pathname")).toHaveTextContent(
+      "/messages/conv-42",
+    );
+    expect(screen.getByTestId("route-state")).toHaveTextContent(
+      JSON.stringify({ focusComposer: true }),
+    );
+  });
+
+  it("hides the inquiry action completely when the signed-in user owns the listing", async () => {
+    const ownerSession: AuthSession = {
+      ...session,
+      user: { ...session.user, id: "owner-1" },
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/listings/listing-1") {
+          return Promise.resolve(jsonResponse(baseListing));
+        }
+        if (url.startsWith("/api/distance")) {
+          return Promise.resolve(
+            jsonResponse({
+              origin: { latitude: 61.495, longitude: 23.785 },
+              distances: fourCommutes,
+            }),
+          );
+        }
+        return Promise.resolve(pageResponse([]));
+      }),
+    );
+
+    renderDetailPage("/listings/listing-1", ownerSession);
+
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Kaleva Demo Apartment",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Ask the landlord" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Ask the landlord" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("links guests to /login with the current listing URL in state", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/listings/listing-1") {
+          return Promise.resolve(jsonResponse(baseListing));
+        }
+        if (url.startsWith("/api/distance")) {
+          return Promise.resolve(
+            jsonResponse({
+              origin: { latitude: 61.495, longitude: 23.785 },
+              distances: fourCommutes,
+            }),
+          );
+        }
+        return Promise.resolve(pageResponse([]));
+      }),
+    );
+
+    renderDetailPage("/listings/listing-1?destination=tamk-main", null);
+
+    const link = await screen.findByRole("link", { name: "Ask the landlord" });
+    expect(link).toHaveAttribute("href", "/login");
+
+    await user.click(link);
+    expect(await screen.findByText("Login route")).toBeInTheDocument();
+    expect(screen.getByTestId("route-state")).toHaveTextContent(
+      JSON.stringify({ from: "/listings/listing-1?destination=tamk-main" }),
+    );
+  });
+
+  it("shows unavailable message when listing has no linked landlord", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/listings/listing-1") {
+          return Promise.resolve(jsonResponse({ ...baseListing, owner: null }));
+        }
+        if (url.startsWith("/api/distance")) {
+          return Promise.resolve(
+            jsonResponse({
+              origin: { latitude: 61.495, longitude: 23.785 },
+              distances: fourCommutes,
+            }),
+          );
+        }
+        return Promise.resolve(pageResponse([]));
+      }),
+    );
+
+    renderDetailPage();
+
+    expect(
+      await screen.findByText(
+        "No landlord is linked to this listing. Messaging is unavailable.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Ask the landlord" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      code: "self_inquiry",
+      status: 400,
+      error: "Choose another user to message.",
+    },
+    {
+      code: "recipient_mismatch",
+      status: 400,
+      error: "This recipient does not manage the listing.",
+    },
+    {
+      code: "listing_owner_missing",
+      status: 409,
+      error: "This listing has no owner.",
+    },
+  ])(
+    "shows backend $code error in an alert without navigating",
+    async ({ code, status, error }) => {
+      const user = userEvent.setup();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          if (url === "/api/listings/listing-1") {
+            return Promise.resolve(jsonResponse(baseListing));
+          }
+          if (url.startsWith("/api/distance")) {
+            return Promise.resolve(
+              jsonResponse({
+                origin: { latitude: 61.495, longitude: 23.785 },
+                distances: fourCommutes,
+              }),
+            );
+          }
+          if (url === "/api/messages/conversations" && init?.method === "POST") {
+            return Promise.resolve(jsonResponse({ error, code }, status));
+          }
+          return Promise.resolve(pageResponse([]));
+        }),
+      );
+
+      renderDetailPage();
+
+      await user.click(
+        await screen.findByRole("button", { name: "Ask the landlord" }),
+      );
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveClass("listing-inquiry-error");
+      expect(alert).toHaveTextContent(error);
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Ask the landlord" }),
+        ).toBeEnabled(),
+      );
+    },
+  );
 });

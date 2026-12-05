@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { resolveDestination } from "../data/destinations";
+import { estimateCommute, formatCommuteSummary } from "../lib/commute";
 import {
   listingDetailHref,
   money,
@@ -23,6 +25,10 @@ function RecommendedHomes({
   onSelect,
   selectedDestinationId,
 }: RecommendedHomesProps) {
+  const destination = selectedDestinationId
+    ? resolveDestination(selectedDestinationId)
+    : undefined;
+
   return (
     <section
       className="recommendations"
@@ -60,47 +66,74 @@ function RecommendedHomes({
       {!loading && !errorMessage && items.length > 0 && (
         <>
           <ul className="recommendations__list">
-            {items.slice(0, 3).map((option) => (
-              <li key={option.id} className="recommendation">
-                <div className="recommendation__heading">
-                  <h3>{option.name}</h3>
-                  <span
-                    className="recommendation__score"
-                    aria-label={`Match score ${option.recommendation.score} of 100`}
-                  >
-                    {option.recommendation.score}/100
-                  </span>
-                </div>
+            {items.slice(0, 3).map((option) => {
+              const commute = destination
+                ? estimateCommute(option.location, destination)
+                : null;
 
-                <p className="recommendation__address">
-                  {option.location.address}, {option.location.city}
-                </p>
-                <p className="recommendation__cost">
-                  {money(option.total)} / month
-                </p>
+              return (
+                <li key={option.id} className="recommendation">
+                  <div className="recommendation__heading">
+                    <h3>{option.name}</h3>
+                    <span
+                      className="recommendation__score"
+                      aria-label={`Match score ${option.recommendation.score} of 100`}
+                    >
+                      {option.recommendation.score}/100
+                    </span>
+                  </div>
 
-                <ul className="recommendation__reasons">
-                  {option.recommendation.reasons.map((reason) => (
-                    <li key={reason}>{reason}</li>
-                  ))}
-                </ul>
+                  <p className="recommendation__address">
+                    {option.location.address}, {option.location.city}
+                  </p>
+                  <p className="recommendation__cost">
+                    {money(option.total)} / month
+                  </p>
 
-                <div className="recommendation__actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => onSelect(option.id)}
-                  >
-                    Show services on the map
-                  </button>
-                  <Link
-                    to={listingDetailHref(option.id, selectedDestinationId)}
-                  >
-                    View details
-                  </Link>
-                </div>
-              </li>
-            ))}
+                  {commute && (
+                    <p className="recommendation__commute">
+                      <svg
+                        className="recommendation__commute-icon"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" />
+                        <circle cx="12" cy="10" r="2.5" />
+                      </svg>
+                      <span>{formatCommuteSummary(commute)}</span>
+                    </p>
+                  )}
+
+                  <ul className="recommendation__reasons">
+                    {option.recommendation.reasons.map((reason) => (
+                      <li key={reason}>{reason}</li>
+                    ))}
+                  </ul>
+
+                  <div className="recommendation__actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => onSelect(option.id)}
+                    >
+                      Show services on the map
+                    </button>
+                    <Link
+                      to={listingDetailHref(option.id, selectedDestinationId)}
+                    >
+                      View details
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
 
           {total > 3 && (

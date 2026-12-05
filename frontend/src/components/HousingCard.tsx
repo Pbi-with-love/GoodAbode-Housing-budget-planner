@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { resolveDestination } from "../data/destinations";
+import { estimateCommute, formatCommuteSummary } from "../lib/commute";
 import { listingDetailHref, money, type HousingOption } from "../lib/housing";
 import HousingAffordability from "./HousingAffordability";
 import CardImage from "./CardImage";
@@ -15,6 +17,13 @@ type HousingCardProps = {
 };
 
 function HousingCard({ option, selected, onSelect, showAffordability, compared, comparisonDisabled, onToggleComparison, selectedDestinationId }: HousingCardProps) {
+  const destination = selectedDestinationId
+    ? resolveDestination(selectedDestinationId)
+    : undefined;
+  const commute = destination
+    ? estimateCommute(option.location, destination)
+    : null;
+
   return (
     <article
       className={`housing-card${selected ? " housing-card--selected" : ""}`}
@@ -47,7 +56,7 @@ function HousingCard({ option, selected, onSelect, showAffordability, compared, 
           <dl className="housing-card__facts">
             <div>
               <dt>Bedrooms</dt>
-              <dd>{option.bedrooms}</dd>
+              <dd>{option.bedrooms === 0 ? "Studio" : option.bedrooms}</dd>
             </div>
             <div>
               <dt>Bathrooms</dt>
@@ -81,11 +90,26 @@ function HousingCard({ option, selected, onSelect, showAffordability, compared, 
 
           {showAffordability && <HousingAffordability option={option} />}
 
-          {/* Travel values need backend route data; the frontend must not invent them. */}
-          <div className="housing-card__pending-cost">
-            <span>Transport and commute</span>
-            <strong>Not available yet</strong>
-          </div>
+          {commute && (
+            <p className="housing-card__commute">
+              <svg
+                className="housing-card__commute-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>
+              <span>{formatCommuteSummary(commute)}</span>
+            </p>
+          )}
         </div>
       </button>
       <FavoriteButton housingId={option.id} name={option.name} />
@@ -98,8 +122,9 @@ function HousingCard({ option, selected, onSelect, showAffordability, compared, 
         </Link>
         {onToggleComparison && (
           <label className="housing-card__compare">
-            <input type="checkbox" checked={compared ?? false} disabled={comparisonDisabled && !compared} onChange={() => onToggleComparison(option.id)} />
-            Compare {option.name}
+            <input type="checkbox" checked={compared ?? false} disabled={comparisonDisabled && !compared} onChange={() => onToggleComparison(option.id)} aria-label={`Compare ${option.name}`} />
+            {/* Short visible label keeps both card footers on one line; the input keeps the full name. */}
+            Compare
           </label>
         )}
       </div>

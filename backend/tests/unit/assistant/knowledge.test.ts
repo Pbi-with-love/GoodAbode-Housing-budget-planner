@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadFaqDir, parseFaq } from '../../../src/modules/assistant/embedding/knowledge.js';
 
 const dir = fileURLToPath(new URL('../../fixtures/knowledge', import.meta.url));
@@ -62,7 +64,11 @@ describe('loadFaqDir', () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 
-  it('returns [] for a missing dir', async () => {
-    expect(await loadFaqDir('/nonexistent')).toEqual([]);
+  it('throws for a missing dir, so the embedding run cannot delete every FAQ chunk', async () => {
+    await expect(loadFaqDir('/nonexistent')).rejects.toThrow('ENOENT');
+  });
+
+  it('throws for a dir without .md files', async () => {
+    await expect(loadFaqDir(mkdtempSync(join(tmpdir(), 'faq-')))).rejects.toThrow(/no \.md files/);
   });
 });

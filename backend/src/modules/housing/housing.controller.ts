@@ -37,6 +37,13 @@ export class HousingController {
     res.status(200).json({ ...page, items: page.items.map((o) => summarize(o, budget)) });
   };
 
+  browseListings = async (req: Request, res: Response): Promise<void> => {
+    const userId = (req as Partial<AuthenticatedRequest>).user?.id;
+    const budget = userId ? await this.budgetService.amountFor(userId) : undefined;
+    const page = await this.service.browse(req.query, userId ? { budget } : undefined);
+    res.status(200).json({ ...page, items: page.items.map((o) => summarize(o, budget)) });
+  };
+
   recommendListings = async (req: Request, res: Response): Promise<void> => {
     const userId = (req as Partial<AuthenticatedRequest>).user?.id;
     const budget = userId ? await this.budgetService.amountFor(userId) : undefined;

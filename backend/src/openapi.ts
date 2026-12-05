@@ -1,7 +1,9 @@
-import { StartConversation, SendMessage, ReadMessage } from './modules/messaging/messaging.schema.js';
+import { SendMessage, ReadMessage } from './modules/messaging/messaging.schema.js';
+import { registerSocialOpenApi } from './modules/social/openapi.js';
 import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { LISTING_SORTS } from './modules/housing/housing.schema.js';
+import { BROWSE_SORTS } from './modules/housing/housing.browse.js';
 import { PLACE_CATEGORIES } from './modules/places/places.model.js';
 
 extendZodWithOpenApi(z);
@@ -751,6 +753,45 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/listings/browse',
+  tags: ['Housing'],
+  description:
+    'Published listings in keyset-cursor batches (for every caller). Pass next_cursor back as cursor, with the same sort and filters. Commute and nearby filters are not supported.',
+  security: [{ [bearerAuth.name]: [] }, {}],
+  request: {
+    query: z.object({
+      sort: z.enum(BROWSE_SORTS).optional().openapi({ description: 'Defaults to newest' }),
+      limit: z.number().int().min(1).max(48).optional().openapi({ description: 'Defaults to 24' }),
+      cursor: z.string().optional().openapi({ description: 'next_cursor of the previous batch' }),
+      city: z.string().max(100).optional(),
+      housing_type: z.string().optional().openapi({ description: 'Comma-separated housing types' }),
+      amenities: z.string().optional().openapi({ description: 'Comma-separated amenity keys; listing must have all' }),
+      min_rent: z.number().min(0).max(1000000).optional(),
+      max_rent: z.number().min(0).max(1000000).optional(),
+      max_total: z.number().min(0).max(1000000).optional(),
+      bedrooms_min: z.number().int().min(0).max(100).optional(),
+      min_size_m2: z.number().min(0).max(100000).optional(),
+      available_by: z.string().optional().openapi({ description: 'YYYY-MM-DD' }),
+      within_budget: z.boolean().optional().openapi({ description: 'Needs login' }),
+      bbox: z.string().optional().openapi({ description: 'minLng,minLat,maxLng,maxLat' }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'One batch of published listings; next_cursor is null on the last one',
+      content: {
+        'application/json': {
+          schema: z.object({ items: z.array(HousingSummarySchema), next_cursor: z.string().nullable(), total: z.number().int() }),
+        },
+      },
+    },
+    400: err('Invalid sort, limit, cursor or filter'),
+    401: err('Session token invalid or expired, or within_budget without login'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/api/listings/recommended',
   tags: ['Housing'],
   description:
@@ -1140,6 +1181,24 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: '/api/me/listings/stats',
+  tags: ['Users'],
+  description: "Interest counts for every listing the caller owns, in any status (landlord or admin). Enquiries are the caller's non-hidden conversations about the listing.",
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: { description: 'One entry per own listing, zeros included', content: { 'application/json': { schema: z.object({
+      items: z.array(z.object({
+        listing_id: z.string().uuid(), saves: z.number().int().nonnegative(),
+        enquiries: z.number().int().nonnegative(), unread_enquiries: z.number().int().nonnegative(),
+      })),
+    }) } } },
+    401: err('Unauthorized'),
+    403: err('Not a landlord or admin'),
+  },
+});
+
+registry.registerPath({
   method: 'get', path: '/api/admin/listings', tags: ['Housing'],
   description: 'Admin only: listings from all owners in every status, newest first.',
   security: [{ [bearerAuth.name]: [] }],
@@ -1447,6 +1506,15 @@ const PrivateConversationSchema = z.object({
 });
 const messageSecurity = [{ [bearerAuth.name]: [] }];
 const conversationParams = z.object({ id: z.string().uuid() });
+const recipientId = z.string().uuid();
+const recipientEmail = z.string().email().max(254);
+const inquiryInput = z.union([
+  z.object({ listing_id: z.string().uuid() }).strict(),
+  z.object({ listing_id: z.string().uuid(), recipient_id: recipientId }).strict(),
+  z.object({ listing_id: z.string().uuid(), recipient_email: recipientEmail }).strict(),
+  z.object({ recipient_id: recipientId }).strict(),
+  z.object({ recipient_email: recipientEmail }).strict(),
+]);
 const messageErrors = { 400: err('Invalid input'), 401: err('Sign in required'), 404: err('Conversation or recipient not found'), 503: err('Messaging unavailable') };
 registry.registerPath({ method: 'get', path: '/api/messages/unread-count', tags: ['Messages'], security: messageSecurity,
   responses: { ...messageErrors, 200: { description: 'Total unread incoming messages across all conversations', content: { 'application/json': { schema: z.object({ count: z.number().int().nonnegative() }) } } } },
@@ -1456,9 +1524,9 @@ registry.registerPath({ method: 'get', path: '/api/messages/conversations', tags
   request: { query: userPageQuery }, responses: { ...messageErrors, 200: { description: 'Conversation page', content: { 'application/json': { schema: z.object({ items: z.array(PrivateConversationSchema), total: z.number(), page: z.number(), page_size: z.number() }) } } } },
 });
 registry.registerPath({ method: 'post', path: '/api/messages/conversations', tags: ['Messages'],
-  description: 'Start or reuse a private conversation. Supply one recipient ID or exact registered email. Optional listing must belong to the recipient and be visible to the caller.', security: messageSecurity,
-  request: { body: { required: true, content: { 'application/json': { schema: StartConversation } } } },
-  responses: { ...messageErrors, 201: { description: 'Conversation', content: { 'application/json': { schema: PrivateConversationSchema } } } },
+  description: 'Start or reuse a private conversation. Supply listing_id to contact its visible listing owner, optionally with one matching legacy recipient ID or email; direct conversations require exactly one recipient ID or email.', security: messageSecurity,
+  request: { body: { required: true, content: { 'application/json': { schema: inquiryInput } } } },
+  responses: { ...messageErrors, 400: err('Invalid input, self_inquiry, or recipient_mismatch'), 404: err('Listing is missing or invisible, or recipient was not found'), 409: err('listing_owner_missing: the visible listing has no owner'), 201: { description: 'Conversation', content: { 'application/json': { schema: PrivateConversationSchema } } } },
 });
 registry.registerPath({ method: 'delete', path: '/api/messages/conversations/{id}', tags: ['Messages'], security: messageSecurity,
   description: 'Hide the conversation from the caller inbox only and clear existing unread messages. Other participant history is preserved. A new message restores it to both inboxes.', request: { params: conversationParams },
@@ -1491,6 +1559,7 @@ registry.registerPath({ method: 'get', path: '/api/destinations/search', tags: [
 
 // ─── Generate document ──────────────────────────────────────────────────────
 
+registerSocialOpenApi(registry);
 const generator = new OpenApiGeneratorV3(registry.definitions);
 
 export const openApiDocument = generator.generateDocument({
@@ -1509,6 +1578,7 @@ export const openApiDocument = generator.generateDocument({
     { name: 'Collections', description: 'User-defined groups of saved housing options' },
     { name: 'Destinations', description: 'Campus catalogue and straight-line distance estimates' },
     { name: 'Messages', description: 'Private participant-only conversations' },
+    { name: 'Community', description: 'Groups, memberships, posts and comments' },
     { name: 'Health', description: 'Process and database readiness' },
   ],
 });

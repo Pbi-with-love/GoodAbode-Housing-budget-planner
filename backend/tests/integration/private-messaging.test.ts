@@ -8,6 +8,7 @@ const url = process.env.MESSAGING_TEST_DATABASE_URL;
 describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
   const schema = `messaging_test_${randomUUID().replaceAll('-', '')}`;
   const sql = postgres(url ?? 'postgres://unused', { max: 1, connection: { search_path: schema } });
+  const otherSql = postgres(url ?? 'postgres://unused', { max: 1, connection: { search_path: schema } });
   const repo = new MessagingRepository(sql);
   const service = new MessagingService(repo, {} as never);
   const a = randomUUID(), b = randomUUID(), outsider = randomUUID(), listing = randomUUID();
@@ -15,18 +16,49 @@ describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
   beforeAll(async () => {
     await sql.unsafe(`CREATE SCHEMA ${schema}`);
     await sql`CREATE TABLE users (id uuid PRIMARY KEY, name text, email text UNIQUE)`;
-    await sql`CREATE TABLE housing_options (id uuid PRIMARY KEY, name text)`;
+    await sql`CREATE TABLE housing_options (id uuid PRIMARY KEY, name text, owner_id uuid, status text)`;
     const migration = await readFile(new URL('../../migrations/0008_private_messages.sql', import.meta.url), 'utf8');
     await sql.unsafe(migration); await sql.unsafe(migration);
     const visibility = await readFile(new URL('../../migrations/0009_message_inbox_visibility.sql', import.meta.url), 'utf8');
     await sql.unsafe(visibility); await sql.unsafe(visibility);
     await sql`INSERT INTO users VALUES (${a}, 'Tenant', 'tenant@example.com'), (${b}, 'Landlord', 'landlord@example.com'), (${outsider}, 'Other', 'other@example.com')`;
-    await sql`INSERT INTO housing_options VALUES (${listing}, 'Test home')`;
-    id = await repo.start(a, b);
+    await sql`INSERT INTO housing_options VALUES (${listing}, 'Test home', ${b}, 'published')`;
+    id = (await repo.startDetailed(a, b, undefined, 'tenant')).id;
   });
-  afterAll(async () => { await sql.unsafe(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await sql.end(); });
+  afterAll(async () => { await otherSql.end(); await sql.unsafe(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await sql.end(); });
+  it('rechecks listing owner under a row lock before writing', async () => {
+    let unlock!: () => void;
+    let locked!: () => void;
+    const ready = new Promise<void>(resolve => { locked = resolve; });
+    const release = new Promise<void>(resolve => { unlock = resolve; });
+    const transfer = otherSql.begin(async tx => {
+      await tx`UPDATE housing_options SET owner_id = ${outsider} WHERE id = ${listing}`;
+      locked();
+      await release;
+    });
+    await ready;
+    const inquiry = repo.startDetailed(a, b, { id: listing, name: 'Test home' }, 'tenant');
+    unlock();
+    await transfer;
+    await expect(inquiry).rejects.toMatchObject({ code: 'recipient_mismatch' });
+    const rows = await sql`SELECT id FROM message_conversations WHERE listing_id = ${listing}`;
+    expect(rows).toHaveLength(0);
+    await sql`UPDATE housing_options SET owner_id = ${b} WHERE id = ${listing}`;
+  });
+  it('reports creation and message retry state only after committed writes', async () => {
+    const created = await repo.startDetailed(a, b, { id: listing, name: 'Test home' }, 'tenant');
+    const reused = await repo.startDetailed(a, b, { id: listing, name: 'Test home' }, 'tenant');
+    expect(created).toMatchObject({ created: true });
+    expect(reused).toEqual({ id: created.id, created: false });
+    const client = randomUUID();
+    const first = await repo.sendDetailed(a, created.id, 'Once', client);
+    const retry = await repo.sendDetailed(a, created.id, 'Once', client);
+    expect(first?.created).toBe(true);
+    expect(retry).toMatchObject({ created: false, message: { id: first?.message.id } });
+    await sql`DELETE FROM message_conversations WHERE id = ${created.id}`;
+  });
   it('reuses a conversation independent of participant order', async () => {
-    expect(await repo.start(b, a)).toBe(id);
+    expect((await repo.startDetailed(b, a, undefined, 'tenant')).id).toBe(id);
   });
   it('persists a message once across retries and tracks unread messages', async () => {
     const client = randomUUID();
@@ -77,7 +109,7 @@ describe.skipIf(!url)('Private messaging against disposable PostgreSQL', () => {
     expect(await repo.unreadCount(a)).toBe(0);
   });
   it('preserves listing context when the listing is deleted', async () => {
-    const linked = await repo.start(a, b, { id: listing, name: 'Test home' });
+    const { id: linked } = await repo.startDetailed(a, b, { id: listing, name: 'Test home' }, 'tenant');
     await repo.send(b, linked, 'About this home', randomUUID());
     await sql`DELETE FROM housing_options WHERE id = ${listing}`;
     expect(await repo.get(a, linked)).toMatchObject({ listing_id: null, listing_name: 'Test home' });

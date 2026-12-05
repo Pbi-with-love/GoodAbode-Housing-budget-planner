@@ -1,7 +1,11 @@
+import { resolveDestination } from "../data/destinations";
+import { shortDestinationName } from "../lib/commute";
 import type { HousingOption } from "../lib/housing";
 import HousingCard from "./HousingCard";
 
 export type HousingListStatus = "loading" | "success" | "error";
+
+export type HousingSortOption = "default" | "price_asc" | "nearest";
 
 type HousingListProps = {
   options: HousingOption[];
@@ -14,6 +18,9 @@ type HousingListProps = {
   comparedIds?: string[];
   onToggleComparison?: (id: string) => void;
   selectedDestinationId?: string;
+  sortBy?: HousingSortOption;
+  onSortChange?: (sort: HousingSortOption) => void;
+  isRecommended?: boolean;
 };
 
 function resultLabel(count: number): string {
@@ -31,7 +38,14 @@ function HousingList({
   comparedIds = [],
   onToggleComparison,
   selectedDestinationId,
+  sortBy = "default",
+  onSortChange,
+  isRecommended = false,
 }: HousingListProps) {
+  const destination = selectedDestinationId
+    ? resolveDestination(selectedDestinationId)
+    : undefined;
+
   return (
     <section
       className="housing-results"
@@ -40,12 +54,35 @@ function HousingList({
       <div className="housing-results__header">
         <div>
           <p className="eyebrow">Available housing</p>
-          <h2 id="housing-results-title">
+          <h2 id="housing-results-title" aria-live="polite">
             {status === "success"
               ? resultLabel(options.length)
               : "Housing options"}
           </h2>
         </div>
+
+        {onSortChange && status === "success" && options.length > 0 && (
+          <div className="housing-results__sort">
+            <label htmlFor="housing-sort">Sort</label>
+            <select
+              id="housing-sort"
+              value={sortBy === "nearest" && !destination ? "default" : sortBy}
+              onChange={(event) =>
+                onSortChange(event.target.value as HousingSortOption)
+              }
+            >
+              <option value="default">
+                {isRecommended ? "Recommended" : "Newest"}
+              </option>
+              <option value="price_asc">Price: low to high</option>
+              {destination && (
+                <option value="nearest">
+                  Nearest to {shortDestinationName(destination)}
+                </option>
+              )}
+            </select>
+          </div>
+        )}
       </div>
 
       {status === "loading" && (

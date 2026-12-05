@@ -4,53 +4,6 @@
   color: var(--text);
 }
 
-.account-page__main {
-  min-height: calc(100svh - 72px);
-  padding: 64px 24px 96px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-}
-
-.account-card {
-  width: min(440px, 100%);
-  margin-top: 24px;
-  padding: 36px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-}
-
-.account-card h1 {
-  font-size: 30px;
-  line-height: 1.15;
-}
-
-.account-card__description {
-  margin-top: 12px;
-  color: var(--text);
-  line-height: 1.6;
-}
-
-.account-card__link {
-  display: inline-block;
-  margin-top: 20px;
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.account-card__link:hover {
-  text-decoration: underline;
-}
-
-.account-card__link:focus-visible {
-  border-radius: 4px;
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 /* Dashboard layout */
 
 .account-dashboard {
@@ -605,7 +558,7 @@
 
 @media (max-width: 900px) {
   .account-dashboard {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
 
@@ -635,15 +588,6 @@
 }
 
 @media (max-width: 560px) {
-  .account-page__main {
-    padding: 32px 20px 64px;
-  }
-
-  .account-card {
-    margin-top: 0;
-    padding: 28px 24px;
-  }
-
   .account-dashboard {
     padding: 32px 20px 64px;
   }

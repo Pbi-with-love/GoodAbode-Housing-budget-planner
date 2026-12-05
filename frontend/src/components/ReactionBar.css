@@ -1,0 +1,294 @@
+.reaction-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.reaction-bar--split {
+  width: 100%;
+  align-items: stretch;
+  gap: 0;
+}
+
+.reaction-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.reaction-bar__summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+}
+
+.reaction-bar__summary-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.reaction-bar__summary-end {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.reaction-bar__action-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.reaction-bar__summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.reaction-bar__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.reaction-bar__pill:hover {
+  border-color: var(--input-border);
+  background: var(--accent-bg);
+}
+
+.reaction-bar__pill--like {
+  background: var(--reaction-like-bg);
+  color: var(--reaction-like-fg);
+  border-color: transparent;
+}
+
+.reaction-bar__pill--love {
+  background: var(--reaction-love-bg);
+  color: var(--reaction-love-fg);
+  border-color: transparent;
+}
+
+.reaction-bar__pill--active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.reaction-bar__pill--like.reaction-bar__pill--active {
+  border-color: var(--reaction-like-fg);
+  background: var(--reaction-like-bg);
+  color: var(--reaction-like-fg);
+}
+
+.reaction-bar__pill--love.reaction-bar__pill--active {
+  border-color: var(--reaction-love-fg);
+  background: var(--reaction-love-bg);
+  color: var(--reaction-love-fg);
+}
+
+.reaction-bar__emoji {
+  line-height: 1;
+}
+
+.reaction-bar__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.reaction-bar__picker-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.reaction-bar--split .reaction-bar__picker-wrap {
+  flex: 1;
+}
+
+.reaction-bar__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 30px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.reaction-bar__trigger--action {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.reaction-bar__trigger:hover {
+  border-color: var(--input-border);
+  background: var(--surface-subtle);
+  color: var(--text-h);
+}
+
+.reaction-bar__trigger--action:hover {
+  border-color: transparent;
+  background: var(--surface-subtle);
+  color: var(--text-h);
+}
+
+.reaction-bar__trigger--active {
+  padding: 4px 10px;
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.reaction-bar__trigger--action.reaction-bar__trigger--active {
+  padding: 6px 12px;
+  border-color: transparent;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.reaction-bar__trigger--like.reaction-bar__trigger--active {
+  border-color: var(--reaction-like-fg);
+  background: var(--reaction-like-bg);
+  color: var(--reaction-like-fg);
+}
+
+.reaction-bar__trigger--action.reaction-bar__trigger--like.reaction-bar__trigger--active {
+  border-color: transparent;
+}
+
+.reaction-bar__trigger--love.reaction-bar__trigger--active {
+  border-color: var(--reaction-love-fg);
+  background: var(--reaction-love-bg);
+  color: var(--reaction-love-fg);
+}
+
+.reaction-bar__trigger--action.reaction-bar__trigger--love.reaction-bar__trigger--active {
+  border-color: transparent;
+}
+
+.reaction-bar__neutral-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.reaction-bar__menu {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 4px 12px rgba(43, 37, 33, 0.12);
+}
+
+.reaction-bar__menu--above {
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
+  transform: none;
+}
+
+@media (max-width: 560px) {
+  .reaction-bar__menu {
+    top: calc(100% + 6px);
+    left: 0;
+    transform: none;
+  }
+
+  .reaction-bar__menu--above {
+    top: auto;
+    bottom: calc(100% + 6px);
+    left: 0;
+    transform: none;
+  }
+}
+
+.reaction-bar__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.reaction-bar__option:hover,
+.reaction-bar__option:focus-visible {
+  background: var(--surface-subtle);
+  transform: scale(1.1);
+}
+
+.reaction-bar__option--selected {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.reaction-bar button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.reaction-bar__error {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

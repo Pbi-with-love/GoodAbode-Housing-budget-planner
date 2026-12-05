@@ -286,4 +286,32 @@ describe("listing lifecycle requests", () => {
       status: 403,
     });
   });
+
+  it("loads landlord listing interest stats when the endpoint is available", async () => {
+    const items = [
+      { listing_id: "housing-1", saves: 4, enquiries: 2, unread_enquiries: 1 },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue(json({ items }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(service.fetchMyListingStats(session)).resolves.toEqual(items);
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/me/listings/stats");
+    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok");
+  });
+
+  it("returns null when listing stats endpoint returns 404 or fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json({ error: "Not found" }, 404)),
+    );
+    await expect(service.fetchMyListingStats(session)).resolves.toBeNull();
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+    await expect(service.fetchMyListingStats(session)).resolves.toBeNull();
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ wrong: true })));
+    await expect(service.fetchMyListingStats(session)).resolves.toBeNull();
+  });
 });

@@ -5,14 +5,30 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import Navigation from "../components/Navigation";
+import SignInRequired from "../components/SignInRequired";
 import type { AuthSession } from "../lib/auth";
+import { useSocialLiveSync } from "../realtime/SocialRealtimeContext";
 import {
   deletePrivateConversation, getConversation, listConversations, listMessages, markConversationRead,
   recipientName, sendMessage, startConversation,
-  type Conversation, type ConversationPage, type PrivateMessage,
+  type Conversation, type ConversationPage, type PrivateMessage, type Recipient,
 } from "../services/messagingService";
 import "./MessagesPage.css";
 
+
+const NON_RETRYABLE_CODES = new Set([
+  "self_inquiry",
+  "recipient_mismatch",
+  "listing_owner_missing",
+  "recipient_not_found",
+]);
+
+function isNonRetryableError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const code = "code" in err && typeof err.code === "string" ? err.code : "";
+  const status = "status" in err && typeof err.status === "number" ? err.status : 0;
+  return NON_RETRYABLE_CODES.has(code) || status === 403 || status === 404;
+}
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Messages could not be loaded. Please try again.";
 function mergeMessages(current: PrivateMessage[], incoming: PrivateMessage[]) {
@@ -26,9 +42,8 @@ function dateLabel(value: string) {
 
 export default function MessagesPage() {
   const { session } = useAuth();
-  const location = useLocation();
   return <div className="messages-page"><Navigation />
-    {!session ? <main className="messages-main"><h1>Messages</h1><p>Sign in to contact landlords and other users.</p><Link to="/login" state={{ from: location.pathname + location.search }}>Sign in</Link></main>
+    {!session ? <SignInRequired title="Messages" text="Sign in to contact landlords and other users." />
       : <MessagesWorkspace key={session.access_token} session={session} />}
   </div>;
 }
@@ -42,22 +57,21 @@ function MessagesWorkspace({ session }: { session: AuthSession }) {
   const [reload, setReload] = useState(0);
   const refresh = useCallback(() => setReload(value => value + 1), []);
   const deleted = () => { setPage(1); refresh(); };
-  useEffect(() => {
-    const controller = new AbortController();
-    let running = false;
-    async function load() {
-      if (running || document.hidden) return;
-      running = true;
+  useSocialLiveSync({
+    enabled: true,
+    targets: [],
+    refreshKey: `${page}:${reload}`,
+    matchesEvent: event => event.resource === "conversation" || event.resource === "message",
+    onRefresh: async (_reason, signal) => {
       try {
-        const result = await listConversations(session, page, controller.signal);
-        if (!controller.signal.aborted) { setInbox(result); setError(""); }
-      } catch (err) { if (!controller.signal.aborted) setError(errorText(err)); }
-      finally { running = false; }
-    }
-    void load();
-    const timer = window.setInterval(() => void load(), 5000);
-    return () => { controller.abort(); window.clearInterval(timer); };
-  }, [session, page, reload]);
+        const result = await listConversations(session, page, signal);
+        if (!signal.aborted) { setInbox(result); setError(""); }
+      } catch (err) {
+        if (!signal.aborted) setError(errorText(err));
+      }
+    },
+    pollIntervalMs: 5000,
+  });
   const recipient = searchParams.get("recipient") ?? "";
   const listing = searchParams.get("listing") ?? "";
   return <main className="messages-main">
@@ -99,47 +113,65 @@ function ConversationView({ session, id, recipient, listing, onRead, onDeleted }
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState("");
   const [sendError, setSendError] = useState("");
+  const [sendErrorRetryable, setSendErrorRetryable] = useState(true);
   const [sending, setSending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reload, setReload] = useState(0);
   const operation = useRef<{ clientId: string; conversationId?: string } | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const scrollAfterSend = useRef(false);
+  const firstLoadRef = useRef(true);
+  const lastReadIdRef = useRef("");
   useEffect(() => {
     if (!isNew || !recipient) return;
     const controller = new AbortController();
     recipientName(session, recipient, controller.signal).then(setName).catch(err => { if (!controller.signal.aborted) setError(errorText(err)); });
     return () => controller.abort();
   }, [isNew, recipient, session]);
-  useEffect(() => {
-    if (isNew) return;
-    const controller = new AbortController();
-    let running = false;
-    let first = true;
-    let readId = "";
-    async function load() {
-      if (running || document.hidden) return;
-      running = true;
+  useSocialLiveSync({
+    enabled: !isNew,
+    targets: [],
+    refreshKey: reload,
+    matchesEvent: event =>
+      (event.resource === "message" && event.conversation_id === id) ||
+      (event.resource === "conversation" && event.id === id),
+    onRefresh: async (_reason, signal) => {
       try {
-        if (first) setConversation(await getConversation(session, id, controller.signal));
-        const result = await listMessages(session, id, undefined, controller.signal);
-        if (controller.signal.aborted) return;
-        setItems(current => mergeMessages(current, result.items));
-        if (first) { setHasMore(result.has_more); scrollAfterSend.current = true; first = false; }
+        const currentConversation = await getConversation(session, id, signal);
+        if (signal.aborted) return;
+        setConversation(currentConversation);
+        const result = await listMessages(session, id, undefined, signal);
+        if (signal.aborted) return;
+        setItems(current => {
+          if (current.length > 0 && result.items.length > 0) {
+            const currentIds = new Set(current.map(item => item.id));
+            const overlaps = result.items.some(item => currentIds.has(item.id));
+            if (!overlaps) {
+              setHasMore(result.has_more);
+              return mergeMessages([], result.items);
+            }
+          }
+          return mergeMessages(current, result.items);
+        });
+        if (firstLoadRef.current) {
+          setHasMore(result.has_more);
+          scrollAfterSend.current = true;
+          firstLoadRef.current = false;
+        }
         setError(""); setLoading(false);
         const last = result.items.at(-1);
-        if (last && readId !== last.id) {
+        if (last && lastReadIdRef.current !== last.id && !document.hidden) {
           await markConversationRead(session, id, last.id);
-          if (controller.signal.aborted) return;
-          readId = last.id; onRead();
+          if (signal.aborted) return;
+          lastReadIdRef.current = last.id;
+          onRead();
         }
-      } catch (err) { if (!controller.signal.aborted) { setError(errorText(err)); setLoading(false); } }
-      finally { running = false; }
-    }
-    void load();
-    const timer = window.setInterval(() => void load(), 5000);
-    return () => { controller.abort(); window.clearInterval(timer); };
-  }, [session, id, isNew, reload, onRead]);
+      } catch (err) {
+        if (!signal.aborted) { setError(errorText(err)); setLoading(false); }
+      }
+    },
+    pollIntervalMs: 5000,
+  });
   useEffect(() => {
     if (scrollAfterSend.current) { bottom.current?.scrollIntoView?.({ block: "nearest" }); scrollAfterSend.current = false; }
   }, [items]);
@@ -163,18 +195,27 @@ function ConversationView({ session, id, recipient, listing, onRead, onDeleted }
     const pending = operation.current;
     try {
       if (!pending.conversationId) {
-        const created = await startConversation(session, recipient ? { recipient_id: recipient, ...(listing ? { listing_id: listing } : {}) } : { recipient_email: email.trim() });
+        const target: Recipient = recipient
+          ? { recipient_id: recipient, ...(listing ? { listing_id: listing } : {}) }
+          : listing
+            ? { listing_id: listing }
+            : { recipient_email: email.trim() };
+        const created = await startConversation(session, target);
         pending.conversationId = created.id;
       }
       const sent = await sendMessage(session, pending.conversationId, content, pending.clientId);
       scrollAfterSend.current = true;
       setItems(current => mergeMessages(current, [sent])); setDraft(""); operation.current = null; onRead();
       if (isNew) navigate(`/messages/${pending.conversationId}`, { replace: true, state: { focusComposer: true } });
-    } catch (err) { setSendError(`Message not confirmed. ${errorText(err)}`); }
+    } catch (err) {
+      const nonRetryable = isNonRetryableError(err);
+      setSendErrorRetryable(!nonRetryable);
+      setSendError(nonRetryable ? errorText(err) : `Message not confirmed. ${errorText(err)}`);
+    }
     finally { setSending(false); }
   }
   return <section className="messages-thread" aria-label="Conversation">
-    <header className="messages-thread__heading"><h2>{isNew ? name ? `Message ${name}` : "New message" : conversation?.recipient.name ?? "Conversation"}</h2>
+    <header className="messages-thread__heading"><h2>{isNew ? (name ? `Message ${name}` : listing ? "Message landlord" : "New message") : conversation?.recipient.name ?? "Conversation"}</h2>
       {!isNew && conversation && <button type="button" disabled={sending} onClick={() => setConfirmDelete(true)}>Delete conversation</button>}
       {conversation?.listing_name && <p>{conversation.listing_id ? <Link to={`/listings/${conversation.listing_id}`}>{conversation.listing_name}</Link> : conversation.listing_name}</p>}
     </header>
@@ -190,11 +231,11 @@ function ConversationView({ session, id, recipient, listing, onRead, onDeleted }
       <div ref={bottom} />
     </div>
     <form className="messages-composer" aria-label="Send a message" onSubmit={event => void submit(event)}>
-      {isNew && !recipient && <div><label htmlFor="recipient-email">Recipient email</label><input id="recipient-email" type="email" autoComplete="off" maxLength={254} required value={email} disabled={sending} onChange={event => { setEmail(event.target.value); operation.current = null; setSendError(""); }} /><p className="messages-thread__hint">Enter the email they use for GoodAbode.</p></div>}
+      {isNew && !recipient && !listing && <div><label htmlFor="recipient-email">Recipient email</label><input id="recipient-email" type="email" autoComplete="off" maxLength={254} required value={email} disabled={sending} onChange={event => { setEmail(event.target.value); operation.current = null; setSendError(""); }} /><p className="messages-thread__hint">Enter the email they use for GoodAbode.</p></div>}
       {isNew && recipient && !name && !error && <p role="status">Loading recipient…</p>}
       <label htmlFor="message-content">Message</label><textarea ref={composer} id="message-content" aria-describedby="message-shortcuts" onKeyDown={event => chatInputKeyDown(event, value => { setDraft(value); operation.current = null; setSendError(""); })} rows={3} maxLength={2000} required value={draft} readOnly={sending} onChange={event => { setDraft(event.target.value); operation.current = null; setSendError(""); }} />
       <p id="message-shortcuts" className="messages-thread__hint">Enter to send · Ctrl or Cmd + Enter for a new line</p>
-      {sendError && <p role="alert">{sendError} Your text is kept so you can try again.</p>}
+      {sendError && <p role="alert">{sendError}{sendErrorRetryable ? " Your text is kept so you can try again." : ""}</p>}
       <div className="messages-composer__actions"><span>{draft.length}/2000</span><button className="messages-primary" type="submit" disabled={sending || !draft.trim() || (!isNew && !conversation) || (isNew && Boolean(recipient) && !name)}>{sending ? "Sending…" : "Send message"}</button></div>
     </form>
     {confirmDelete && <ConversationDeleteDialog description="This removes the conversation from your inbox only. The other person keeps their history. A new message will bring it back." onClose={() => setConfirmDelete(false)} onConfirm={async () => {

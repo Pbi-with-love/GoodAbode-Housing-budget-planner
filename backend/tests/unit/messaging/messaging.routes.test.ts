@@ -17,10 +17,10 @@ function setup() {
     hide: vi.fn().mockResolvedValue(true),
     unreadCount: vi.fn().mockResolvedValue(3),
     recipient: vi.fn().mockResolvedValue({ id: B, name: 'Landlord' }),
-    start: vi.fn().mockResolvedValue(ID), get: vi.fn().mockResolvedValue(conversation),
+    startDetailed: vi.fn().mockResolvedValue({ id: ID, created: true }), get: vi.fn().mockResolvedValue(conversation),
     list: vi.fn().mockResolvedValue({ items: [conversation], total: 1 }),
     messages: vi.fn().mockResolvedValue([]),
-    send: vi.fn().mockResolvedValue({ id: CLIENT, conversation_id: ID, sender_id: A, content: 'Hello', created_at: '' }),
+    sendDetailed: vi.fn().mockResolvedValue({ message: { id: CLIENT, conversation_id: ID, sender_id: A, content: 'Hello', created_at: '' }, created: true, participants: [A, B] }),
     markRead: vi.fn().mockResolvedValue(true),
   };
   const housing = { getVisible: vi.fn().mockResolvedValue({ id: CLIENT, name: 'Home', owner: { id: B } }) };
@@ -46,17 +46,17 @@ describe('Private messaging API', () => {
     const t = setup();
     await withToken(request(t.app).post('/api/messages/conversations')).send({ recipient_email: ' LANDLORD@example.com ' }).expect(201);
     expect(t.repository.recipient).toHaveBeenCalledWith({ email: 'landlord@example.com', id: undefined });
-    expect(t.repository.start).toHaveBeenCalledWith(A, B, undefined);
+    expect(t.repository.startDetailed).toHaveBeenCalledWith(A, B, undefined, actor.role);
   });
   it('validates that the recipient owns the listing', async () => {
     const t = setup(); t.housing.getVisible.mockResolvedValueOnce({ id: CLIENT, name: 'Home', owner: { id: A } });
     await withToken(request(t.app).post('/api/messages/conversations')).send({ recipient_id: B, listing_id: CLIENT }).expect(400);
-    expect(t.repository.start).not.toHaveBeenCalled();
+    expect(t.repository.startDetailed).not.toHaveBeenCalled();
   });
   it('does not allow contacting yourself', async () => {
     const t = setup(); t.repository.recipient.mockResolvedValueOnce({ id: A, name: 'Tenant' });
     await withToken(request(t.app).post('/api/messages/conversations')).send({ recipient_id: A }).expect(400);
-    expect(t.repository.start).not.toHaveBeenCalled();
+    expect(t.repository.startDetailed).not.toHaveBeenCalled();
   });
   it('returns a useful error for a missing recipient', async () => {
     const t = setup(); t.repository.recipient.mockResolvedValueOnce(undefined);
@@ -65,14 +65,14 @@ describe('Private messaging API', () => {
   });
   it('takes the sender from the session and trims messages', async () => {
     const t = setup(); await withToken(request(t.app).post(`/api/messages/conversations/${ID}/messages`)).send({ content: ' Hello ', client_id: CLIENT }).expect(201);
-    expect(t.repository.send).toHaveBeenCalledWith(A, ID, 'Hello', CLIENT);
+    expect(t.repository.sendDetailed).toHaveBeenCalledWith(A, ID, 'Hello', CLIENT);
   });
   it.each([{ content: ' ', client_id: CLIENT }, { content: 'a'.repeat(2001), client_id: CLIENT }, { content: 'Hello', client_id: 'invalid' }, { content: 'Hello', client_id: CLIENT, sender_id: B }])('rejects invalid or spoofed message input', async body => {
     const t = setup(); await withToken(request(t.app).post(`/api/messages/conversations/${ID}/messages`)).send(body).expect(400);
-    expect(t.repository.send).not.toHaveBeenCalled();
+    expect(t.repository.sendDetailed).not.toHaveBeenCalled();
   });
   it('returns 404 when the repository rejects access', async () => {
-    const t = setup(); t.repository.get.mockResolvedValueOnce(undefined); t.repository.messages.mockResolvedValueOnce(undefined); t.repository.send.mockResolvedValueOnce(undefined); t.repository.markRead.mockResolvedValueOnce(false);
+    const t = setup(); t.repository.get.mockResolvedValueOnce(undefined); t.repository.messages.mockResolvedValueOnce(undefined); t.repository.sendDetailed.mockResolvedValueOnce(undefined as never); t.repository.markRead.mockResolvedValueOnce(false);
     await withToken(request(t.app).get(`/api/messages/conversations/${ID}`)).expect(404);
     await withToken(request(t.app).get(`/api/messages/conversations/${ID}/messages`)).expect(404);
     await withToken(request(t.app).post(`/api/messages/conversations/${ID}/messages`)).send({ content: 'Hello', client_id: CLIENT }).expect(404);
@@ -109,4 +109,47 @@ it('hides a conversation for the authenticated participant only', async () => {
   t.repository.hide.mockResolvedValueOnce(false);
   await withToken(request(t.app).delete(`/api/messages/conversations/${ID}`)).expect(404);
   await withToken(request(t.app).delete('/api/messages/conversations/invalid')).expect(400);
+});
+
+describe('listing-only inquiry contract', () => {
+  it('resolves the visible listing owner without a recipient in the request', async () => {
+    const t = setup();
+    await withToken(request(t.app).post('/api/messages/conversations')).send({ listing_id: CLIENT }).expect(201);
+    expect(t.housing.getVisible).toHaveBeenCalledWith(CLIENT, actor);
+    expect(t.repository.startDetailed).toHaveBeenCalledWith(A, B, expect.objectContaining({ id: CLIENT }), actor.role);
+  });
+  it('reports a visible listing with no owner', async () => {
+    const t = setup(); t.housing.getVisible.mockResolvedValueOnce({ id: CLIENT, name: 'Home', owner: null } as never);
+    const res = await withToken(request(t.app).post('/api/messages/conversations')).send({ listing_id: CLIENT }).expect(409);
+    expect(res.body.code).toBe('listing_owner_missing');
+  });
+  it('reports self inquiry and legacy recipient mismatch distinctly', async () => {
+    const t = setup(); t.housing.getVisible.mockResolvedValueOnce({ id: CLIENT, name: 'Home', owner: { id: A } });
+    const self = await withToken(request(t.app).post('/api/messages/conversations')).send({ listing_id: CLIENT }).expect(400);
+    expect(self.body.code).toBe('self_inquiry');
+    t.repository.recipient.mockResolvedValueOnce({ id: A, name: 'Tenant' });
+    const mismatch = await withToken(request(t.app).post('/api/messages/conversations')).send({ listing_id: CLIENT, recipient_id: A }).expect(400);
+    expect(mismatch.body.code).toBe('recipient_mismatch');
+  });
+});
+
+
+describe('messaging invalidations', () => {
+  it('publishes only committed changes to participant rooms and skips retries', async () => {
+    const t = setup();
+    const publish = vi.fn();
+    const repo = { recipient: t.repository.recipient, startDetailed: vi.fn().mockResolvedValue({ id: ID, created: true }), get: t.repository.get, sendDetailed: vi.fn().mockResolvedValueOnce({ message: { id: CLIENT, conversation_id: ID }, created: true, participants: [A, B] }).mockResolvedValueOnce({ message: { id: CLIENT, conversation_id: ID }, created: false, participants: [A, B] }), hide: vi.fn().mockResolvedValue(true), markRead: vi.fn().mockResolvedValue(true) };
+    const service = new MessagingService(repo as never, t.housing as never, publish);
+    await service.start(actor as never, { recipient_id: B });
+    await service.send(A, ID, { content: 'Hello', client_id: CLIENT });
+    await service.send(A, ID, { content: 'Hello', client_id: CLIENT });
+    await service.hide(A, ID);
+    await service.markRead(A, ID, { message_id: CLIENT });
+    expect(publish.mock.calls).toEqual([
+      [['user:' + A, 'user:' + B], { resource: 'conversation', action: 'created', id: ID }],
+      [['user:' + A, 'user:' + B], { resource: 'message', action: 'created', id: CLIENT, conversation_id: ID }],
+      [['user:' + A], { resource: 'conversation', action: 'updated', id: ID }],
+      [['user:' + A], { resource: 'conversation', action: 'updated', id: ID }],
+    ]);
+  });
 });

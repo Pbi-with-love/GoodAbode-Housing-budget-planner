@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     // Proxy /api to the Rust backend during development.
     proxy: {
+      "/api/social/socket.io": { target: "http://127.0.0.1:3000", ws: true },
       "/api": "http://127.0.0.1:3000",
       "/media": "http://127.0.0.1:3000",
     },

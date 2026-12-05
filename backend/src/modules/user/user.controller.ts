@@ -15,6 +15,11 @@ export class UserController {
     res.status(200).json(await this.service.listingsOf(id, req.query, (req as Partial<AuthenticatedRequest>).user?.id));
   };
 
+  getMyListingStats = async (req: Request, res: Response): Promise<void> => {
+    const { user } = req as AuthenticatedRequest;
+    res.status(200).json(await this.service.listingStats(user.id));
+  };
+
   getMyListings = async (req: Request, res: Response): Promise<void> => {
     const { user } = req as AuthenticatedRequest;
     res.status(200).json(await this.service.myListings(user.id, req.query));

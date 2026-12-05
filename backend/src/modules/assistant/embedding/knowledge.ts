@@ -74,13 +74,10 @@ export function parseFaq(source: string, markdown: string): KnowledgeChunk[] {
   return chunks;
 }
 
+/** A missing or empty dir throws: an empty list would make the embedding run delete every FAQ chunk in the shared DB. */
 export async function loadFaqDir(dir: string): Promise<KnowledgeChunk[]> {
-  let files: string[];
-  try {
-    files = (await readdir(dir)).filter((f) => f.endsWith('.md')).sort();
-  } catch {
-    return [];
-  }
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.md')).sort();
+  if (files.length === 0) throw new Error(`${dir} has no .md files`);
   const out: KnowledgeChunk[] = [];
   for (const file of files) {
     try {

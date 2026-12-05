@@ -1,0 +1,83 @@
+.overflow-menu {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.overflow-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.overflow-menu__trigger--md {
+  width: 36px;
+  height: 36px;
+}
+
+.overflow-menu__trigger--sm {
+  width: 32px;
+  height: 32px;
+}
+
+.overflow-menu__trigger:hover {
+  background: var(--surface-subtle);
+  color: var(--text-h);
+}
+
+.overflow-menu__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  min-width: 148px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 4px 12px rgba(43, 37, 33, 0.12);
+  display: grid;
+  gap: 2px;
+}
+
+.overflow-menu__item {
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.overflow-menu__item:hover:not(:disabled),
+.overflow-menu__item:focus-visible {
+  background: var(--surface-subtle);
+}
+
+.overflow-menu__item--danger {
+  color: var(--danger);
+}
+
+.overflow-menu__item--danger:hover:not(:disabled),
+.overflow-menu__item--danger:focus-visible {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.overflow-menu__item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
