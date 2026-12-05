@@ -1,0 +1,229 @@
+.listing-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.listing-tabs__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.listing-tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.listing-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.listing-tabs__tab:hover {
+  background: var(--surface-subtle);
+}
+
+.listing-tabs__tab--active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.listing-tabs__tab--active:hover {
+  background: var(--accent-bg);
+}
+
+.listing-tabs__label {
+  white-space: nowrap;
+}
+
+.listing-tabs__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.listing-tabs__tab--active .listing-tabs__count {
+  background: var(--panel);
+  color: var(--accent);
+}
+
+.listing-tabs__search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 260px;
+  max-width: 340px;
+  min-width: 0;
+}
+
+.listing-tabs__search-label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.listing-tabs__search-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.listing-tabs__search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.listing-tabs__search-icon {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.listing-tabs__search-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px 10px 38px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  transition:
+    border-color var(--duration-fast) ease,
+    background-color var(--duration-fast) ease;
+}
+
+.listing-tabs__search-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.listing-tabs__search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.listing-tabs__search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease;
+}
+
+.listing-tabs__search-clear:hover {
+  background: var(--surface-subtle);
+}
+
+.listing-tabs__clear-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.listing-tabs__tab:focus-visible,
+.listing-tabs__search-input:focus-visible,
+.listing-tabs__search-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.listing-tabs__summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .listing-tabs {
+    padding: 12px;
+  }
+
+  .listing-tabs__controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .listing-tabs__list {
+    gap: 6px;
+  }
+
+  .listing-tabs__tab {
+    padding: 8px 12px;
+  }
+
+  .listing-tabs__search {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+}

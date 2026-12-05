@@ -1,0 +1,498 @@
+.landlord-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: 20px;
+  color: var(--text);
+  min-width: 0;
+}
+
+.landlord-card__main {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+
+.landlord-card__media {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.landlord-card__photo-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--surface-subtle);
+}
+
+.landlord-card__photo-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.landlord-card__media-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  text-align: center;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.landlord-card__photo-count {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-h);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.landlord-card__photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 12px;
+  border: 1.5px dashed var(--input-border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--text-h);
+  text-align: center;
+  font: inherit;
+}
+
+.landlord-card__photo-placeholder--action {
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+.landlord-card__photo-placeholder--action:hover {
+  background: var(--panel);
+  border-color: var(--accent);
+}
+
+.landlord-card__photo-placeholder--action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.landlord-card__placeholder-title {
+  margin-top: 2px;
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.landlord-card__placeholder-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.landlord-card__content {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.landlord-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.landlord-card__title {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.landlord-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.landlord-card__status--published {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border: 1px solid var(--ok);
+}
+
+.landlord-card__status--draft {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--input-border);
+}
+
+.landlord-card__status--rented {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.landlord-card__status--archived {
+  background: var(--panel);
+  color: var(--text-muted);
+  border: 1px dashed var(--input-border);
+}
+
+.landlord-card__owner {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.landlord-card__pricing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.landlord-card__total {
+  color: var(--text-h);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.landlord-card__breakdown {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.landlord-card__address,
+.landlord-card__dates {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  min-width: 0;
+}
+
+.landlord-card__address svg,
+.landlord-card__dates svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.landlord-card__address span,
+.landlord-card__dates span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.landlord-card__facts {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.landlord-card__readiness {
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+  min-width: 0;
+}
+
+.landlord-card__readiness-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.landlord-card__readiness-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.landlord-card__readiness-label--ready {
+  color: var(--ok);
+}
+
+.landlord-card__progress {
+  flex: 1 1 120px;
+  max-width: 220px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--input-border);
+  overflow: hidden;
+}
+
+.landlord-card__progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--text-muted);
+  transition: width var(--duration-fast) ease;
+}
+
+.landlord-card__progress-fill--ready {
+  background: var(--ok);
+}
+
+.landlord-card__readiness-missing {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.landlord-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.landlord-card__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.landlord-card__unread {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 1px solid var(--link);
+  border-radius: 999px;
+  background: var(--link-bg);
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.landlord-card__unread:hover {
+  color: var(--link-hover);
+  border-color: var(--link-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.landlord-card__unread:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.landlord-card__unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--link);
+  flex-shrink: 0;
+}
+
+.landlord-card__error {
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.landlord-card__actions-wrap {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.landlord-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.landlord-card button.landlord-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.landlord-card button.landlord-card__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.landlord-card button.landlord-card__btn--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+}
+
+.landlord-card button.landlord-card__btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.landlord-card button.landlord-card__btn--secondary {
+  background: var(--panel);
+  color: var(--text-h);
+  border: 1px solid var(--input-border);
+}
+
+.landlord-card button.landlord-card__btn--secondary:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  border-color: var(--text-h);
+}
+
+.landlord-card button.landlord-card__btn:disabled,
+.landlord-card button.landlord-card__btn--blocked:disabled {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  border-color: var(--input-border);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.landlord-card__overflow {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+.landlord-card__overflow .overflow-menu__trigger {
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-h);
+}
+
+.landlord-card__overflow .overflow-menu__trigger:hover {
+  background: var(--surface-subtle);
+  border-color: var(--text-h);
+}
+
+.landlord-card__overflow .overflow-menu__trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.landlord-card__overflow .overflow-menu__list {
+  border-color: var(--input-border);
+  box-shadow: var(--card-shadow);
+}
+
+.landlord-card__publish-hint {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.landlord-card__photos-drawer {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.landlord-card__photos-drawer[hidden] {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .landlord-card {
+    padding: 16px;
+  }
+
+  .landlord-card__main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .landlord-card__media {
+    aspect-ratio: 16 / 10;
+    max-height: 220px;
+  }
+}
+
+@media (max-width: 480px) {
+  .landlord-card__actions {
+    gap: 8px;
+  }
+}
