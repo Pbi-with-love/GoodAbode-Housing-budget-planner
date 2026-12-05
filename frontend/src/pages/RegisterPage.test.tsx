@@ -1,3 +1,5 @@
+// @ts-expect-error vitest runs on Node; the app tsconfig carries no Node types
+import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -6,6 +8,9 @@ import { AuthProvider } from "../auth/AuthProvider";
 import type { AuthSession } from "../lib/auth";
 import { registerAccount, storeSession } from "../services/authService";
 import RegisterPage from "./RegisterPage";
+
+const authCss: string = readFileSync("src/pages/AuthPages.css", "utf8");
+const indexCss: string = readFileSync("src/index.css", "utf8");
 
 vi.mock("../services/authService", () => ({
   readStoredSession: () => null,
@@ -341,5 +346,93 @@ describe("RegisterPage", () => {
     expect(await screen.findByTestId("current-location")).toHaveTextContent(
       "/explore",
     );
+  });
+
+  it("renders a single site header and keeps role cards outside the brand scrim", () => {
+    const { container } = renderRegisterPage();
+
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    const brandPanel = container.querySelector(".auth-brand");
+    const cards = container.querySelectorAll(".auth-role-card");
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(brandPanel?.contains(card)).toBe(false);
+    }
+  });
+});
+
+function parseTokens(cssBlock: string): Record<string, string> {
+  const tokens: Record<string, string> = {};
+  for (const match of cssBlock.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/gi)) {
+    tokens[match[1]] = match[2].trim();
+  }
+  return tokens;
+}
+
+function hexContrast(hexA: string, hexB: string): number {
+  const toLum = (hex: string) => {
+    const clean = hex.replace("#", "");
+    const channels = [0, 2, 4].map((offset) => {
+      const value = parseInt(clean.slice(offset, offset + 2), 16) / 255;
+      return value <= 0.03928
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const lumA = toLum(hexA);
+  const lumB = toLum(hexB);
+  return (Math.max(lumA, lumB) + 0.05) / (Math.min(lumA, lumB) + 0.05);
+}
+
+describe("AuthPages role card contrast and theme-switch regression", () => {
+  it("maintains >= 4.5:1 text contrast on both role cards in light and dark modes", () => {
+    const [lightSection, darkSection = ""] = indexCss.split(
+      "@media (prefers-color-scheme: dark)",
+    );
+    const light = parseTokens(lightSection);
+    const dark = { ...light, ...parseTokens(darkSection) };
+
+    // Light mode: unselected card on --panel, hover on --surface-subtle, selected on --accent-bg
+    expect(hexContrast(light["--text-h"], light["--panel"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(light["--text-muted"], light["--panel"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(light["--text-h"], light["--surface-subtle"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(light["--text-muted"], light["--surface-subtle"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(light["--text-h"], light["--accent-bg"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(light["--text-muted"], light["--accent-bg"])).toBeGreaterThanOrEqual(4.5);
+
+    // Dark mode: unselected card on --bg, hover on --surface-subtle, selected on --accent-bg
+    expect(hexContrast(dark["--text-h"], dark["--bg"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(dark["--text-muted"], dark["--bg"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(dark["--text-h"], dark["--surface-subtle"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(dark["--text-muted"], dark["--surface-subtle"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(dark["--text-h"], dark["--accent-bg"])).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(dark["--text-muted"], dark["--accent-bg"])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps the brand scrim clipped inside .auth-brand and avoids background/color transitions on auth controls", () => {
+    const rule = (selector: RegExp) => {
+      const match = authCss.match(selector)?.[0];
+      expect(match, `expected CSS rule matching ${selector}`).toBeTruthy();
+      return match!;
+    };
+
+    const brandRule = rule(/\.auth-brand\s*\{[^}]*\}/);
+    expect(brandRule).toContain("position: relative");
+    expect(brandRule).toContain("overflow: hidden");
+
+    const roleCardRule = rule(/\.auth-role-card\s*\{[^}]*\}/);
+    const iconRule = rule(/\.auth-role-card__icon\s*\{[^}]*\}/);
+    const indicatorRule = rule(/\.auth-role-card__indicator\s*\{[^}]*\}/);
+    const inputRule = rule(/\.auth-input\s*\{[^}]*\}/);
+    const submitRule = rule(/\.auth-form__submit\s*\{[^}]*\}/);
+    const toggleRule = rule(/\.auth-password-toggle\s*\{[^}]*\}/);
+
+    expect(roleCardRule).not.toContain("background-color");
+    expect(iconRule).not.toContain("transition:");
+    expect(indicatorRule).not.toContain("background-color");
+    expect(inputRule).not.toContain("background-color");
+    expect(submitRule).not.toContain("background-color");
+    expect(toggleRule).not.toContain("transition:");
   });
 });

@@ -230,7 +230,6 @@
   gap: 6px;
   cursor: pointer;
   transition:
-    background-color var(--duration-fast) ease,
     border-color var(--duration-fast) ease,
     box-shadow var(--duration-fast) ease;
 }
@@ -276,9 +275,6 @@
   color: var(--accent);
   display: grid;
   place-items: center;
-  transition:
-    background-color var(--duration-fast) ease,
-    color var(--duration-fast) ease;
 }
 
 .auth-role-card--selected .auth-role-card__icon {
@@ -296,9 +292,7 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  transition:
-    background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease;
+  transition: border-color var(--duration-fast) ease;
 }
 
 .auth-role-card--selected .auth-role-card__indicator {
@@ -347,8 +341,7 @@
   font-size: 16px;
   transition:
     border-color var(--duration-fast) ease,
-    box-shadow var(--duration-fast) ease,
-    background-color var(--duration-fast) ease;
+    box-shadow var(--duration-fast) ease;
 }
 
 .auth-input::placeholder {
@@ -409,9 +402,6 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition:
-    color var(--duration-fast) ease,
-    background-color var(--duration-fast) ease;
 }
 
 .auth-password-toggle:hover:not(:disabled) {
@@ -511,7 +501,6 @@
   gap: 10px;
   cursor: pointer;
   transition:
-    background-color var(--duration-fast) ease,
     border-color var(--duration-fast) ease,
     opacity var(--duration-fast) ease;
 }
