@@ -202,7 +202,7 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     void listMyGroups(session, { page: 1, page_size: pageSize }, controller.signal)
       .then((page) => {
         if (!controller.signal.aborted && page && Array.isArray(page.items)) {
-          setJoinedGroups(mine ? [] : page.items);
+          setJoinedGroups(page.items.slice(0, 6));
           setMyGroupIds(new Set(page.items.map((g) => g.id)));
         }
       })
@@ -680,7 +680,6 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
     }
   }
 
-  const showRightRail = !mine && joinedGroups.length > 0;
   const currentAuthorName = user?.name ?? session.user.name;
 
   return (
@@ -699,7 +698,8 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
         />
 
         <div
-          className={`community-feed__shell${showRightRail ? " community-feed__shell--with-rail" : ""}`}
+          // General feed and My posts share one layout: column + rail fill the tab bar width.
+          className="community-feed__shell community-feed__shell--with-rail"
         >
           <div className="community-feed__column" ref={topRef}>
             {!mine && (
@@ -905,11 +905,9 @@ export default function CommunityFeedPage({ mine = false }: { mine?: boolean }) 
             </div>
           </div>
 
-          {showRightRail && (
-            <div className="community-feed__rail">
-              <JoinedGroupsRail groups={joinedGroups} />
-            </div>
-          )}
+          <div className="community-feed__rail">
+            <JoinedGroupsRail groups={joinedGroups} />
+          </div>
         </div>
       </main>
 
