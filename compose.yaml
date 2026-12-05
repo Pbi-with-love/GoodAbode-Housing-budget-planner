@@ -63,6 +63,8 @@ networks:
     ipam:
       config:
         - subnet: 172.30.225.0/24
+          # Auto-assigned IPs (backend) come from .128+, so the frontend's fixed .2 is never taken.
+          ip_range: 172.30.225.128/25
 
 volumes:
   media: {}
