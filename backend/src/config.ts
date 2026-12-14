@@ -16,6 +16,13 @@ function optionalValue(name: string): string | undefined {
   return process.env[name] || undefined;
 }
 
+/** S3 image storage is on only when AWS_S3_BUCKET is set; then its region and public URL are required. */
+function s3Settings() {
+  const bucket = optionalValue('AWS_S3_BUCKET');
+  if (!bucket) return undefined;
+  return { bucket, region: requireEnv('AWS_REGION'), publicBaseUrl: requireEnv('S3_PUBLIC_BASE_URL') };
+}
+
 export const config = {
   databaseUrl: requireEnv('DATABASE_URL'),
   databaseMaxConnections: parseInt(optionalEnv('DATABASE_MAX_CONNECTIONS', '5'), 10),
@@ -26,6 +33,7 @@ export const config = {
   // Resolved from this file so it works from src (tsx) and dist alike.
   mediaRoot: optionalEnv('MEDIA_ROOT', join(import.meta.dirname, '..', 'media')),
   mediaBaseUrl: optionalEnv('MEDIA_BASE_URL', '/media'),
+  s3: s3Settings(),
   geocodingUrl: optionalEnv('GEOCODING_URL', 'https://photon.komoot.io/api/'),
   geminiApiKey: optionalValue('GEMINI_API_KEY'),
   geminiEmbedModel: optionalValue('GEMINI_EMBED_MODEL'),
