@@ -67,3 +67,7 @@ factory/jobs/026-listing-amenities/
 docs/screenshots/
 .archify/
 docs/assistant-manual-test.md
+
+# Local AWS notes
+docs/aws-setup.md
+docs/aws-testing.md
