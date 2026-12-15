@@ -50,4 +50,18 @@ describe('Lambda embed handler', () => {
     expect(postgres).not.toHaveBeenCalled();
     expect(buildEmbeddingService).not.toHaveBeenCalled();
   });
+
+  it('ignores the SQS batch and runs once', async () => {
+    run.mockResolvedValue(counts);
+    const event = { Records: [{ body: '{"reason":"listing-changed"}' }, { body: 'not json' }, { body: '' }] };
+    expect(await (await load())(event)).toEqual(counts);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails the whole batch when the run fails', async () => {
+    run.mockRejectedValue(new Error('quota'));
+    await expect((await load())({ Records: [{ body: 'a' }, { body: 'b' }] })).rejects.toThrow('quota');
+    expect(end).toHaveBeenCalledTimes(1);
+  });
 });
