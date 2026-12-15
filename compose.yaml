@@ -33,6 +33,12 @@ services:
       EMBED_BATCH_SIZE: ${EMBED_BATCH_SIZE:-20}
       GEOCODING_URL: ${GEOCODING_URL:-https://photon.komoot.io/api/}
       MEDIA_ROOT: /srv/media
+      # S3 image storage; empty keeps images on the media volume. Credentials only come from the VM env.
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-}
+      AWS_REGION: ${AWS_REGION:-}
+      S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
     volumes:
       # Uploaded images survive redeploys. Never `docker compose down -v`: it deletes them.
       - media:/srv/media

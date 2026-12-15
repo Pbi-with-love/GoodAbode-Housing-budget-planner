@@ -23,7 +23,7 @@ import { HealthController, createHealthRouter } from './modules/health/index.js'
 import { sql } from './infrastructure/database.js';
 import { UserRepository, UserService, UserController, createUserRouter } from './modules/user/index.js';
 import { AuthRepository, AuthService, AuthController, createAuthRouter } from './modules/auth/index.js';
-import { LocalDiskStorage } from './modules/media/index.js';
+import { createStorage } from './modules/media/index.js';
 import { config } from './config.js';
 import { openApiDocument } from './openapi.js';
 import { createAssistant, createAssistantModels } from './modules/assistant/index.js';
@@ -44,7 +44,7 @@ app.use('/swagger-ui', swaggerUi.serve, swaggerUi.setup(openApiDocument));
 app.get('/api-doc/openapi.json', (_req, res) => { res.json(openApiDocument); });
 
 // --- Dependency wiring ---
-const storage = new LocalDiskStorage(config.mediaRoot, config.mediaBaseUrl);
+const storage = createStorage(config);
 const userRepo = new UserRepository(sql, storage);
 const authRepo = new AuthRepository(sql, storage);
 const authService = new AuthService(userRepo, authRepo, storage);

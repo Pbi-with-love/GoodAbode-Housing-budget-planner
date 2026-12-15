@@ -14,7 +14,8 @@ async function main(): Promise<void> {
   await sql`SELECT 1`;
   console.log('PostgreSQL connected');
   const sessionCleanup = startSessionCleanup(authService);
-  const mediaSweep = startMediaSweep(sql, config.mediaRoot);
+  // shortcut: the sweep only walks local disk, so it is off with S3; add StorageDriver.list for S3 when orphaned uploads matter.
+  const mediaSweep = config.s3 ? undefined : startMediaSweep(sql, config.mediaRoot);
   const embeddingJob = startEmbeddingJob(
     config.geminiApiKey && config.geminiEmbedModel
       ? createEmbeddingService(sql, {
@@ -45,7 +46,7 @@ async function main(): Promise<void> {
     if (stopping) return;
     stopping = true;
     clearInterval(sessionCleanup);
-    clearInterval(mediaSweep);
+    if (mediaSweep) clearInterval(mediaSweep);
     if (embeddingJob) clearInterval(embeddingJob);
     const deadline = setTimeout(() => process.exit(1), 10000);
     void (async () => {

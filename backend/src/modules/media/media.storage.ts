@@ -14,7 +14,7 @@ export function isValidStorageKey(key: string): boolean {
   return STORAGE_KEY.test(key);
 }
 
-function assertKey(key: string): void {
+export function assertStorageKey(key: string): void {
   if (!isValidStorageKey(key)) throw new Error('Invalid storage key');
 }
 
@@ -29,19 +29,19 @@ export class LocalDiskStorage implements StorageDriver {
 
   // Nginx serves by file extension, so contentType is not stored.
   async put(key: string, data: Buffer, _contentType: string): Promise<void> {
-    assertKey(key);
+    assertStorageKey(key);
     const full = join(this.root, key);
     await mkdir(dirname(full), { recursive: true });
     await writeFile(full, data);
   }
 
   async delete(key: string): Promise<void> {
-    assertKey(key);
+    assertStorageKey(key);
     await rm(join(this.root, key), { force: true });
   }
 
   publicUrl(key: string): string {
-    assertKey(key);
+    assertStorageKey(key);
     return `${this.baseUrl}/${key}`;
   }
 }

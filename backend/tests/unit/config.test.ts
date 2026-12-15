@@ -27,6 +27,33 @@ describe('config', () => {
     expect(config.mediaBaseUrl).toBe('https://x.test/media');
   });
 
+  it('keeps S3 off unless a bucket is set', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    for (const n of ['AWS_S3_BUCKET', 'AWS_REGION', 'S3_PUBLIC_BASE_URL']) vi.stubEnv(n, undefined);
+    const { config } = await import('../../src/config.js');
+
+    expect(config.s3).toBeUndefined();
+  });
+
+  it('reads the S3 settings when a bucket is set', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('AWS_S3_BUCKET', 'b');
+    vi.stubEnv('AWS_REGION', 'eu-north-1');
+    vi.stubEnv('S3_PUBLIC_BASE_URL', 'https://b.s3.eu-north-1.amazonaws.com');
+    const { config } = await import('../../src/config.js');
+
+    expect(config.s3).toEqual({ bucket: 'b', region: 'eu-north-1', publicBaseUrl: 'https://b.s3.eu-north-1.amazonaws.com' });
+  });
+
+  it('refuses to start with a bucket but no region or public URL', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('AWS_S3_BUCKET', 'b');
+    vi.stubEnv('AWS_REGION', undefined);
+    vi.stubEnv('S3_PUBLIC_BASE_URL', undefined);
+
+    await expect(import('../../src/config.js')).rejects.toThrow('AWS_REGION');
+  });
+
   it('leaves Gemini settings undefined when unset', async () => {
     vi.stubEnv('DATABASE_URL', 'postgres://x');
     for (const n of ['GEMINI_API_KEY', 'GEMINI_EMBED_MODEL', 'EMBED_BATCH_SIZE']) vi.stubEnv(n, undefined);
