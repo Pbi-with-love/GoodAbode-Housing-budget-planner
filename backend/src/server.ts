@@ -4,7 +4,9 @@ import { app, authService } from './app.js';
 import { sql } from './infrastructure/database.js';
 import { connectRedis, redisClient } from './infrastructure/redis.js';
 import { startSessionCleanup } from './modules/auth/index.js';
-import { createEmbeddingService, startEmbeddingJob } from './modules/assistant/index.js';
+import { startEmbeddingJob } from './modules/assistant/index.js';
+import { buildEmbeddingService } from './modules/assistant/embedding/embedding.factory.js';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { createSocialRealtime, socialStore } from './modules/social/realtime.js';
 import { startMediaSweep } from './modules/social/media.sweep.js';
@@ -16,15 +18,18 @@ async function main(): Promise<void> {
   const sessionCleanup = startSessionCleanup(authService);
   // shortcut: the sweep only walks local disk, so it is off with S3; add StorageDriver.list for S3 when orphaned uploads matter.
   const mediaSweep = config.s3 ? undefined : startMediaSweep(sql, config.mediaRoot);
-  const embeddingJob = startEmbeddingJob(
-    config.geminiApiKey && config.geminiEmbedModel
-      ? createEmbeddingService(sql, {
-          apiKey: config.geminiApiKey,
-          embedModel: config.geminiEmbedModel,
-          batchSize: config.embedBatchSize,
-        })
-      : null,
-  );
+  if (config.embedLambda) console.log(`Embedding job runs in Lambda ${config.embedLambda.name}`);
+  const embeddingJob = config.embedLambda
+    ? undefined
+    : startEmbeddingJob(
+        config.geminiApiKey && config.geminiEmbedModel
+          ? buildEmbeddingService(
+              sql,
+              { apiKey: config.geminiApiKey, embedModel: config.geminiEmbedModel, batchSize: config.embedBatchSize },
+              join(import.meta.dirname, '..', 'knowledge'),
+            )
+          : null,
+      );
 
   // Redis only caches housing lists; the housing service falls back to
   // PostgreSQL when it is unavailable, so a cache outage must not stop startup.
