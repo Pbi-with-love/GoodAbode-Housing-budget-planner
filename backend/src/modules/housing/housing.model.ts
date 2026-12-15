@@ -3,8 +3,8 @@ import type { BudgetStatus } from '../budget/budget.model.js';
 import type { Commute } from '../destination/destination.model.js';
 import type { User } from '../user/user.model.js';
 import { roundToCents } from '../../shared/utils.js';
-import { IMAGE_SIZES, variantKey } from '../media/index.js';
-import type { ImageSize, StorageDriver } from '../media/index.js';
+import { IMAGE_SIZES, variantKey, type ImageSize } from '../media/media.keys.js';
+import type { StorageDriver } from '../media/index.js';
 import type { Amenity } from '../amenities/amenities.model.js';
 
 // A listing carries the full catalogue entry of each amenity, so views can group and label them.

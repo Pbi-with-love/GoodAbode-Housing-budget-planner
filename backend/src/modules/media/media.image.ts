@@ -2,8 +2,9 @@ import sharp from 'sharp';
 import { AppError } from '../../shared/errors.js';
 import type { StorageDriver } from './media.storage.js';
 
-export const IMAGE_SIZES = { thumb: 320, medium: 1024, large: 1920 } as const;
-export type ImageSize = keyof typeof IMAGE_SIZES;
+import { IMAGE_SIZES, variantKey, type ImageSize } from './media.keys.js';
+
+export { IMAGE_SIZES, variantKey, type ImageSize };
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_INPUT_PIXELS = 50_000_000;
@@ -13,10 +14,6 @@ export interface ProcessedImage {
   width: number;
   height: number;
   variants: Record<ImageSize, Buffer>;
-}
-
-export function variantKey(storageKey: string, size: ImageSize): string {
-  return `${storageKey}-${size}.webp`;
 }
 
 const tooLarge = () => AppError.payloadTooLarge('Image is too large.', 'image_too_large');

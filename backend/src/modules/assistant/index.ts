@@ -19,7 +19,7 @@ import { DestinationService } from '../destination/destination.service.js';
 import { PlacesService } from '../places/places.service.js';
 import { AssistantPlaces } from './places/assistant-places.js';
 import { buildAppDocs } from './embedding/app-docs.js';
-import { EmbeddingRepository } from './embedding/embedding.repository.js';
+import { buildEmbeddingService } from './embedding/embedding.factory.js';
 import { EmbeddingService } from './embedding/embedding.service.js';
 import { createGoogleGemini } from './llm/gemini.google.js';
 import { createHostingerChat } from './llm/hostinger.chat.js';
@@ -38,14 +38,7 @@ export function createEmbeddingService(
   sql: postgres.Sql,
   gemini: { apiKey: string; embedModel: string; batchSize: number },
 ): EmbeddingService {
-  const amenities = new AmenitiesService(new AmenitiesRepository(sql));
-  const faqDir = join(import.meta.dirname, '..', '..', '..', 'knowledge');
-  return new EmbeddingService(
-    new EmbeddingRepository(sql),
-    createGoogleGemini(gemini),
-    async () => [...(await loadFaqDir(faqDir)), ...buildAppDocs(await amenities.list())],
-    { places: new AssistantPlaces(new PlacesService()), destinations: new DestinationService() },
-  );
+  return buildEmbeddingService(sql, gemini, join(import.meta.dirname, '..', '..', '..', 'knowledge'));
 }
 
 export { RetrievalService, RetrievalRepository };
