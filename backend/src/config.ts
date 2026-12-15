@@ -23,10 +23,10 @@ function s3Settings() {
   return { bucket, region: requireEnv('AWS_REGION'), publicBaseUrl: requireEnv('S3_PUBLIC_BASE_URL') };
 }
 
-/** The embedding Lambda is on only when EMBED_LAMBDA_NAME is set; then AWS_REGION is required. */
-function embedLambdaSettings() {
-  const name = optionalValue('EMBED_LAMBDA_NAME');
-  return name ? { name, region: requireEnv('AWS_REGION') } : undefined;
+/** The SQS embedding trigger is on only when EMBED_QUEUE_URL is set; then AWS_REGION is required. */
+function embedQueueSettings() {
+  const url = optionalValue('EMBED_QUEUE_URL');
+  return url ? { url, region: requireEnv('AWS_REGION') } : undefined;
 }
 
 export const config = {
@@ -40,7 +40,7 @@ export const config = {
   mediaRoot: optionalEnv('MEDIA_ROOT', join(import.meta.dirname, '..', 'media')),
   mediaBaseUrl: optionalEnv('MEDIA_BASE_URL', '/media'),
   s3: s3Settings(),
-  embedLambda: embedLambdaSettings(),
+  embedQueue: embedQueueSettings(),
   geocodingUrl: optionalEnv('GEOCODING_URL', 'https://photon.komoot.io/api/'),
   geminiApiKey: optionalValue('GEMINI_API_KEY'),
   geminiEmbedModel: optionalValue('GEMINI_EMBED_MODEL'),

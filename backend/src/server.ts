@@ -18,8 +18,8 @@ async function main(): Promise<void> {
   const sessionCleanup = startSessionCleanup(authService);
   // shortcut: the sweep only walks local disk, so it is off with S3; add StorageDriver.list for S3 when orphaned uploads matter.
   const mediaSweep = config.s3 ? undefined : startMediaSweep(sql, config.mediaRoot);
-  if (config.embedLambda) console.log(`Embedding job runs in Lambda ${config.embedLambda.name}`);
-  const embeddingJob = config.embedLambda
+  if (config.embedQueue) console.log('Embedding job runs in Lambda via SQS');
+  const embeddingJob = config.embedQueue
     ? undefined
     : startEmbeddingJob(
         config.geminiApiKey && config.geminiEmbedModel
