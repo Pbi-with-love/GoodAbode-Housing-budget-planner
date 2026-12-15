@@ -1,5 +1,6 @@
 import type { DroppedFilter } from '../retrieval/listing-filters.js';
 import { textNumbers } from './grounding.js';
+import { dropPlaceholders } from './listing-search-args.js';
 
 export const UNGROUNDED = "not in the user's messages";
 
@@ -32,7 +33,7 @@ const has = (text: string, words: string[], plural = true) =>
   new RegExp(`(?<!\\p{L})(?:${words.join('|')})${plural ? 's?' : ''}(?!\\p{L})`, 'u').test(text);
 
 function grounded(field: string, value: unknown, text: string, numbers: Set<number>): boolean {
-  if (NUMBERS.includes(field)) return typeof value === 'number' && numbers.has(value);
+  if (NUMBERS.includes(field)) return typeof value === 'number' && [...numbers].some((n) => Math.abs(n - value) <= 1); // shortcut: ±1 also grounds small values like bedrooms next to any user number; upgrade if that bites
   if (typeof value !== 'string') return field === 'within_budget' ? has(text, ['budget', 'afford'], false) : false;
   const v = norm(value);
   if (field === 'city') return text.includes(v);
@@ -51,7 +52,8 @@ function grounded(field: string, value: unknown, text: string, numbers: Set<numb
 function groundFilters(obj: Record<string, unknown>, text: string, numbers: Set<number>) {
   const dropped: DroppedFilter[] = [];
   const out: Record<string, unknown> = {};
-  for (const [field, value] of Object.entries(obj)) {
+  const cleaned = dropPlaceholders(obj); // placeholders mean "no filter": removed silently, not reported
+  for (const [field, value] of Object.entries(cleaned)) {
     const drop = (v: unknown) => dropped.push({ field, value: v, reason: UNGROUNDED });
     if (value === null || value === undefined || !(field in SYNONYMS || field === 'amenities' || field === 'within_budget' || field === 'city' || field === 'available_by' || NUMBERS.includes(field))) out[field] = value;
     else if (Array.isArray(value)) {
@@ -60,7 +62,8 @@ function groundFilters(obj: Record<string, unknown>, text: string, numbers: Set<
     } else if (grounded(field, value, text, numbers)) out[field] = value;
     else drop(value);
   }
-  return { filters: dropped.length ? out : obj, dropped };
+  const changed = dropped.length || Object.keys(cleaned).length !== Object.keys(obj).length;
+  return { filters: changed ? out : obj, dropped };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
