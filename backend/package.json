@@ -10,6 +10,7 @@
     "test": "vitest",
     "media:demo": "tsx scripts/make-demo-images.ts",
     "seed:demo-images": "tsx scripts/seed-demo-images.ts",
+    "build:lambda": "tsx scripts/build-lambda.ts",
     "embed:run": "tsx scripts/embed.ts",
     "embed:rebuild": "tsx scripts/embed.ts --rebuild",
     "eval:retrieval": "tsx scripts/eval-retrieval.ts"
@@ -35,6 +36,7 @@
     "@types/node": "^22.13.4",
     "@types/supertest": "^6.0.2",
     "@types/swagger-ui-express": "^4.1.8",
+    "esbuild": "^0.28.2",
     "nodemon": "^3.1.9",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.0.0",
