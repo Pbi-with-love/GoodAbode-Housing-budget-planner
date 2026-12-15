@@ -10,7 +10,7 @@ describe('groundToolArgs', () => {
   it('regression: keeps only the prices of the real failing turn', () => {
     const g = groundToolArgs('filter_listings', REAL_ARGS, ['list all house < 600e?']);
     expect(g.args).toEqual({ max_rent: 600, max_total: 600 });
-    expect(g.dropped).toHaveLength(9);
+    expect(g.dropped).toHaveLength(10);
     expect(g.dropped.every((d) => d.reason === UNGROUNDED)).toBe(true);
     expect(g.dropped.map((d) => d.field).sort()).toEqual(
       ['available_by', 'bedrooms_min', 'destination', ...Array(4).fill('near'), ...Array(3).fill('housing_type')].sort(),
