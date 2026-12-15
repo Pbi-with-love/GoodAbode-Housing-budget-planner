@@ -176,6 +176,46 @@ describe('ChatService.run', () => {
     expect(t.stored()[0]!.tool_calls).toEqual([{ name: 'search', args: { query: 'x' } }]);
   });
 
+  describe('filter grounding', () => {
+    const REAL_ARGS = {
+      max_rent: 600, max_total: 600, near: ['transport', 'grocery', 'hospital', 'kindergarten'],
+      destination: 'tuni-city-centre', bedrooms_min: 1, available_by: '2026-05-22',
+      housing_type: ['studio', 'private_apartment', 'shared_apartment'],
+    };
+
+    it('regression: list all house < 600e? runs with the user\'s price only', async () => {
+      const t = setup();
+      t.chat.rounds = [[done(assistant(null, call('filter_listings', REAL_ARGS, 'c1')))], [say('ok.'), done(assistant('ok.'))]];
+      await t.answer({ message: 'list all house < 600e?' });
+      expect(t.runner.run).toHaveBeenCalledWith('filter_listings', { max_rent: 600, max_total: 600 });
+      const reply = t.chat.requests[1]!.messages.at(-1) as any;
+      const fields = JSON.parse(reply.content).dropped_filters.map((d: any) => d.field);
+      for (const f of ['near', 'destination', 'bedrooms_min', 'available_by', 'housing_type']) expect(fields).toContain(f);
+      expect(t.stored()[0]!.tool_calls).toEqual([expect.objectContaining({ args: REAL_ARGS })]);
+    });
+
+    it('earlier user messages ground a follow-up', async () => {
+      const repo = fakeRepo({
+        conversations: [{ id: C1, user_id: 'u1', title: 't' }],
+        messages: [{ role: 'user', content: 'under 600' }, { role: 'assistant', content: 'Rent or total?' }],
+      });
+      const t = setup({ repo });
+      t.chat.rounds = [[done(assistant(null, call('filter_listings', { max_rent: 600, bedrooms_min: 1 }, 'c1')))], [say('ok.'), done(assistant('ok.'))]];
+      await t.answer({ conversation_id: C1, message: 'rent' });
+      expect(t.runner.run).toHaveBeenCalledWith('filter_listings', { max_rent: 600 });
+    });
+
+    it('grounded args reach the tool unchanged', async () => {
+      const args = { housing_type: ['studio'], destination: 'tuni-hervanta' };
+      const t = setup({ results: { filter_listings: { total: 1, results: [] } } });
+      t.chat.rounds = [[done(assistant(null, call('filter_listings', args, 'c1')))], [say('ok.'), done(assistant('ok.'))]];
+      await t.answer({ message: 'studio in Hervanta' });
+      expect(t.runner.run).toHaveBeenCalledWith('filter_listings', args);
+      expect((t.chat.requests[1]!.messages.at(-1) as any).content).toBe(JSON.stringify({ total: 1, results: [] }));
+      expect(t.stored()[0]!.tool_calls).toEqual([{ name: 'filter_listings', args }]);
+    });
+  });
+
   it('caps the loop at three rounds', async () => {
     const t = setup();
     const again = [done(assistant(null, call('search', { query: 'x' })))];
