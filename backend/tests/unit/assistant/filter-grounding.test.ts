@@ -79,4 +79,24 @@ describe('groundToolArgs', () => {
     expect(g.args).toBe(args);
     expect(g.dropped).toEqual([]);
   });
+
+  it('accepts a value one below a number the user wrote (599 for "under 600")', () => {
+    const args = { max_rent: 599 };
+    const g = groundToolArgs('filter_listings', args, ['monthly rent under 600 euro']);
+    expect(g.args).toBe(args);
+    expect(g.dropped).toEqual([]);
+  });
+
+  it('removes placeholders silently and reports only real drops', () => {
+    const placeholders = {
+      min_rent: 0, max_total: 0, bedrooms_min: 0, min_size_m2: 0, max_commute_min: 300, max_nearby_m: 5000,
+      within_budget: false, city: '', amenities: [], near: null,
+    };
+    const clean = groundToolArgs('filter_listings', { max_rent: 600, ...placeholders }, ['rent under 600']);
+    expect(clean.args).toEqual({ max_rent: 600 });
+    expect(clean.dropped).toEqual([]);
+    const mixed = groundToolArgs('filter_listings', { ...placeholders, max_rent: 600, bedrooms_min: 1 }, ['rent under 600']);
+    expect(mixed.args).toEqual({ max_rent: 600 });
+    expect(mixed.dropped.map((d) => d.field)).toEqual(['bedrooms_min']);
+  });
 });
