@@ -91,4 +91,29 @@ describe('config', () => {
     vi.stubEnv('GEMINI_API_KEY', undefined);
     await expect(import('../../src/config.js')).resolves.toBeDefined();
   });
+
+  it('keeps the embedding Lambda off unless EMBED_LAMBDA_NAME is set', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('EMBED_LAMBDA_NAME', undefined);
+    const { config } = await import('../../src/config.js');
+
+    expect((config as any).embedLambda).toBeUndefined();
+  });
+
+  it('reads the embedding Lambda settings', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('EMBED_LAMBDA_NAME', 'sp-hephaestus-embed');
+    vi.stubEnv('AWS_REGION', 'eu-north-1');
+    const { config } = await import('../../src/config.js');
+
+    expect((config as any).embedLambda).toEqual({ name: 'sp-hephaestus-embed', region: 'eu-north-1' });
+  });
+
+  it('fails fast when EMBED_LAMBDA_NAME is set without AWS_REGION', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('EMBED_LAMBDA_NAME', 'x');
+    vi.stubEnv('AWS_REGION', undefined);
+
+    await expect(import('../../src/config.js')).rejects.toThrow(/AWS_REGION/);
+  });
 });
