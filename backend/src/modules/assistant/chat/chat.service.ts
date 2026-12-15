@@ -6,6 +6,7 @@ import { ChatBody, RenameBody, type ChatMessage, type Conversation, type ToolCal
 import { SYSTEM_PROMPT } from './chat.prompt.js';
 import type { ConversationRepository } from './conversation.repository.js';
 import type { AssistantMessage, ChatMessage as LlmMessage, ChatModel } from '../llm/chat-model.js';
+import { groundToolArgs } from './filter-grounding.js';
 import { GroundedText, SourceTable, numbersIn, textNumbers } from './grounding.js';
 
 const HISTORY = 10;
@@ -138,6 +139,7 @@ export class ChatService {
     const verified = { numbers: new Set(textNumbers(turn.text)), ids: new Set<string>() };
     const grounded = new GroundedText(verified, sources);
     const runner = this.tools(turn.user, sources);
+    const userTexts = [...turn.history.filter((m) => m.role === 'user').map((m) => m.content), turn.text];
     const toolCalls: ToolCallLog[] = [];
     const messages: LlmMessage[] = [
       { role: 'system', content: SYSTEM_PROMPT },
@@ -199,7 +201,13 @@ export class ChatService {
             send('status', { tool: name, text: STATUS[name] ?? 'Working…' });
             let args: unknown = {};
             try { args = JSON.parse(c.function.arguments || '{}'); } catch { args = c.function.arguments; }
-            const out = await runner.run(name, args);
+            const g = groundToolArgs(name, args, userTexts);
+            const out = await runner.run(name, g.args);
+            if (g.dropped.length) {
+              const merged = [...g.dropped, ...(out.log.dropped_filters ?? [])];
+              out.result = { ...out.result, dropped_filters: [...g.dropped, ...((out.result as { dropped_filters?: unknown[] }).dropped_filters ?? [])] };
+              out.log = { ...out.log, args, dropped_filters: merged };
+            }
             toolCalls.push(out.log);
             numbersIn(out.result).forEach((n) => verified.numbers.add(n));
             content = JSON.stringify(out.result);

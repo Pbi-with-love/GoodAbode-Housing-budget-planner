@@ -43,3 +43,17 @@ describe('SYSTEM_PROMPT placeholders', () => {
     expect(SYSTEM_PROMPT).toMatch(/placeholder/i);
   });
 });
+
+describe('SYSTEM_PROMPT grounding rules', () => {
+  it('forbids invented values', () => {
+    expect(SYSTEM_PROMPT).toContain('never invent a filter value');
+  });
+
+  it('asks one question when unclear', () => {
+    expect(SYSTEM_PROMPT).toContain('ask one short question instead of calling a tool with a guess');
+  });
+
+  it('reports dropped filters', () => {
+    expect(SYSTEM_PROMPT).toContain('"dropped_filters" lists filters, they were not applied');
+  });
+});

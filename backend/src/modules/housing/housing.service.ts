@@ -20,6 +20,7 @@ import {
   type PlacesService,
 } from '../places/index.js';
 import { recommend, type Recommendation, type RecommendationPreferences } from './housing.recommendation.js';
+import { noEmbeddingTrigger, type EmbeddingTrigger } from './embedding-trigger.js';
 import { encodeBrowseCursor, parseBrowseQuery } from './housing.browse.js';
 
 const HOUSING_TTL = 300; // 5 minutes
@@ -30,6 +31,7 @@ export class HousingService {
     private readonly destinations: DestinationService,
     private readonly storage: StorageDriver,
     private readonly places: PlacesService,
+    private readonly embeddings: EmbeddingTrigger = noEmbeddingTrigger,
   ) {}
 
   private async uncache(id: string): Promise<void> {
@@ -280,7 +282,7 @@ export class HousingService {
       throw AppError.badRequest(result.error.errors[0]!.message);
     }
     const option = await this.repository.create(result.data, ownerId);
-
+    this.embeddings.requestRefresh();
     return option;
   }
 
@@ -299,6 +301,7 @@ export class HousingService {
     } catch {
       // Ignore Redis invalidation error
     }
+    this.embeddings.requestRefresh();
 
     return option;
   }
@@ -320,6 +323,7 @@ export class HousingService {
     } catch {
       // Ignore Redis invalidation error
     }
+    this.embeddings.requestRefresh();
     return option;
   }
 
@@ -333,6 +337,7 @@ export class HousingService {
       // Ignore Redis invalidation error
     }
 
+    if (keys !== undefined) this.embeddings.requestRefresh();
     return keys !== undefined;
   }
 

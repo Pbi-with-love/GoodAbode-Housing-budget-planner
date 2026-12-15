@@ -91,4 +91,41 @@ describe('config', () => {
     vi.stubEnv('GEMINI_API_KEY', undefined);
     await expect(import('../../src/config.js')).resolves.toBeDefined();
   });
+
+  it('keeps the embedding queue off unless EMBED_QUEUE_URL is set', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('EMBED_QUEUE_URL', undefined);
+    const { config } = await import('../../src/config.js');
+
+    expect((config as any).embedQueue).toBeUndefined();
+  });
+
+  it('reads the embedding queue settings', async () => {
+    const url = 'https://sqs.eu-north-1.amazonaws.com/123456789012/sp-hephaestus-embed-queue';
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('EMBED_QUEUE_URL', url);
+    vi.stubEnv('AWS_REGION', 'eu-north-1');
+    const { config } = await import('../../src/config.js');
+
+    expect((config as any).embedQueue).toEqual({ url, region: 'eu-north-1' });
+  });
+
+  it('fails fast when EMBED_QUEUE_URL is set without AWS_REGION', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('EMBED_QUEUE_URL', 'x');
+    vi.stubEnv('AWS_REGION', undefined);
+
+    await expect(import('../../src/config.js')).rejects.toThrow(/AWS_REGION/);
+  });
+
+  it('ignores the old EMBED_LAMBDA_NAME', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('EMBED_LAMBDA_NAME', 'sp-hephaestus-embed');
+    vi.stubEnv('AWS_REGION', 'eu-north-1');
+    vi.stubEnv('EMBED_QUEUE_URL', undefined);
+    const { config } = await import('../../src/config.js');
+
+    expect((config as any).embedQueue).toBeUndefined();
+    expect(config).not.toHaveProperty('embedLambda');
+  });
 });
