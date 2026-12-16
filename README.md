@@ -1,205 +1,90 @@
-## Features
+# GoodAbode
 
-### Set monthly budget
+GoodAbode is a student project by **GoodCode (Hephaestus)** at TAMK. We built it around one question a student moving to Tampere might ask. If I can spend €800 a month on housing, which homes can I afford?
 
-The user can enter a monthly budget amount. The frontend sends the raw value to
-the backend, which validates it, rounds it to cents and stores it in PostgreSQL.
-Invalid input (missing, non-numeric, negative or above the cap) is rejected and
-the reason is shown in the form. A stored budget can also be removed again.
+A €690 studio with €70 in utilities and €20 for internet costs **€780 a month**. That leaves €20 of the housing budget. The total excludes food, transport, deposits and furniture. The demo homes illustrate the calculation. We do not check vacancies with external housing providers.
 
-### Add a housing option
+[Course VM](http://172.16.7.124:8080/) · [Issues](https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/issues) · [Sprint board](https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/boards)
 
-A housing option has a name, a location, its recurring monthly costs (`rent`,
-`utilities`, `internet`) and optional details: bedrooms, bathrooms, size,
-description, amenities and image URLs. Rent and size are required; utilities and
-internet are optional and count as 0 when left out. The form is filled from the
-stored option, so editing updates that option instead of creating another one.
-Missing, non-numeric or out-of-range values are rejected and the offending field
-is marked.
+The VM address is on the school network. Off campus, connect to the school VPN. The homepage and health endpoint returned HTTP 200 on 16 December 2026. Access outside the school network remains unverified.
 
-### Calculate the monthly cost
+## Try the housing search
 
-The backend calculates the total recurring monthly cost of the option:
+1. Browse **All homes** or open **Explore** to see homes on the map.
+2. Sign in and open **Account → Budget**. Save a monthly amount.
+3. Filter by price or nearby services and compare two or three homes. The maximum cost filter applies only to the search.
+4. Save interesting homes to a collection. Where a listing has an owner, open the listing to contact them.
 
-```
-total = rent + utilities + internet
-```
+A destination search can show an estimated driving route. Nearby walking estimates and driving times do not include live public transport schedules. Users can also ask the AI assistant about housing, exchange private messages and share experiences in community groups. Landlords manage their listings in Housing. Administrators can manage listings across owners.
 
-Every cost is rounded to cents when it is accepted, and the total is rounded again
-after adding, so `0.1 + 0.2 + 0.3` is reported as `0.60` rather than
-`0.6000000000000001`. Only recurring monthly costs are included — there are no
-deposits, one-off fees or other cost categories.
+### Peer-requested change — budget preview
 
-### Show the budget status
+A tester wanted to know whether it was worth opening Explore after saving a budget. Settings now shows how many published homes fit, using each card’s full monthly total. For example, the test data gives **3 of 6 homes** at €800. A failed request offers a retry instead of showing zero matches. See [BudgetSettings](frontend/src/components/BudgetSettings.tsx), [regression tests](frontend/src/pages/BudgetPage.test.tsx) and [the outstanding exact-match issue](docs/TEST_PLAN.md#10-defect-tracking).
 
-The backend compares the total with the monthly budget and sends the result
-alongside the option:
+## Run locally with Docker Compose
 
-| Status | When | Extra field |
-| ------ | ---- | ----------- |
-| `within` | the total is **below** the budget | `remaining` = budget − total |
-| `over` | the total has **reached or passed** the budget | `over_by` = total − budget |
-| `no_budget` | no budget has been set yet | none |
+Install Docker with Compose v2. The stack starts nginx, Express and Redis. **PostgreSQL is external.** Use a development database with the original housing and user tables. The current [migration directory](backend/migrations) starts at 0002, so an empty PostgreSQL database alone is insufficient.
 
-Reaching the budget exactly counts as `over` with `over_by` of 0: spending the
-whole budget leaves nothing. Because the status is decided in the backend, the UI
-never adds up costs itself. The map pin uses the option's stored coordinates, and
-the summary shows the address, size, cost per square metre and amenities.
+1. Obtain a development copy of the base schema from the team. Check [the schema notes](docs/database/schema.md) and which migrations have already been applied. Apply missing SQL files in numerical order through 0012 using the database administrator’s migration process. Migration 0007 needs pgvector in the `extensions` schema. The server checks connectivity on startup and does not apply migrations.
+2. From the repository root, copy the example only if you have no local file.
 
-### Authentication and sessions
-
-Registration and login accept JSON credentials and return a session containing a
-user, a bearer access token, and its expiration time. The frontend stores the
-session locally and sends `Authorization: Bearer <access_token>` for protected
-requests. The backend validates that token against its session store; budget
-ownership is taken from the authenticated user, never from a client-supplied
-user ID. Logout revokes the current session.
-
-### Distance to campus
-
-The backend serves a fixed catalogue of Tampere campuses and can estimate the
-distance from the user's position, or from a stored housing option, to any of
-them. It returns straight-line distance plus walking, cycling and transit time
-estimates.
-
-The estimates are heuristics, not timetables: walking 4.8 km/h, cycling 15 km/h,
-transit 20 km/h plus five minutes of waiting. `distance_km` is a great-circle
-distance, not a route distance. The UI must label both as estimates until a real
-transit provider is connected.
-
-The commute panel still uses illustrative travel times from
-`frontend/src/mocks/`; it is not wired to these endpoints yet.
-
-## Running locally
-
-Start the backend:
-
-```bash
-cd backend
-cp .env.example .env
-# Set DATABASE_URL and REDIS_URL in .env.
-npm ci
-npm run dev
-# Backend listening on http://127.0.0.1:3000
+```sh
+cp -n backend/.env.example backend/.env
 ```
 
-The schema is created outside this repository (the deployed database already has
-the tables). Never commit `.env`; use `.env.example` as the configuration
-template. `npm run build` compiles to `dist/`, and `npm start` runs it.
+3. Set `DATABASE_URL` in `backend/.env` to the development database connection string reachable from Docker. Set `SOCIAL_SOCKET_ORIGINS` to the browser origin, e.g. `http://localhost:8080`. Keep credentials outside Git. Compose supplies the internal Redis address.
+4. Start and check the services from the root.
 
-In a second terminal, start the frontend:
-
-```bash
-cd frontend
-npm install
-npm run dev
-# http://localhost:5173
+```sh
+docker compose --env-file backend/.env up -d --build
+docker compose --env-file backend/.env ps
+curl http://localhost:8080/api/health
 ```
 
-The Vite dev server proxies `/api` requests to the backend, so no CORS setup is
-needed in development. The production container does the same through nginx
-(`frontend/nginx.conf`).
+Open [localhost:8080](http://localhost:8080/). Use the same `--env-file` argument for subsequent Compose commands. If Compose reports a missing database URL, check the file path first. After changing environment values, run `up -d` again. Avoid deleting the media volume when stopping the stack.
 
-## API
+### Development without Docker
 
-All budget requests require `Authorization: Bearer <access_token>`. Registration
-and login are public; logout and `GET /api/session` also use the bearer header.
+Use Node.js 22, npm, the same database and a reachable Redis service. Set `REDIS_URL` for the host in `backend/.env`. From the root, run these in separate terminals.
 
-| Method | Path | Body | Success | Failure |
-| ------ | ---- | ---- | ------- | ------- |
-| `POST` | `/api/auth/register` | `{ "name": "…", "email": "…", "password": "…" }` | `201` auth session | `400 { "error" }` |
-| `POST` | `/api/auth/login` | `{ "email": "…", "password": "…" }` | `200` auth session | `400 { "error" }` |
-| `POST` | `/api/auth/logout` | — | `204` | `400` / `404 { "error" }` |
-| `GET` | `/api/session` | — | `200` authenticated user | `400` / `404 { "error" }` |
-| `GET` | `/api/health` | — | `200 { "status": "ok", "database": "ok" }` | `503 { "status": "degraded", … }` |
-| `GET` | `/api/destinations` | — | `200 { "destinations": [ … ] }` | — |
-| `GET` | `/api/distance?latitude=…&longitude=…&destination=…` | — | `200 { "origin", "distances": [ … ] }` | `400` / `404 { "error" }` |
-| `GET` | `/api/budget` | — | `200 { "budget": { "id", "user_id", "amount" } }`, or `{ "budget": null }` | `400` / `404 { "error" }` |
-| `PUT` | `/api/budget` | `{ "amount": 1500 }` | `200 { "id", "user_id", "amount" }` | `400` / `404 { "error" }` |
-| `DELETE` | `/api/budget` | — | `204` | `400` / `404 { "error" }` |
-| `GET` | `/api/housing-option?user_id=…&destination=…` | — | `200 { "options": [ … ] }` | `400` / `404 { "error" }` |
-| `POST` | `/api/housing-option?user_id=…` | housing draft | `201 { "options": [ … ] }` | `400 { "error" }` |
-| `PUT` | `/api/housing-option?user_id=…` | housing draft + `id` | `200 { "options": [ … ] }` | `400` / `404 { "error" }` |
-| `DELETE` | `/api/housing-option?id=…` | — | `204` | `400` / `404 { "error" }` |
-
-A housing draft is:
-
-```json
-{
-  "name": "Kaleva studio",
-  "rent": 650,
-  "housing_type": "studio",
-  "utilities": 60,
-  "internet": 20,
-  "location": {
-    "address": "Kalevantie 1",
-    "city": "Tampere",
-    "postal_code": "33100",
-    "country": "Finland",
-    "latitude": 61.4968,
-    "longitude": 23.7886
-  },
-  "bedrooms": 1,
-  "bathrooms": 1,
-  "size_m2": 35,
-  "description": "Bright studio near the tram.",
-  "amenities": ["sauna", "balcony"],
-  "images": ["https://example.com/home.jpg"]
-}
+```sh
+(cd backend && npm ci && npm run dev)
 ```
 
-`amount`, `rent`, `utilities`, `internet`, `bedrooms`, `bathrooms` and `size_m2`
-accept a number or a numeric string. `utilities` and `internet` may be omitted or
-empty and count as 0; `amenities` and `images` may be omitted, and repeated
-amenities are stored once. Every response that carries an option also carries
-its calculated `total`, `cost_per_m2` (total divided by size, rounded to cents)
-and `budget_status`, so the frontend never repeats the calculation. The optional
-`user_id` query parameter on the housing routes only affects the calculated
-budget status; the options themselves are shared. Every option also carries
-`owner` (public profile `id`, `name`, `avatar_url`, `listing_count`, or `null`),
-the lifecycle `status`, `deposit`, `available_from` (YYYY-MM-DD), `published_at`,
-`created_at` and `updated_at`.
-
-Adding `destination=tamk-main` to `GET /api/housing-option` puts the same
-`commute` object as `/api/distance` on every returned option. Without the
-parameter, responses are unchanged.
-
-### Distance request
-
-`/api/distance` takes exactly one origin: either `latitude` and `longitude`, or
-`housing_id` for a stored option. Add `destination=tamk-main` to return one
-campus; omit it to return the whole catalogue sorted nearest first. The same
-`destination` parameter on `GET /api/housing-option` enriches each housing
-summary with its commute to that campus.
-
-```json
-{
-  "origin": { "latitude": 61.4938, "longitude": 23.7799 },
-  "distances": [
-    {
-      "destination": {
-        "id": "tamk-main",
-        "institution": "TAMK",
-        "campus": "Main Campus",
-        "display_name": "TAMK — Main Campus",
-        "address": "Kuntokatu 3, 33520 Tampere",
-        "latitude": 61.5041278,
-        "longitude": 23.8083919
-      },
-      "distance_km": 1.96,
-      "walking_minutes": 25,
-      "cycling_minutes": 8,
-      "transit_minutes": 11
-    }
-  ]
-}
+```sh
+(cd frontend && npm ci && npm run dev)
 ```
 
-OpenAPI and Swagger UI are served at `/api-doc/openapi.json` and `/swagger-ui`.
+Open the URL Vite prints. It forwards API, socket and media traffic to port 3000. The Compose backend has no published host port, so starting Vite alone alongside Compose will not reach it.
 
-## Checks
+With Express running directly on port 3000, open [Swagger UI](http://localhost:3000/swagger-ui/) or [OpenAPI JSON](http://localhost:3000/api-doc/openapi.json). The supplied nginx configuration does not forward these two paths on port 8080.
 
-```bash
-cd backend && npm ci && npx tsc --noEmit && npm test -- --run && npm run build
-cd frontend && npm install && npm run lint && npm run test:run && npm run build
+### Optional services
+
+Check `GET /api/assistant/status` before testing chat. Configure the backend with `HOSTINGER_API_KEY` and `HOSTINGER_CHAT_MODEL` for chat and `GEMINI_API_KEY` and `GEMINI_EMBED_MODEL` for embeddings. Use `npm run embed:run` from `backend/` to process the search content with the configured provider. This can incur API usage. Local media storage works without AWS. See [AWS setup](docs/aws-setup.md) for S3, SQS and Lambda.
+
+## Tests and design
+
+```sh
+(cd backend && npm ci && npm run build && npm test -- --run)
+(cd frontend && npm ci && npm run lint && npm run test:run && npm run build)
 ```
+
+[React](frontend/src) keeps the map, filters and comparison together in one page. [Express](backend/src) lets both parts use TypeScript. PostgreSQL stores relationships between users, listings and messages. Redis supports caching and communication between server instances. Docker Compose keeps the local and VM service layouts consistent.
+
+- [Architecture and decisions](docs/ARCHITECTURE.md)
+- [Test plan, extra integration tests and known issues](docs/TEST_PLAN.md)
+- [Charter, team responsibilities and sprint records](docs/CHARTER.md)
+- [Final reflection](docs/FINAL_REFLECTION.md)
+
+## Team and AI usage
+
+The team members are Anh Tai Mai, Thomas Laranjo, Junqi Wang and Hangzheng Yi. The [GitLab project members](https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/project_members) page lists project accounts.
+
+| Period | Tool or record | How it was used | How to check the work |
+| --- | --- | --- | --- |
+| September | Codebuff, recorded in commits 777881c and 1d8d895 | Helped implement the first budget form and housing calculation | Early validation tests and the original cost rules in ADR-002 |
+| November | ChatGPT | Helped with UI changes, messaging, the assistant interface and regression tests | Budget, messaging and assistant page tests, plus peer feedback |
+| December | ChatGPT | Helped reconstruct the sprint timeline, compare documentation with source files and draft the handover | Sprint reports, Git history and the test results recorded in the test plan |
+
+This log covers development assistance. The assistant available to renters is a separate application feature.

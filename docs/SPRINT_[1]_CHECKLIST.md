@@ -1,37 +1,45 @@
-# Sprint 1 Checklist
+# Sprint 1 checklist
 
-**Team:** GoodCode  
-**Scrum Master:** TBD  
-**Sprint Duration:** 2026-09-21 to TBD  
+**Team** GoodCode
 
----
+**Scrum Master** Thomas Laranjo
 
-## Before the Sprint
+**Sprint duration** 21 September – 4 October 2026
 
-- [ ] Scrum Master has been rotated — a new team member takes the role
-- [ ] Scrum of Scrums (SoS) representative confirmed
-- [ ] Previous sprint deliverable returned — feedback reviewed before planning begins
+## Goal
 
----
+Build the first working prototype that allows users to set a monthly budget, enter housing costs and determine whether a housing option is affordable. Establish the initial frontend, backend, repository and testing structure.
 
-## During the Sprint
+## Before the sprint
 
-- [ ] Sprint Planning meeting held — date, time and attendance recorded
-- [ ] Daily Scrum 1 — date, time and attendance recorded
-- [ ] Daily Scrum 2 — date, time and attendance recorded
-- [ ] Daily Scrum 3 — date, time and attendance recorded
-- [ ] Daily Scrum 4 — date, time and attendance recorded
+- [x] First Scrum Master assigned
+- [ ] Scrum of Scrums representative confirmed
 
----
+## During the sprint
 
-## End of Sprint
+- [x] Sprint planning on 22 September, 14:00
+- [x] Daily Scrum 1 on 24 September, 20:00
+- [x] Daily Scrum 2 on 28 September, 16:00
+- [x] Daily Scrum 3 on 29 September, 13:00
+- [x] Daily Scrum 4 on 4 October, 19:00
 
-- [ ] Sprint Review held — date, time and attendance recorded
-- [ ] Retrospective held — date, time, attendance and action items recorded
-- [ ] Action items from previous sprint retrospective reviewed
-- [ ] End of sprint demo with lecturer — scheduled and completed
-- [ ] Scrum Deliverable completed and submitted by Scrum Master
+## End of sprint
 
----
+- [x] Sprint review on 4 October, 19:00 – 19:25
+- [x] Retrospective on 4 October, 19:45 – 20:00 with actions recorded below
+- [ ] Lecturer demo and attendance confirmed
+- [ ] Scrum Master submitted the deliverable to Moodle
 
-*Rename this file to `SPRINT_[#]_CHECKLIST.md` and keep it in the `/docs` folder of your repository.*
+The Sprint 1 Scrum deliverable records all team members attending planning, the four Scrums, review and retrospective. Unchecked items lack confirmation in that record or are explained below.
+
+Initial assignment. There was no previous sprint deliverable. The fourth Scrum and the review have the same start time in the report.
+
+## Actions for the next sprint
+
+| Action | Owner |
+| --- | --- |
+| Connect the frontend to persistent database storage | Backend and frontend |
+| Establish a reproducible Docker development environment. | Backend |
+| Expand CI to execute automated tests. | Thomas |
+| Improve navigation and housing discovery. | Frontend |
+| Document deployment steps and environment | Thomas |
