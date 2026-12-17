@@ -81,10 +81,9 @@ Check `GET /api/assistant/status` before testing chat. Configure the backend wit
 
 The team members are Anh Tai Mai, Thomas Laranjo, Junqi Wang and Hangzheng Yi. The [GitLab project members](https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/project_members) page lists project accounts.
 
-| Period | Tool or record | How it was used | How to check the work |
-| --- | --- | --- | --- |
+| Period    | Tool or record                                    | How it was used                                                | How to check the work                                         |
+| --------- | ------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
 | September | Codebuff, recorded in commits 777881c and 1d8d895 | Helped implement the first budget form and housing calculation | Early validation tests and the original cost rules in ADR-002 |
-| November | ChatGPT | Helped with UI changes, messaging, the assistant interface and regression tests | Budget, messaging and assistant page tests, plus peer feedback |
-| December | ChatGPT | Helped reconstruct the sprint timeline, compare documentation with source files and draft the handover | Sprint reports, Git history and the test results recorded in the test plan |
+| November  | ChatGPT, Claude                                   | Helped with UI changes                                         | The final UI                                                  |
 
 This log covers development assistance. The assistant available to renters is a separate application feature.
