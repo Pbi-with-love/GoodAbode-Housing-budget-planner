@@ -1,7 +1,7 @@
 # Backend API Ideas and Roadmap
 
-**Team:** GoodCode  
-**Purpose:** backlog input for the next sprints. The team has no dedicated business analyst, so this document turns student needs into concrete API proposals, user stories, acceptance criteria and open decisions. It is a proposal, not a commitment; items marked *proposed* do not exist yet.
+**Team:** GoodCode
+**Purpose:** backlog input for the next sprints. The team has no dedicated business analyst, so this document turns student needs into concrete API proposals, user stories, acceptance criteria and open decisions. It is a proposal, not a commitment; items marked _proposed_ do not exist yet.
 
 ---
 
@@ -9,16 +9,16 @@
 
 The backend is an Express + TypeScript service with PostgreSQL and Redis. It already supports accounts and the core planning flow:
 
-| Area | Available |
-| --- | --- |
-| Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/session` |
-| Budget | `GET` / `PUT` / `DELETE /api/budget` (owner taken from the bearer token) |
-| Locations | `GET` / `POST` / `PUT` / `DELETE /api/locations` |
-| Housing | `GET` / `POST` / `PUT` / `DELETE /api/housing-option`; summaries include `cost_per_m2` and optional commute |
-| Cost rules | `total = rent + utilities + internet`, compared with the monthly budget |
-| Destinations | `GET /api/destinations` (fixed campus catalogue) |
-| Distance | `GET /api/distance` (straight-line distance and travel-time estimates) |
-| Operations | `GET /api/health`, OpenAPI at `/api-doc/openapi.json`, Swagger UI at `/swagger-ui` |
+| Area           | Available                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
+| Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/session`              |
+| Budget         | `GET` / `PUT` / `DELETE /api/budget` (owner taken from the bearer token)                                    |
+| Locations      | `GET` / `POST` / `PUT` / `DELETE /api/locations`                                                            |
+| Housing        | `GET` / `POST` / `PUT` / `DELETE /api/housing-option`; summaries include `cost_per_m2` and optional commute |
+| Cost rules     | `total = rent + utilities + internet`, compared with the monthly budget                                     |
+| Destinations   | `GET /api/destinations` (fixed campus catalogue)                                                            |
+| Distance       | `GET /api/distance` (straight-line distance and travel-time estimates)                                      |
+| Operations     | `GET /api/health`, OpenAPI at `/api-doc/openapi.json`, Swagger UI at `/swagger-ui`                          |
 
 The main gaps are discovery (finding and filtering homes), personal state (saved homes and preferences), realistic move-in planning, real transit data, and ownership rules for shared listings.
 
@@ -28,7 +28,7 @@ The main gaps are discovery (finding and filtering homes), personal state (saved
 
 - **Priority** — **Now** (next sprint, small and unblocking), **Next** (needs a decision or a dependency), **Later** (valuable but not needed for the course demo).
 - **Size** — S (about one developer-day), M (two to four), L (a sprint or an external integration).
-- **Status** — *available*, *proposed*, *needs decision*.
+- **Status** — _available_, _proposed_, _needs decision_.
 
 Proposed endpoints follow the existing conventions: `/api` prefix, JSON envelopes, `{ "error": "…" }` failures, UUID identifiers, snake_case fields, money in euros rounded to cents. Protected writes use `Authorization: Bearer <access_token>`.
 
@@ -64,11 +64,11 @@ The catalogue is fixed configuration in `backend/src/modules/destination/destina
 
 **Story:** as a student, I want to know how far a home is from my campus before I commit to it.
 
-| Query parameter | Required | Meaning |
-| --- | --- | --- |
-| `latitude`, `longitude` | one origin form | User's current position or a point on the map |
-| `housing_id` | one origin form | Use a stored housing option's location |
-| `destination` | no | Return one destination; omit to get all, nearest first |
+| Query parameter         | Required        | Meaning                                                |
+| ----------------------- | --------------- | ------------------------------------------------------ |
+| `latitude`, `longitude` | one origin form | User's current position or a point on the map          |
+| `housing_id`            | one origin form | Use a stored housing option's location                 |
+| `destination`           | no              | Return one destination; omit to get all, nearest first |
 
 Examples:
 
@@ -153,11 +153,11 @@ GET /api/housing-options
 
 **Priority:** Now · **Size:** S · **Status:** proposed
 
-| Method | Path | Body | Result |
-| --- | --- | --- | --- |
-| `GET` | `/api/saved-housing` | — | `{ "options": [ … ] }` for the authenticated user |
-| `POST` | `/api/saved-housing` | `{ "housing_id" }` | `201`; repeated save → `200` (idempotent) |
-| `DELETE` | `/api/saved-housing?housing_id=…` | — | `204`; missing pair → `404` |
+| Method   | Path                              | Body               | Result                                            |
+| -------- | --------------------------------- | ------------------ | ------------------------------------------------- |
+| `GET`    | `/api/saved-housing`              | —                  | `{ "options": [ … ] }` for the authenticated user |
+| `POST`   | `/api/saved-housing`              | `{ "housing_id" }` | `201`; repeated save → `200` (idempotent)         |
+| `DELETE` | `/api/saved-housing?housing_id=…` | —                  | `204`; missing pair → `404`                       |
 
 **Acceptance criteria:** one save per user and home (unique constraint); deleting a housing removes it from saved lists (cascade); ownership comes from the bearer token, never a query parameter; unknown housing → `404`.
 
@@ -297,17 +297,17 @@ If owned: add `created_by` to `housing_options`, fill it from the token on creat
 
 ## 5. Data model changes implied by the ideas
 
-| Idea | Change | Notes |
-| --- | --- | --- |
-| A4 | Indexes on rent, size, bedrooms, created_at, housing_type | Additive |
-| A5 | `saved_housings` table | Unique `(user_id, housing_id)`, cascades |
-| A7 | No schema change | Pure calculation |
-| A8 | No schema change for the first version | Food/transport categories would need a plan table |
-| A9 | `user_preferences` | One row per user, FK to users |
-| A10 | No schema change | Ranking computed per request |
-| A11 | Optional `commute_cache` | Origin cell + destination + time bucket |
-| A12 | Optional `geocode_cache` | Normalised query string |
-| A14 | `housing_options.created_by` | Backfill for existing rows needs a decision |
+| Idea | Change                                                    | Notes                                             |
+| ---- | --------------------------------------------------------- | ------------------------------------------------- |
+| A4   | Indexes on rent, size, bedrooms, created_at, housing_type | Additive                                          |
+| A5   | `saved_housings` table                                    | Unique `(user_id, housing_id)`, cascades          |
+| A7   | No schema change                                          | Pure calculation                                  |
+| A8   | No schema change for the first version                    | Food/transport categories would need a plan table |
+| A9   | `user_preferences`                                        | One row per user, FK to users                     |
+| A10  | No schema change                                          | Ranking computed per request                      |
+| A11  | Optional `commute_cache`                                  | Origin cell + destination + time bucket           |
+| A12  | Optional `geocode_cache`                                  | Normalised query string                           |
+| A14  | `housing_options.created_by`                              | Backfill for existing rows needs a decision       |
 
 The database schema is created outside this repository. Any change above needs a migration path agreed with whoever owns the deployed database; do not add columns by hand in one environment.
 
@@ -342,18 +342,18 @@ If distances must be queried and sorted in SQL at scale, enable PostGIS and stor
 
 ## 7. Decisions the team must make
 
-| # | Decision | Why it matters | Suggested default |
-| --- | --- | --- | --- |
-| D1 | Is "distance" straight-line or route distance? | A straight line can understate a commute across water | Keep straight-line and label it; route distance comes with A11 |
-| D2 | Are travel times estimates or timetables? | Users plan around them; a hidden heuristic looks like a promise | Label every estimate with its assumptions |
-| D3 | Do we integrate a transit provider? | Key, quota, privacy and failure handling | Only if the demo needs it; otherwise keep the heuristic |
-| D4 | Are listings shared or owned? | It determines authorization and moderation | Decide before adding favourites/preferences |
-| D5 | Are destinations fixed or admin-managed? | Admin UI, validation and audit work | Fixed for now |
-| D6 | Does the budget include food and transport? | Changes the meaning of every status | Do not change silently; document the definition |
-| D7 | Which geocoding provider and budget? | Privacy, rate limits, terms | Self-hosted/Nominatim only if needed |
-| D8 | Do we version the API? | Breaking changes affect the frontend | Decide before the first external client |
-| D9 | Tampere only or multiple cities? | Destination catalogue and transit provider | Tampere only for the course scope |
-| D10 | Who owns listing quality? | Fake or duplicate listings undermine trust | Out of scope; curated demo data only |
+| #   | Decision                                       | Why it matters                                                  | Suggested default                                              |
+| --- | ---------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------- |
+| D1  | Is "distance" straight-line or route distance? | A straight line can understate a commute across water           | Keep straight-line and label it; route distance comes with A11 |
+| D2  | Are travel times estimates or timetables?      | Users plan around them; a hidden heuristic looks like a promise | Label every estimate with its assumptions                      |
+| D3  | Do we integrate a transit provider?            | Key, quota, privacy and failure handling                        | Only if the demo needs it; otherwise keep the heuristic        |
+| D4  | Are listings shared or owned?                  | It determines authorization and moderation                      | Decide before adding favourites/preferences                    |
+| D5  | Are destinations fixed or admin-managed?       | Admin UI, validation and audit work                             | Fixed for now                                                  |
+| D6  | Does the budget include food and transport?    | Changes the meaning of every status                             | Do not change silently; document the definition                |
+| D7  | Which geocoding provider and budget?           | Privacy, rate limits, terms                                     | Self-hosted/Nominatim only if needed                           |
+| D8  | Do we version the API?                         | Breaking changes affect the frontend                            | Decide before the first external client                        |
+| D9  | Tampere only or multiple cities?               | Destination catalogue and transit provider                      | Tampere only for the course scope                              |
+| D10 | Who owns listing quality?                      | Fake or duplicate listings undermine trust                      | Out of scope; curated demo data only                           |
 
 ---
 
