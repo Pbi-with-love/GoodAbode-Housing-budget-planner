@@ -1,132 +1,258 @@
-# Thiết lập SQS -> Lambda `sp-hephaestus-embed`
+# AWS setup for sp-hephaestus
 
-Mỗi lần tạo, sửa, đổi trạng thái hoặc xóa một listing, backend chỉ gửi một tín hiệu nhỏ vào hàng đợi SQS `sp-hephaestus-embed-queue` (eu-north-1). Lambda `sp-hephaestus-embed` đọc tối đa 10 tín hiệu mỗi lô (hoặc những gì đến trong 30 giây) và chạy `EmbeddingService.run()` một lần cho cả lô, tối đa 2 lần chạy cùng lúc. Lô lỗi được trả về hàng đợi để thử lại; sau 3 lần nhận, nó rơi vào `sp-hephaestus-embed-dlq`. Để trống `EMBED_QUEUE_URL` thì app chạy như cũ (job embedding trong tiến trình, 24 giờ một lần).
+What is deployed on AWS, how each part is configured, and where it lives in the code. To test each part one by one, see [aws-testing.md](aws-testing.md).
 
-Không dán giá trị bí mật nào vào chat hoặc git. Region luôn là `eu-north-1`.
+Conventions:
+- The region is `eu-north-1` (Stockholm) everywhere, except CloudFront, which is global.
+- `<ACCOUNT_ID>` is the 12-digit AWS account ID. `<DISTRIBUTION_ID>` is the CloudFront distribution ID. `<BUCKET>` is the S3 bucket name.
+- Variable **names** only. No secret values belong in this file, in chat or in git.
 
-## 0. Điều kiện trước
-
-- Lambda `sp-hephaestus-embed` đã tồn tại với file zip, handler `index.handler`, timeout 5 phút, bộ nhớ 512 MB và 4 biến môi trường. Nếu chưa, làm phần "A. Lambda" ở cuối file trước.
-- Đã đổi (rotate) các bí mật bị lộ: mật khẩu DB và `GEMINI_API_KEY`.
-
-## 1. File zip đã tải lên
-
-Không cần tải lại. Handler bỏ qua dữ liệu đầu vào, chạy một lần embedding và ném lỗi khi thất bại, đúng điều SQS cần. Chỉ tải lại khi `backend/knowledge/` hoặc code embedding thay đổi, hoặc để đồng bộ với `main`: `cd backend && npm ci && npm run build:lambda`, rồi tải lên như phần A.
-
-## 2. Tạo DLQ
-
-SQS -> Create queue:
-
-- Type: Standard. Name: `sp-hephaestus-embed-dlq`. Giữ nguyên các cài đặt khác.
-- Bấm Create, rồi sao chép ARN của hàng đợi.
-
-## 3. Tạo hàng đợi chính
-
-SQS -> Create queue:
-
-- Type: Standard. Name: `sp-hephaestus-embed-queue`.
-- Visibility timeout: `30 minutes`. Lý do: ít nhất gấp 6 lần timeout 5 phút của Lambda, để một tin nhắn không bị giao lại khi lần chạy vẫn đang diễn ra.
-- Dead-letter queue: Enabled, chọn `sp-hephaestus-embed-dlq`, Maximum receives `3`.
-- Bấm Create. Sao chép **URL** (`https://sqs.eu-north-1.amazonaws.com/<account-id>/sp-hephaestus-embed-queue`) và **ARN**.
-
-## 4. Quyền của role Lambda: kiểm tra, thiếu thì thêm
-
-- Lambda -> `sp-hephaestus-embed` -> Configuration -> Permissions -> bấm tên role (mở IAM).
-- Trong Permissions policies, mở từng policy và tìm `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes` trên hàng đợi này (hoặc `*`). Role tạo với "automatic permissions" thường chỉ có CloudWatch Logs, nên nhiều khả năng đang thiếu.
-- Nếu thiếu: Add permissions -> Create inline policy -> JSON. Cho phép 3 action trên với `Resource` là ARN của hàng đợi. Đặt tên `receive-embed-queue`.
-- Cách khác: Attach policies -> `AWSLambdaSQSQueueExecutionRole`. Policy này cho phép mọi hàng đợi trong tài khoản.
-- Tự kiểm tra: bước 5 báo lỗi nhắc đến `ReceiveMessage` nếu thiếu quyền. Khi đó quay lại bước này.
-
-## 5. Thêm trigger
-
-Lambda -> `sp-hephaestus-embed` -> Add trigger -> SQS:
-
-- Queue `sp-hephaestus-embed-queue`. Activate trigger: bật.
-- Batch size `10`. Batch window `30` giây. Maximum concurrency `2`.
-- **Report batch item failures: để trống (không tick).** Nếu bật, Lambda đọc object đếm trả về như phản hồi lô không hợp lệ và coi cả lô là thất bại, mọi lô sẽ thử lại đến khi vào DLQ.
-- Bấm Add. Ở Configuration -> Triggers, trạng thái chuyển thành `Enabled` sau khoảng một phút.
-
-## 6. User backend
-
-IAM -> Users -> `sp-hephaestus-backend` -> Permissions:
-
-- Add permissions -> Create inline policy -> JSON. Cho phép `sqs:SendMessage` trên `Resource` là ARN hàng đợi. Đặt tên `send-embed-queue`.
-- **Xóa inline policy cũ `invoke-embed-lambda`.** Backend không còn gọi trực tiếp Lambda.
-- Giữ nguyên policy S3.
-
-## 7. Trên VM
-
-Sửa `~/app.env`:
-
-- **Xóa dòng `EMBED_LAMBDA_NAME=...`.**
-- Thêm `EMBED_QUEUE_URL=<URL ở bước 3>`. `AWS_REGION=eu-north-1` đã có sẵn và phải trùng region của hàng đợi.
-- Sau khi merge vào `main` và chạy `~/deploy.sh`, chạy:
+## 1. Architecture
 
 ```
-cd ~/app && docker compose --env-file ~/app.env up -d --force-recreate backend
+Users
+  │  listing images                       ┌─────────────────────────────────┐
+  ├──────────► CloudFront ───────────────►│ S3 bucket (private)             │
+  │                                       │ listings/<id>/<img>-thumb|medium|large.webp
+  │                                       └───────────────▲─────────────────┘
+  │ API                                                   │ PutObject / DeleteObject
+  └──────────► Backend (Docker on the VM) ────────────────┘ (IAM user sp-hephaestus-backend)
+                   │
+                   │ listing created / edited / status changed / deleted
+                   ▼  SendMessage {"reason":"listing-changed"}
+            SQS sp-hephaestus-embed-queue ──(3 failed receives)──► SQS sp-hephaestus-embed-dlq
+                   │ batches of up to 10 messages or 30 s                 │
+                   ▼                                                      ▼
+            Lambda sp-hephaestus-embed                    CloudWatch alarm embed-dlq-not-empty
+                   │ EmbeddingService.run()                               │
+                   ▼                                                      ▼
+      Supabase Postgres (vectors) + Gemini API              SNS sp-hephaestus-alerts ──► email
 ```
 
-Lưu ý: thứ tự deploy không quan trọng. Code cũ bỏ qua `EMBED_QUEUE_URL` và vẫn chạy job trong tiến trình.
+Two flows:
+- **Images.** The backend validates the upload, converts it to WebP with `sharp`, creates three sizes (thumb 320 px, medium 1024 px, large 1920 px) and writes all three to S3. Users read images through CloudFront. The database stores only the `storage_key`; the URL is built when a listing is returned, from `S3_PUBLIC_BASE_URL`.
+- **Embeddings for the assistant.** Every listing write sends a small signal to SQS. Lambda reads a batch of signals and runs the embedding job **once** for the whole batch, so the assistant finds the change within about a minute.
 
-## 8. Kiểm tra
+## 2. Resources
 
+| Service | Name | Notes |
+|---|---|---|
+| S3 bucket | `sp-hephaestus-media-<name>-<ACCOUNT_ID>-eu-north-1-an` | Private, read only through CloudFront |
+| CloudFront | `sp-hephaestus-media` (`d18t8forhteq99.cloudfront.net`) | Origin access control, no WAF |
+| IAM user | `sp-hephaestus-backend` | Access key used by the backend on the VM |
+| IAM inline policies | S3 access, `send-embed-queue` | |
+| SQS | `sp-hephaestus-embed-queue` (Standard) | Visibility timeout 30 min, DLQ after 3 receives |
+| SQS | `sp-hephaestus-embed-dlq` (Standard) | Dead-letter queue |
+| Lambda | `sp-hephaestus-embed` | Node.js 22.x, 512 MB, 5 min timeout |
+| SNS topic | `sp-hephaestus-alerts` | Email subscription, status Confirmed |
+| CloudWatch alarm | `embed-dlq-not-empty` | Fires when the DLQ holds a message |
+
+## 3. Environment variables
+
+The backend reads them from `backend/.env` (development) or `~/app.env` on the VM (passed to the container by `compose.yaml`). Lambda reads them from its own environment configuration.
+
+| Variable | Where | Meaning |
+|---|---|---|
+| `AWS_REGION` | backend | `eu-north-1`. Required when S3 or SQS is used |
+| `AWS_S3_BUCKET` | backend | Turns on S3 image storage; empty means local disk |
+| `S3_PUBLIC_BASE_URL` | backend | The CloudFront address, `https://d18t8forhteq99.cloudfront.net` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | backend | Access key of `sp-hephaestus-backend` |
+| `EMBED_QUEUE_URL` | backend | URL of the SQS queue; empty keeps the in-process embedding job |
+| `DATABASE_URL` | Lambda | Supabase pooler connection string (port `6543`) |
+| `GEMINI_API_KEY` | Lambda | Gemini key |
+| `GEMINI_EMBED_MODEL` | Lambda | Must equal the backend value (`gemini-embedding-001`); a different model makes vectors incomparable |
+| `DATABASE_MAX_CONNECTIONS` | Lambda | `1` |
+
+The backend fails at startup if `AWS_S3_BUCKET` is set without `AWS_REGION` or `S3_PUBLIC_BASE_URL`, or if `EMBED_QUEUE_URL` is set without `AWS_REGION`.
+
+## 4. S3 and CloudFront (listing images)
+
+### 4.1 Bucket
+- **Block all public access** is on.
+- The bucket policy has one statement, for CloudFront, limited to this distribution:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "AllowCloudFrontServicePrincipal",
+    "Effect": "Allow",
+    "Principal": { "Service": "cloudfront.amazonaws.com" },
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::<BUCKET>/*",
+    "Condition": { "ArnLike": { "AWS:SourceArn": "arn:aws:cloudfront::<ACCOUNT_ID>:distribution/<DISTRIBUTION_ID>" } }
+  }]
+}
 ```
-docker exec app-backend-1 printenv EMBED_QUEUE_URL
-docker exec app-backend-1 printenv EMBED_LAMBDA_NAME
-docker logs app-backend-1
+
+The backend writes and deletes images with the IAM user's own permissions, not through the bucket policy, so blocking public access does not affect it.
+
+### 4.2 IAM user `sp-hephaestus-backend`
+S3 inline policy:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::<BUCKET>" },
+    { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], "Resource": "arn:aws:s3:::<BUCKET>/*" }
+  ]
+}
 ```
 
-Lệnh đầu in URL hàng đợi, lệnh thứ hai không in gì. Log có dòng `Embedding job runs in Lambda via SQS`.
+`ListBucket` takes the bucket ARN **without** `/*`.
 
-## 9. Demo
+SQS inline policy `send-embed-queue`:
 
-- Sửa nhanh 2 hoặc 3 listing. SQS -> hàng đợi -> Monitoring cho thấy số tin nhắn đã gửi.
-- Khoảng 30 giây sau, CloudWatch `/aws/lambda/sp-hephaestus-embed` có **một** dòng `Embedding run { embedded: N, ... }` cho cả lô.
-- Sau đó hỏi trợ lý. Chỉ publish thì log là `embedded: 0` như trước.
-- Tùy chọn: SQS -> Send and receive messages -> gửi tay `{"reason":"listing-changed"}` rồi xem CloudWatch.
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "sqs:SendMessage",
+    "Resource": "arn:aws:sqs:eu-north-1:<ACCOUNT_ID>:sp-hephaestus-embed-queue"
+  }]
+}
+```
 
-## 10. Khi có lỗi
+### 4.3 CloudFront distribution `sp-hephaestus-media`
+- **Origin:** the S3 bucket's regular address (not the website endpoint). Origin path empty.
+- **Allow private S3 bucket access to CloudFront:** on. CloudFront adds the bucket policy statement above.
+- **Origin settings** and **Cache settings:** the recommended ones for S3. Image files are named by UUID and never change, so long caching is safe.
+- **WAF:** not enabled.
+- The console may show a notice about `pricingplanmanager:ListSubscriptions`. It only concerns viewing flat-rate plans and does not block creating the distribution.
 
-- Tin nhắn trong `sp-hephaestus-embed-dlq` nghĩa là một lô đã thất bại 3 lần. Đọc lỗi trong CloudWatch, sửa nguyên nhân (khóa Gemini, URL DB), rồi vào DLQ -> Start DLQ redrive, trả về hàng đợi nguồn.
-- Log backend `Embedding refresh enqueue failed:` thường là `AccessDenied`: kiểm tra bước 6 và `AWS_REGION`.
+### 4.4 Pointing the backend at CloudFront
+Set `S3_PUBLIC_BASE_URL` to the CloudFront address in `backend/.env` and `~/app.env`, then recreate the backend. If it still points at S3, image URLs return `403` because the bucket is private.
 
-## 11. Rollback
+## 5. SQS
 
-Để trống `EMBED_QUEUE_URL` rồi recreate backend. Job 24 giờ trong tiến trình chạy lại. Có thể tắt trigger ở Lambda -> Configuration -> Triggers.
+### 5.1 Dead-letter queue
+SQS → Create queue: Standard, name `sp-hephaestus-embed-dlq`, defaults.
 
----
+### 5.2 Main queue
+SQS → Create queue: Standard, name `sp-hephaestus-embed-queue`.
+- **Visibility timeout:** 30 minutes (at least 6 times the Lambda timeout).
+- **Dead-letter queue:** enabled, `sp-hephaestus-embed-dlq`, **Maximum receives** `3`.
 
-## A. Lambda
+### 5.3 Why these settings
+- A message is only a "something changed" signal. The data is in the database and the handler always reads the current state, so no update is lost, and losing one message is harmless.
+- The 30-second batching window debounces bursts: many edits in a row run the Lambda once or twice.
+- Three receives cover transient errors (Gemini 429, a busy database) while a real fault reaches the DLQ quickly.
 
-### A1. Build file zip trên máy bạn
+## 6. Lambda `sp-hephaestus-embed`
 
+### 6.1 Function
+Lambda → Create function → Author from scratch: name `sp-hephaestus-embed`, Runtime `Node.js 22.x`, architecture `x86_64`, **Automatic permissions** (the generated role can write CloudWatch Logs only).
+
+### 6.2 Build and upload the zip
 ```
 cd backend && npm ci && npm run build:lambda
 ```
+The output is `backend/dist/embed-lambda.zip` (about 0.3 MB) and the line `Handler: index.handler`. The script also imports the bundle in a folder without `node_modules`, which proves no heavy library such as `sharp` leaked in.
 
-Bạn sẽ thấy `dist/embed-lambda.zip (... MB)` và `Handler: index.handler`. File nằm ở `backend/dist/embed-lambda.zip` (nhỏ hơn 50 MB nên tải trực tiếp được).
+Console: Code tab → Upload from → .zip file → Save. Upload again only when the embedding code or `backend/knowledge/` changes. The console code viewer shows one long bundled `index.mjs`; that is expected, do not edit it there.
 
-### A2. Tải zip lên
+### 6.3 Configuration
+- **Runtime settings:** Handler `index.handler`.
+- **General configuration:** Memory `512 MB`, Timeout `5 min 0 sec`. The defaults (128 MB, 3 s) are too small.
+- **Environment variables:** see section 3.
 
-Console -> Lambda -> `sp-hephaestus-embed` -> tab Code -> Upload from -> .zip file -> chọn file ở bước 1 -> Save.
+### 6.4 Role permission for SQS
+The generated role does not read SQS. Add an inline policy `receive-embed-queue` to the Lambda's role:
 
-### A3. Runtime settings
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"],
+    "Resource": "arn:aws:sqs:eu-north-1:<ACCOUNT_ID>:sp-hephaestus-embed-queue"
+  }]
+}
+```
 
-Tab Code -> Runtime settings -> Edit: Runtime `Node.js 22.x`, Handler `index.handler` -> Save.
+### 6.5 SQS trigger
+Add trigger → SQS → `sp-hephaestus-embed-queue`:
+- Batch size `10`, Batch window `30` seconds, Maximum concurrency `2` (the minimum AWS allows).
+- **Report batch item failures: off.** The handler returns a count object (`embedded`, `unchanged`, `deleted`), not a per-message failure list, so turning it on can make every batch count as failed.
 
-### A4. Cấu hình chung
+### 6.6 Behaviour of the handler
+`backend/src/lambda/embed.ts` ignores the event contents, opens its own database client (`max` 1), runs `EmbeddingService.run()` once, logs `Embedding run { embedded, unchanged, deleted }`, and closes the client. Errors propagate, so SQS retries the batch. `run()` is idempotent: it hashes each listing's text and embeds only rows that changed.
 
-Configuration -> General configuration -> Edit: Timeout `5 min 0 sec`, Memory `512 MB` -> Save.
+### 6.7 Reading the logs
+Open CloudWatch → Log groups → `/aws/lambda/sp-hephaestus-embed`. A log stream is one Lambda container, not one run, and consecutive invocations reuse a stream (only the first run of a container has an `INIT_START` line). Look for `Embedding run { ... }`.
 
-### A5. Biến môi trường
+## 7. CloudWatch alarm and SNS (dead-letter alerts)
 
-Configuration -> Environment variables -> Edit, thêm:
+1. **SNS** → Topics → Create topic: Standard, name `sp-hephaestus-alerts`.
+2. In the topic, Create subscription: Protocol `Email`, your address. Confirm it from the email; the status must read `Confirmed`.
+3. **CloudWatch** → Alarms → Create alarm → Select metric → SQS → Queue Metrics → `sp-hephaestus-embed-dlq` → `ApproximateNumberOfMessagesVisible`:
+   - Statistic `Maximum`, Period `1 minute`.
+   - Static, `Greater/Equal`, threshold `1`.
+   - Missing data: **Treat missing data as good (not breaching)**, because an empty queue may report nothing.
+   - Action on `In alarm`: the SNS topic `sp-hephaestus-alerts`.
+   - Alarm name `embed-dlq-not-empty`.
 
-- `DATABASE_URL`: URL pooler của Supabase, cổng `6543`.
-- `GEMINI_API_KEY`
-- `GEMINI_EMBED_MODEL`: giống giá trị trên VM, mặc định `gemini-embedding-001`.
-- `DATABASE_MAX_CONNECTIONS` = `1`
+## 8. Deployment on the VM
 
-### A6. Chạy thử
+The VM pulls `main` with `~/deploy.sh`, which rebuilds only when `HEAD` changes. Environment variables live in `~/app.env`.
 
-Tab Test -> event `{}` -> Test. Kết quả có dạng `{ embedded, unchanged, deleted }`. Trong CloudWatch, log group `/aws/lambda/sp-hephaestus-embed` có dòng `Embedding run { ... }`.
+1. Merge the code into `main` through a merge request.
+2. Let `~/deploy.sh` rebuild.
+3. In `~/app.env`, set `S3_PUBLIC_BASE_URL` to the CloudFront address and `EMBED_QUEUE_URL` to the queue URL.
+4. Recreate the backend:
+```
+cd ~/app && docker compose --env-file ~/app.env up -d --force-recreate backend
+```
+5. Check:
+```
+docker exec app-backend-1 printenv EMBED_QUEUE_URL
+docker exec app-backend-1 printenv S3_PUBLIC_BASE_URL
+docker logs app-backend-1
+```
+The log contains `Embedding job runs in Lambda via SQS`. With `EMBED_QUEUE_URL` empty, the in-process embedding job runs as before (at start-up and every 24 hours).
+
+## 9. Code map
+
+| What | File |
+|---|---|
+| Choose image storage (disk or S3) | `backend/src/modules/media/media.factory.ts` |
+| Write and delete images on S3 | `backend/src/modules/media/media.s3-storage.ts` |
+| Image processing, three sizes | `backend/src/modules/media/media.image.ts` |
+| S3 and SQS settings | `backend/src/config.ts` (`s3Settings`, `embedQueueSettings`) |
+| `EmbeddingTrigger` port | `backend/src/modules/housing/embedding-trigger.ts` |
+| SQS adapter | `backend/src/modules/housing/embedding-trigger.sqs.ts` |
+| Adapter factory | `backend/src/modules/housing/embedding-trigger.factory.ts` |
+| Trigger calls (create, edit, status change, delete) | `backend/src/modules/housing/housing.service.ts` |
+| Skip the in-process job when SQS is on | `backend/src/server.ts` |
+| Lambda handler | `backend/src/lambda/embed.ts` |
+| Slim embedding wiring shared by server, script and Lambda | `backend/src/modules/assistant/embedding/embedding.factory.ts` |
+| Zip build | `backend/scripts/build-lambda.ts` (`npm run build:lambda`) |
+| Variables passed to the container | `compose.yaml` |
+
+The trigger is fire-and-forget: a failed send only logs `Embedding refresh enqueue failed:` and never fails the listing write. Image upload, delete and reorder do not call the trigger, because images are not part of the embedded text.
+
+## 10. Verified results
+
+- **Batching.** Creating and publishing 10 listings in about 18 seconds (about 20 messages) produced two Lambda runs: the first embedded the 10 new listings and the second reported `embedded: 0` because the data already existed. Two runs instead of one is because the batch size of 10 splits 20 messages into two batches; raising the trigger's batch size (for example to `100`) gathers them into one.
+- **Embedding on create versus publish.** Creating or editing a listing gives `embedded: 1`. Publishing an existing listing gives `embedded: 0`, because status is not part of the embedded text and a draft is embedded when it is created.
+- **Images.** The same image returns `200` through CloudFront (second request: `x-cache: Hit from cloudfront`) and `403` directly from S3.
+
+## 11. Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| A message is sent but Lambda never runs | Trigger disabled, or the role lacks SQS permissions | Check Configuration → Triggers; add the policy from 6.4 |
+| Polling the queue shows nothing | Lambda already took and deleted the message, or it is in flight (hidden for 30 min) | Check `Messages available` and `Messages in flight` |
+| A message sits in the DLQ and an alert email arrives | A batch failed 3 times | Read the error in CloudWatch, fix the cause (Gemini key, database URL), then use Start DLQ redrive |
+| Backend log `Embedding refresh enqueue failed:` | `AccessDenied` or a wrong `AWS_REGION` | Check the `send-embed-queue` policy and the key on the VM |
+| Images are broken in the app | `S3_PUBLIC_BASE_URL` still points at S3 | Set it to the CloudFront address and recreate the backend |
+| Lambda: `Missing required environment variable: DATABASE_URL` | Environment variables not saved | Enter them again and Save |
+| Log shows `Memory Size: 128 MB` | The memory setting was not saved | Set General configuration to 512 MB |
+| Console says "Unable to retrieve source code" | An ad blocker or tracking protection blocks the viewer | Use a private window; running the function is not affected |
+
+## 12. Rollback
+
+- **Embeddings:** empty `EMBED_QUEUE_URL` and recreate the backend; the in-process 24-hour job runs again. The trigger can also be disabled under Lambda → Configuration → Triggers.
+- **Images:** keep CloudFront. Going back to direct S3 URLs requires turning off Block public access and re-adding a public-read statement first.
