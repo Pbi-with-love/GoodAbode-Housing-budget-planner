@@ -1,101 +1,113 @@
-# Test Plan
+# GoodAbode test plan
 
-**Features under test:** Set monthly budget, add/edit a housing option, calculate monthly cost, show budget status
-**Related issues:** GitLab issues #3, #4, #5, #6
+GoodCode · 16 December 2026 · Application revision `de41e49`
 
-This document covers the tests for the four Week 1 backlog items and the API
-integration added on top of them.
+## 1. Objectives
 
----
+Can a student tell which homes fit a monthly budget and why? Can tenants browse without changing somebody else’s listing? Can two people exchange messages without exposing them to a third account? These are the first questions we check before a demo.
 
-## Scope
+## 2. Scope
 
-In scope:
+We cover authentication, account settings, affordability, search, maps, collections, listing management, messaging, community and the assistant. The tests do not establish that a home is vacant, a provider is always available or an estimated trip matches live traffic. We have no production load-test result.
 
-- Backend validation of a submitted monthly budget (#3) and of a submitted
-  housing option (#4), including the location and home details now stored.
-- Calculation of the recurring monthly cost of an option (#5).
-- Comparison of that cost with the monthly budget, per user (#6).
-- Frontend request construction, response parsing, form prefill and the
-  success/error states of both forms.
+## 3. Strategy and release criteria
 
-Out of scope (not asked for by issues #3–#6): accounts and authentication,
-several saved options compared side by side, one-off or deposit costs, live
-transit data, and deployment checks.
+Test calculations and permissions in isolation first. Exercise HTTP routes and database operations next. Finally check the running application through nginx with separate accounts. Stop release if a user can see private data belonging to another account, change another landlord’s listing, lose saved data or get an incorrect monthly total. Record the affected revision and repeat the original steps after a fix.
 
----
+## 4. Environment and commands
 
-## Automated tests
+Use Node.js 22 and npm. From the repository root, run the same checks as [GitLab CI](../.gitlab-ci.yml), with Vitest in single-run mode.
 
-Backend — `cd backend && cargo test`:
+```sh
+(cd backend && npm ci && npm run build && npm test -- --run)
+(cd frontend && npm ci && npm run lint && npm run test:run && npm run build)
+```
 
-| # | Case | Input | Expected |
-|---|------|-------|----------|
-| 1 | Valid string amount | `"1500.559"` with a user id | Accepted as `1500.56` |
-| 2 | Missing user id | body without `user_id` | `User ID is required.` |
-| 3 | Invalid user id | `"not-a-uuid"` | `User ID must be a valid UUID.` |
-| 4 | Missing amount | field absent | `Budget is required.` |
-| 5 | Non-numeric amount | `"abc"` | `Budget must be a number.` |
-| 6 | Negative amount | `-1` | `Budget must not be negative.` |
-| 7 | Above the maximum | `2000000` | `Budget must be at most 1000000.` |
-| 8 | Zero amount | `0` | Accepted as `0` |
-| 9 | Valid option, fields trimmed | name with spaces, costs, location, bedrooms, size | Stored without surrounding whitespace |
-| 10 | Optional costs omitted | no `utilities` / `internet` | Both default to 0 |
-| 11 | Missing location | no `location` | `Location is required.` |
-| 12 | Invalid coordinate | latitude `100` | `Latitude is outside the valid range.` |
-| 13 | Invalid home detail | bedrooms `-1` | `Bedrooms must be a non-negative integer.` |
-| 14 | Invalid cost | rent `0`, utilities `-1` | `Rent must be greater than 0.`, `Utilities must be greater than 0.` |
-| 15 | Monthly total (#5) | rent `10.559`; rent `0.1` + utilities `0.2` + internet `0.3` | `10.56`; `0.60` rather than `0.6000000000000001` |
-| 16 | Budget status (#6) | no budget; total below budget; total equal to budget | `no_budget`; `within`; `over` with `over_by: 0` |
-| 17 | Update requires an id | draft without `id` sent to `parse_update` | Rejected |
+For browser checks, follow [local setup](../README.md#run-locally-with-docker-compose). Use a test tenant, a second tenant, a landlord and an authorised admin account. Create a disposable listing and group. Leave shared sample homes unchanged.
 
-Frontend — `cd frontend && npm run test:run` (Vitest + Testing Library,
-`fetch` mocked):
+## 5. Tools and interpreting failures
 
-| File | Covers |
-|------|--------|
-| `src/lib/housing.test.ts` | euro formatting, list splitting, full draft serialisation, form prefill, error-prefix to field mapping, response guards |
-| `src/lib/api.test.ts` | session caching, `user_id` on budget reads/writes, options envelope, create/update/delete URLs and bodies, backend error propagation, malformed envelope rejection |
-| `src/pages/ExplorePage.test.tsx` | load + prefill, budget save and remove, create vs update, delete by id, validation error marking the field |
-| `src/pages/LandingPage.test.tsx` | landing page content and links |
+| Check | What to inspect first |
+| --- | --- |
+| ESLint or TypeScript build | Read the first reported file and line. Compare API types with the current response. |
+| Vitest unit assertion | Compare input, expected and received values. Check euro rounding and boundary conditions before changing a fixture. |
+| React Testing Library and jsdom | Check the accessible name, mocked session and loading state. Use a real browser for layout and map rendering. |
+| Supertest route | Check the response status and body. A 401 usually indicates a missing session, a 403 insufficient access. |
+| PostgreSQL integration | Check the specific test URL, schema privileges and migration error. Skipped tests give no result for that feature. |
+| Browser receives a 502 | Check Compose service status, then backend logs and the nginx upstream. Check `/api/health` separately. |
 
-Static checks: `npm run lint` and `npm run build` (`tsc -b && vite build`). CI
-runs lint, tests and build for the frontend and `cargo test --locked` for the
-backend.
+## 6. Unit and component tests
 
----
+- [Housing model](../backend/tests/unit/housing/housing.model.test.ts) checks totals and budget status. [Budget schema](../backend/tests/unit/budget/budget.schema.test.ts) checks valid amounts and rejection rules.
+- [Budget page](../frontend/src/pages/BudgetPage.test.tsx) covers the peer request. With totals of €585, €780, €800, €801, €955 and €1,485, saving €800 should show **3 of 6**. The suite also distinguishes a failed request from zero matches.
+- [Explore](../frontend/src/pages/ExplorePage.test.tsx), [Messages](../frontend/src/pages/MessagesPage.test.tsx) and [Assistant](../frontend/src/pages/AssistantPage.test.tsx) exercise user actions with controlled responses.
 
-## Manual tests
+To isolate a failure, run `npx vitest run src/pages/BudgetPage.test.tsx` in `frontend/` or `npx vitest run tests/unit/housing/housing.model.test.ts` in `backend/`.
 
-With PostgreSQL available, the backend (`cargo run`) and frontend
-(`npm run dev`) running:
+## 7. Integration tests
 
-1. Open <http://localhost:5173> and choose *Start exploring*.
-2. The planner loads without errors; the map shows the three campuses and no
-   housing pin yet.
-3. Enter `1500` as the monthly budget and submit — the feedback reads
-   `Budget set to 1 500,00 €.`
-4. Enter `-5` as the budget and submit — `Budget must not be negative.` is shown
-   and the input is marked invalid.
-5. Enter budget `0` — it is accepted, because zero is a valid ceiling.
-6. Fill in the housing form: name, address, postal code, rent `650`, utilities
-   `60`, internet `20`, size `35` — the total shows `730,00 €` and the status
-   counts against 1500.
-7. Set rent to `1500` and submit — the status reports that the option uses the
-   whole budget (reaching the budget counts as over).
-8. Set rent to `2000` — the status reports `500,00 €` over budget.
-9. Reload the page — the budget and the option come back from PostgreSQL, the
-   form is prefilled and the map pin sits on the stored coordinates.
-10. Change the name and submit — the option is updated (`PUT`), not duplicated;
-    the summary shows the new name.
-11. Clear the name and submit — `Name is required.` is shown and the field is
-    marked invalid; the stored option is unchanged.
-12. Press *Remove option* — the summary disappears and the map pin is gone.
-13. Press *Remove budget* — the budget clears and the remaining option reports
-    `no_budget`.
-14. Stop the backend and submit — `Could not reach the backend. Is it running?`
-    is shown.
-15. The commute panel shows a `Sample data` badge; travel times are illustrative.
+[Destination routes](../backend/tests/integration/destination.routes.test.ts) exercise Express and its handlers through Supertest without a live database. [Private messaging](../backend/tests/integration/private-messaging.test.ts) exercises migrations, repository and service against PostgreSQL.
 
-The budget is shared by every visitor until real authentication replaces the
-demo session user.
+For the database suites, set `TEST_DB` in your shell to a **disposable** PostgreSQL database URL with permission to create schemas. Never point these tests at the course database. From `backend/` run:
+
+```sh
+export MESSAGING_TEST_DATABASE_URL="${TEST_DB:?Set TEST_DB first}"
+export SOCIAL_TEST_DATABASE_URL="$TEST_DB"
+export LISTINGS_BROWSE_TEST_DATABASE_URL="$TEST_DB"
+export LISTING_STATS_TEST_DATABASE_URL="$TEST_DB"
+npm test -- --run
+```
+
+Install `redis-server` on PATH for the real Redis tests. The [social release check](ideas/social-release-checks.md) has its own command for a two-server test with PostgreSQL 17, Redis and nginx. It checks cross-process delivery, reconnects and access restrictions. Run that separately with `SOCIAL_RELEASE_TEST=1`. A default CI run does not cover every integration scenario.
+
+## 8. Manual checks
+
+| ID | Steps | Expected result |
+| --- | --- | --- |
+| M1 | Register, log in, change password, sign out and try the old and new passwords. | Only the new password works. Another user does not inherit the previous session. |
+| M2 | Save €800, refresh, submit zero, then try a temporary €600 filter. | Zero is rejected. Settings still shows €800. A €780 home leaves €20. The filter changes only the results. |
+| M3 | Compare two homes, add a third, change the filter and close with Escape. Repeat at 390 px. | Selections survive filtering. The three totals remain reachable. Closing returns to browsing. |
+| M4 | Save a home to a collection, reload and sign in as another user. | The original collection persists privately. |
+| M5 | Create a landlord draft. Try publishing before and after adding a photo. Inspect as a tenant, mark rented as owner, then archive. | A photo is required. Only the published home appears in public search. The tenant cannot manage it. |
+| M6 | Search for a destination and nearby transport. Select a different home. | The selected marker and destination remain visible. Distances and the route reflect the new start or show an unavailable state. |
+| M7 | Send a message between accounts, check unread state, reply and cancel removal before confirming. | The badge clears on reading. Cancelling preserves history. Removal affects only the caller’s inbox. |
+| M8 | Create a community group and post, comment from a second account and react. Reload. | Membership rules apply and the post, comment and reaction persist. |
+| M9 | Ask for homes under €600, inspect cited listings and reopen the conversation. | Returned matches respect the strict limit. Sources open. If chat is disabled, verify the status response. |
+
+## 9. Regression results
+
+On 16 December we used a clean copy of `de41e49` with Node 22.22.2, locked dependencies and no team environment files.
+
+| Local check | Result |
+| --- | --- |
+| Frontend | 542 tests passed in 59 files. Lint and production build passed. Vite warned about large chunks, including MapLibre. |
+| Backend | 1,433 passed and 99 skipped. TypeScript build passed. |
+| Skips | 94 database-dependent tests, 3 release tests and 2 tests requiring a real Redis server. |
+
+These results cover the local run only. Repeat M2 and M3 after changes to price calculations, M5 after permission changes and M7–M8 after socket or proxy changes.
+
+## 10. Defect tracking
+
+Use the [GitLab issue list](https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/issues) for ownership and closure. The links below search by topic where individual issue numbers were unavailable. For each new finding attach the steps, environment, expected and actual behaviour, and a labelled screenshot. Apply the `bug` label and record the retest before closing.
+
+| Finding | Evidence and follow-up |
+| --- | --- |
+| [Zero accepted as a budget](https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/issues?search=budget) | A peer saved €0 and saw all homes over budget. Current schema and UI reject zero. Repeat M2 on the VM. |
+| [Shared housing and location controls](https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/issues?search=permission) | A tenant saw actions the server refused. Retest navigation and direct access with a tenant. Test personal listing creation separately if the team adds it. |
+| [Mobile comparison](https://gitlab.tamk.cloud/courses/software-project-5g00ft06/3006/sp-hephaestus/-/issues?search=comparison) | At 320 and 390 px the second total needed a sideways swipe and selected names were shortened. Repeat M3 with long names. |
+| Exact budget match | [Settings](../frontend/src/components/BudgetSettings.tsx) counts €800 against €800 as fitting. [Backend summary](../backend/src/modules/housing/housing.model.ts) uses a strict less-than check. Agree on one rule and exercise both paths with the same fixture. |
+
+## 11. Manual test execution log
+
+The sprint review dates below come from the Scrum deliverables. A review alone does not establish a deployed test result. Where a separate test record exists, the date and environment are listed explicitly.
+
+| Sprint | Review | Test evidence available |
+| --- | --- | --- |
+| 1 | 4 Oct | Review covered budget entry and totals. No separate VM result recorded. |
+| 2 | 26 Oct | Review covered persistence and Docker. No separate VM result recorded. |
+| 3 | 8 Nov | 3 Nov, separate VM instance on port 8081. Health, distances and temporary housing CRUD passed after correcting a UUID array cast. [Verification notes](CODE_REVIEW_BACKEND.md) |
+| 4 | 22 Nov | 15 Nov, automated Chrome check on the course VM. Hervanta returned two homes. Both totals were visible on desktop. Phone widths required horizontal scrolling. |
+| 5 | 6 Dec | Peer feedback informed the budget preview. No separate deployed demo result recorded. |
+| 6 | 16 Dec | Review marked integrated testing and demonstration complete. A separate check on 16 Dec returned HTTP 200 for both the homepage and `/api/health` on `http://172.16.7.124:8080`. This checks reachability only. |
+
+For a new run, record the date, tester, deployed URL and revision, check IDs, observed result and issue links. Keep individual exploratory reports and screenshots with the Moodle submissions.
